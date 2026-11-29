@@ -33,6 +33,10 @@ class UpdateMyEmail(BaseModel):
         return validate_email(new_email)
 
 
+class ConfirmEmailChange(BaseModel):
+    email_change_token: str
+
+
 class UpdateMyPassword(BaseModel):
     current_password: str
     new_password: str = Field(min_length=8, max_length=100)

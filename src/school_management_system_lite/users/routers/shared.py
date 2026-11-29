@@ -40,6 +40,22 @@ async def request_email_change(
 
 
 @router.patch(
+    "/users/me/email-confirmation",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def confirm_email_change(
+    db_session: db_session_dep,
+    redis_client: redis_client_dep,
+    resend_client: resend_client_dep,
+    authenticated_user: authenticated_user,
+    payload: user_schemas_shared.ConfirmEmailChange,
+):
+    await user_service_shared.confirm_email_change(
+        db_session, redis_client, resend_client, authenticated_user, payload
+    )
+
+
+@router.patch(
     "/users/me/password",
     status_code=status.HTTP_204_NO_CONTENT,
 )
