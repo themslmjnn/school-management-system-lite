@@ -8,8 +8,7 @@ def build_email_change_email(
     new_email: str, raw_email_change_token: str
 ) -> tuple[str, str]:
     email_change_page_link = (
-        f"{get_settings().APP_URL}/me/email-confirmation"
-        f"?token={raw_email_change_token}"
+        f"{get_settings().APP_URL}/me/email-confirmation?token={raw_email_change_token}"
     )
 
     subject = "Confirm your new SMS Lite email address"

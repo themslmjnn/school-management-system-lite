@@ -24,7 +24,7 @@ class UserSelfResponseDetailed(BaseModel):
 
 class UpdateMyEmail(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    
+
     new_email: str = Field(max_length=50)
 
     @field_validator("new_email")

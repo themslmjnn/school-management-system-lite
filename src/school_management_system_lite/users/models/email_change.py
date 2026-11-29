@@ -14,7 +14,7 @@ class UserEmailChange(Base):
         unique=True,
         nullable=False,
     )
-    
+
     new_email: Mapped[str] = mapped_column(String(50), nullable=False)
     email_change_token_hash: Mapped[str] = mapped_column(nullable=False)
     email_change_token_expires_at: Mapped[datetime] = mapped_column(
