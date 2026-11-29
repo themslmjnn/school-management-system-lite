@@ -51,7 +51,7 @@ async def confirm_email_change(
     payload: user_schemas_shared.ConfirmEmailChange,
 ):
     await user_service_shared.confirm_email_change(
-        db_session, redis_client, resend_client, authenticated_user, payload
+        db_session, redis_client, resend_client, authenticated_user.user_id, payload
     )
 
 

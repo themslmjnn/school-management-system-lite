@@ -34,6 +34,8 @@ class UpdateMyEmail(BaseModel):
 
 
 class ConfirmEmailChange(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    
     email_change_token: str
 
 

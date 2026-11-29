@@ -154,6 +154,6 @@ async def send_email_changed_notification(
     await send_email(
         resend_client,
         subject,
-        html_body,
         to_email=old_email,
+        html_body=html_body,
     )
