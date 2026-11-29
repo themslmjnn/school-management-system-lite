@@ -256,8 +256,6 @@ class TestConfirmEmailChangeEndpointErrors:
         test_db_session: AsyncSession,
         student: User,
     ) -> None:
-        await test_db_session.commit()
-
         headers = await make_auth_header(test_db_session, student)
 
         response = await send_confirmation(integration_client, headers, "any-token")
