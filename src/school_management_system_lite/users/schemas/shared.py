@@ -23,12 +23,14 @@ class UserSelfResponseDetailed(BaseModel):
 
 
 class UpdateMyEmail(BaseModel):
-    new_email: str | None = Field(max_length=50, default=None)
+    model_config = ConfigDict(extra="forbid")
+    
+    new_email: str = Field(max_length=50)
 
     @field_validator("new_email")
     @classmethod
-    def _validate_email(cls, new_email: str | None) -> str | None:
-        return validate_email(new_email) if new_email is not None else None
+    def _validate_email(cls, new_email: str) -> str:
+        return validate_email(new_email)
 
 
 class UpdateMyPassword(BaseModel):
