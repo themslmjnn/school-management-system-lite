@@ -5,21 +5,33 @@ from school_management_system_lite.core.exceptions.handlers import AppException
 
 # HTTP400
 class InvalidPasswordError(AppException):
-    status_code = 400
+    status_code = status.HTTP_400_BAD_REQUEST
     detail = "Invalid password"
     error_code = "INCORRECT_PASSWORD"
 
 
 class IncorrectCurrentPasswordError(AppException):
-    status_code = 400
+    status_code = status.HTTP_400_BAD_REQUEST
     detail = "Incorrect current password"
     error_code = "INCORRECT_CURRENT_PASSWORD"
 
 
 class SamePasswordError(AppException):
-    status_code = 400
+    status_code = status.HTTP_400_BAD_REQUEST
     detail = "New password should not match current one"
     error_code = "SAME_PASSWORD"
+
+
+class EmailChangeTokenExpiredError(AppException):
+    status_code = status.HTTP_400_BAD_REQUEST
+    detail = "Email change token expired"
+    error_code = "EMAIL_CHANGE_TOKEN_EXPIRED"
+
+
+class InvalidEmailChangeTokenError(AppException):
+    status_code = status.HTTP_400_BAD_REQUEST
+    detail = "Invalid email change token"
+    error_code = "INVALID_EMAIL_CHANGE_TOKEN"
 
 
 # HTTP404
@@ -27,6 +39,12 @@ class UserNotFoundError(AppException):
     status_code = status.HTTP_404_NOT_FOUND
     detail = "User not found"
     error_code = "USER_NOT_FOUND"
+
+
+class PendingEmailChangeNotFoundError(AppException):
+    status_code = status.HTTP_404_NOT_FOUND
+    detail = "Pending email change not found"
+    error_code = "PENDING_EMAIL_CHANGE_NOT_FOUND"
 
 
 # HTTP409
