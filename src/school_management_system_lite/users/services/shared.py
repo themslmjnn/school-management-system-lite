@@ -28,7 +28,7 @@ from school_management_system_lite.core.security import (
 )
 from school_management_system_lite.emails.enums import EmailType
 from school_management_system_lite.emails.models import Email
-from school_management_system_lite.users.models.email_changes import UserEmailChange
+from school_management_system_lite.users.models.email_change import UserEmailChange
 from school_management_system_lite.users.repositories import (
     base as user_base_repository,
 )
@@ -69,13 +69,13 @@ async def get_my_profile(
 async def request_email_change(
     db_session: AsyncSession,
     user_id: int,
-    payload: user_schemas_shared.UpdateEmailMe,
+    payload: user_schemas_shared.UpdateMyEmail,
 ) -> None:
     user = await user_base_repository.get_by_id(db_session, user_id)
     if user is None:
         raise user_exceptions.UserNotFoundError()
 
-    if user.email == payload.new_email or payload.new_email is None:
+    if user.email == payload.new_email:
         return
 
     if (
@@ -91,6 +91,7 @@ async def request_email_change(
         raise user_exceptions.EmailAlreadyTakenError()
 
     raw_email_change_token, email_change_token_hash = generate_token()
+
     email_change_token_expires_at = datetime.now(UTC) + timedelta(
         minutes=get_settings().EMAIL_CHANGE_TOKEN_EXPIRES_MINUTES
     )
@@ -120,6 +121,7 @@ async def request_email_change(
             subject=subject,
             html_body=html_body,
             email_type=EmailType.EMAIL_CHANGE_REQUEST,
+            triggered_by=user_id,
         )
     )
 

@@ -1,7 +1,7 @@
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from school_management_system_lite.users.models.email_changes import UserEmailChange
+from school_management_system_lite.users.models.email_change import UserEmailChange
 
 
 async def get_by_user_id(
