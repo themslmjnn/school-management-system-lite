@@ -10,7 +10,7 @@ class EmailType(StrEnum):
     ADMIN_PASSWORD_RESET = "admin_password_reset"
     FORGOT_PASSWORD_REQUEST = "forgot_password_request"
     EMAIL_CHANGE_REQUEST = "email_change_request"
-    EMAIL_CHANGE_CONFIRMATION = "email_change_confirmation"
+    EMAIL_CHANGED_NOTIFICATION = "email_changed_notification"
     PASSWORD_CHANGED_NOTIFICATION = "password_changed_notification"
     SELF_PROFILE_UPDATING = "self_profile_updating"
 
