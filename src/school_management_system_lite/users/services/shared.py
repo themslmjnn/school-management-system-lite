@@ -227,7 +227,7 @@ async def confirm_email_change(
 
     send_email_in_background(
         send_email_changed_notification(resend_client, old_email, new_email),
-        email_type=EmailType.EMAIL_CHANGE_CONFIRMATION,
+        email_type=EmailType.EMAIL_CHANGED_NOTIFICATION,
     )
 
     logger.info(
