@@ -70,7 +70,7 @@ def mock_user_base_repository_get_user_by_id_shared(mocker):
 
 
 @pytest.fixture
-def mock_users_get_cache_shared(mocker):
+def mock_users_get_cache_shared(mocker: MockerFixture) -> AsyncMock:
     return mocker.patch(
         "school_management_system_lite.users.services.shared.get_cache",
         new_callable=AsyncMock,
@@ -79,7 +79,7 @@ def mock_users_get_cache_shared(mocker):
 
 
 @pytest.fixture
-def mock_users_set_cache_shared(mocker):
+def mock_users_set_cache_shared(mocker: MockerFixture) -> AsyncMock:
     return mocker.patch(
         "school_management_system_lite.users.services.shared.set_cache",
         new_callable=AsyncMock,

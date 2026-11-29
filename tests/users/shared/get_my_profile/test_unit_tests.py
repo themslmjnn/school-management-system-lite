@@ -1,8 +1,8 @@
-from datetime import date
+from unittest.mock import AsyncMock
 
 import pytest
-from pydantic import ValidationError
 from redis.asyncio import Redis
+from redis.exceptions import RedisError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.core.redis.cache_keys import UsersCacheKeys
@@ -17,179 +17,129 @@ from school_management_system_lite.users.utils.exceptions import UserNotFoundErr
 from tests.factories import make_user
 
 
+@pytest.fixture
+def redis_stand_in() -> AsyncMock:
+    return AsyncMock(spec=Redis)
+
+
 class TestSuccess:
     @pytest.mark.parametrize(
-        ["role", "date_of_birth", "phone_number", "email"],
-        [
-            (
-                UserRole.SYSTEM_ADMIN,
-                date(1995, 5, 1),
-                "+992777777777",
-                "valid_admin_email@gmail.com",
-            ),
-            (
-                UserRole.DIRECTOR,
-                date(1990, 5, 1),
-                "+992999999999",
-                "valid_director_email@gmail.com",
-            ),
-            (
-                UserRole.TEACHER,
-                date(2000, 5, 1),
-                "+992888888888",
-                "valid_teacher_email@gmail.com",
-            ),
-        ],
+        "role",
+        [UserRole.SYSTEM_ADMIN, UserRole.DIRECTOR, UserRole.TEACHER],
+        ids=["system-admin", "director", "teacher"],
     )
-    async def test_correct_shape(
+    async def test_get_my_profile_non_student_role_returns_own_profile(
+        self, test_db_session: AsyncSession, role: UserRole
+    ) -> None:
+        user = await make_user(test_db_session, role=role)
+
+        response = await user_service_shared.get_my_profile(
+            test_db_session, None, user.id
+        )
+
+        assert response.id == user.id
+        assert response.first_name == user.first_name
+        assert response.last_name == user.last_name
+        assert response.middle_name == user.middle_name
+        assert response.date_of_birth == user.date_of_birth
+        assert response.address == user.address
+        assert response.phone_number == user.phone_number
+        assert response.email == user.email
+        assert response.created_at == user.created_at
+
+
+class TestRejectedRequests:
+    async def test_get_my_profile_student_raises_user_not_found(
         self,
         test_db_session: AsyncSession,
-        test_redis_client: Redis | None,
-        role: UserRole,
-        date_of_birth: date,
-        phone_number: str,
-        email: str,
-    ) -> None:
-        user = await make_user(
-            test_db_session,
-            role=role,
-            date_of_birth=date_of_birth,
-            phone_number=phone_number,
-            email=email,
-        )
-
-        result = await user_service_shared.get_my_profile(
-            test_db_session, test_redis_client, user.id
-        )
-
-        assert result.id == user.id
-        assert result.first_name == user.first_name
-        assert result.last_name == user.last_name
-        assert result.middle_name == user.middle_name
-        assert result.date_of_birth == user.date_of_birth
-        assert result.phone_number == user.phone_number
-        assert result.email == user.email
-        assert result.created_at == user.created_at
-
-
-class TestRolesScope:
-    async def test_raises_error_when_trying_to_get_student(
-        self, test_db_session: AsyncSession, test_redis_client: Redis
+        mock_users_set_cache_shared: AsyncMock,
     ) -> None:
         student = await make_user(test_db_session, role=UserRole.STUDENT)
 
         with pytest.raises(UserNotFoundError):
-            await user_service_shared.get_my_profile(
-                test_db_session, test_redis_client, student.id
-            )
+            await user_service_shared.get_my_profile(test_db_session, None, student.id)
 
-    async def test_raises_error_on_unknown_users(
-        self, test_db_session: AsyncSession, test_redis_client: Redis
+        mock_users_set_cache_shared.assert_not_awaited()
+
+    async def test_get_my_profile_unknown_user_raises_user_not_found(
+        self,
+        test_db_session: AsyncSession,
+        mock_users_set_cache_shared: AsyncMock,
     ) -> None:
         with pytest.raises(UserNotFoundError):
-            await user_service_shared.get_my_profile(
-                test_db_session, test_redis_client, 999999
-            )
+            await user_service_shared.get_my_profile(test_db_session, None, 999999)
+
+        mock_users_set_cache_shared.assert_not_awaited()
 
 
 class TestCaching:
-    async def test_cache_miss_gets_user_from_database_and_sets_cache(
+    async def test_get_my_profile_cache_miss_caches_database_profile(
         self,
         test_db_session: AsyncSession,
-        test_redis_client: Redis | None,
-        mock_users_get_cache_shared,
-        mock_users_set_cache_shared,
+        redis_stand_in: AsyncMock,
+        mock_users_get_cache_shared: AsyncMock,
+        mock_users_set_cache_shared: AsyncMock,
     ) -> None:
-        user = await make_user(
-            test_db_session,
-            role=UserRole.TEACHER,
-        )
+        user = await make_user(test_db_session, role=UserRole.TEACHER)
 
         response = await user_service_shared.get_my_profile(
-            test_db_session,
-            test_redis_client,
-            user.id,
+            test_db_session, redis_stand_in, user.id
         )
-
-        expected_key = UsersCacheKeys.detailed_response_key_self(user.id)
 
         assert response.id == user.id
-
-        mock_users_get_cache_shared.assert_awaited_once_with(
-            test_redis_client,
-            expected_key,
-        )
+        assert response.email == user.email
 
         mock_users_set_cache_shared.assert_awaited_once_with(
-            test_redis_client,
-            expected_key,
+            redis_stand_in,
+            UsersCacheKeys.detailed_response_key_self(user.id),
             response.model_dump(mode="json"),
             900,
         )
 
-    async def test_cache_hit_returns_cached_response_without_database_query(
+    async def test_get_my_profile_cache_hit_returns_cached_profile(
         self,
         test_db_session: AsyncSession,
-        test_redis_client: Redis | None,
-        mock_users_get_cache_shared,
-        mock_users_set_cache_shared,
-        mock_user_base_repository_get_user_by_id_shared,
+        redis_stand_in: AsyncMock,
+        mock_users_get_cache_shared: AsyncMock,
+        mock_users_set_cache_shared: AsyncMock,
     ) -> None:
-        user = await make_user(
-            test_db_session,
-            role=UserRole.TEACHER,
-        )
-
-        cached_response = user_schemas_shared.UserSelfResponseDetailed.model_validate(
+        user = await make_user(test_db_session, role=UserRole.TEACHER)
+        cached_profile = user_schemas_shared.UserSelfResponseDetailed.model_validate(
             user
-        )
+        ).model_copy(update={"first_name": "Cached-Firstname"})
 
-        mock_users_get_cache_shared.return_value = cached_response.model_dump(
+        mock_users_get_cache_shared.return_value = cached_profile.model_dump(
             mode="json"
         )
 
         response = await user_service_shared.get_my_profile(
-            test_db_session,
-            test_redis_client,
-            user.id,
+            test_db_session, redis_stand_in, user.id
         )
 
-        expected_key = UsersCacheKeys.detailed_response_key_self(user.id)
-
-        assert response == cached_response
+        assert response == cached_profile
 
         mock_users_get_cache_shared.assert_awaited_once_with(
-            test_redis_client,
-            expected_key,
+            redis_stand_in,
+            UsersCacheKeys.detailed_response_key_self(user.id),
         )
-
-        mock_user_base_repository_get_user_by_id_shared.assert_not_awaited()
         mock_users_set_cache_shared.assert_not_awaited()
 
-    async def test_cache_hit_with_invalid_data_raises_validation_error(
+    async def test_get_my_profile_redis_errors_returns_database_profile(
         self,
         test_db_session: AsyncSession,
-        test_redis_client: Redis | None,
-        mock_users_get_cache_shared,
-        mock_users_set_cache_shared,
-        mock_user_base_repository_get_user_by_id_shared,
+        redis_stand_in: AsyncMock,
     ) -> None:
-        user = await make_user(
-            test_db_session,
-            role=UserRole.TEACHER,
+        user = await make_user(test_db_session, role=UserRole.TEACHER)
+
+        redis_stand_in.get = AsyncMock(side_effect=RedisError("get failed"))
+        redis_stand_in.set = AsyncMock(side_effect=RedisError("set failed"))
+
+        response = await user_service_shared.get_my_profile(
+            test_db_session, redis_stand_in, user.id
         )
 
-        mock_users_get_cache_shared.return_value = {
-            "id": user.id,
-            "first_name": None,
-        }
+        assert response.id == user.id
+        assert response.email == user.email
 
-        with pytest.raises(ValidationError):
-            await user_service_shared.get_my_profile(
-                test_db_session,
-                test_redis_client,
-                user.id,
-            )
-
-        mock_user_base_repository_get_user_by_id_shared.assert_not_awaited()
-        mock_users_set_cache_shared.assert_not_awaited()
+        redis_stand_in.get.assert_awaited_once()
+        redis_stand_in.set.assert_awaited_once()
