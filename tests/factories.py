@@ -104,3 +104,34 @@ def make_create_user_payload(
     fields.update(overrides)
 
     return CreateUserAdmin.model_validate(fields)
+
+
+from school_management_system_lite.users.models.email_change import UserEmailChange
+
+
+async def make_email_change(
+    test_db_session: AsyncSession,
+    user: User,
+    *,
+    new_email: str | None = None,
+    expires_at: datetime | None = None,
+) -> tuple[UserEmailChange, str]:
+    """Add a pending email change for the user.
+
+    Returns the row and the raw token. The default expiry is in the future.
+    """
+
+    raw_token, token_hash = generate_token()
+
+    email_change = UserEmailChange(
+        user_id=user.id,
+        new_email=new_email or f"changed_{_next()}@example.com",
+        email_change_token_hash=token_hash,
+        email_change_token_expires_at=expires_at
+        or datetime.now(UTC) + timedelta(minutes=15),
+    )
+
+    test_db_session.add(email_change)
+    await test_db_session.flush()
+
+    return email_change, raw_token
