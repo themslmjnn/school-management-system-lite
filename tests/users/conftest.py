@@ -29,6 +29,14 @@ def mock_send_password_changed_notification(mocker: MockerFixture) -> AsyncMock:
 
 
 @pytest.fixture
+def mock_send_email_changed_notification(mocker: MockerFixture) -> AsyncMock:
+    return mocker.patch(
+        "school_management_system_lite.users.services.shared.send_email_changed_notification",
+        new_callable=AsyncMock,
+    )
+
+
+@pytest.fixture
 def mock_users_get_cache_system_admin(mocker):
     return mocker.patch(
         "school_management_system_lite.users.services.system_admin.get_cache",
@@ -74,5 +82,13 @@ def mock_users_get_cache_shared(mocker):
 def mock_users_set_cache_shared(mocker):
     return mocker.patch(
         "school_management_system_lite.users.services.shared.set_cache",
+        new_callable=AsyncMock,
+    )
+
+
+@pytest.fixture
+def mock_users_delete_cache_shared(mocker: MockerFixture) -> AsyncMock:
+    return mocker.patch(
+        "school_management_system_lite.users.services.shared.delete_cache",
         new_callable=AsyncMock,
     )
