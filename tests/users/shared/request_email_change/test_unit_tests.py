@@ -31,7 +31,7 @@ TAKEN_EMAIL = "taken_email@gmail.com"
 
 
 async def _add_pending_request(
-    db_session: AsyncSession,
+    test_db_session: AsyncSession,
     user_id: int,
     new_email: str,
     expires_in: timedelta = timedelta(minutes=5),
@@ -45,8 +45,8 @@ async def _add_pending_request(
         email_change_token_expires_at=datetime.now(UTC) + expires_in,
     )
 
-    db_session.add(pending_request)
-    await db_session.flush()
+    test_db_session.add(pending_request)
+    await test_db_session.flush()
 
     return pending_request
 
@@ -59,9 +59,11 @@ def _request_values(email_change: UserEmailChange) -> tuple[str, str, datetime]:
     )
 
 
-async def _count_queued_emails(db_session: AsyncSession, recipient_email: str) -> int:
+async def _count_queued_emails(
+    test_db_session: AsyncSession, recipient_email: str
+) -> int:
     queued_emails = await email_repository.get_by_recipient_email(
-        db_session,
+        test_db_session,
         recipient_email,
         email_type=frozenset({EmailType.EMAIL_CHANGE_REQUEST}),
         status=EmailStatus.PENDING,
