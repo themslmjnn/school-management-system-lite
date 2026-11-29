@@ -286,7 +286,8 @@ class TestCacheHandling:
 
         mock_users_delete_cache_system_admin.assert_awaited_once_with(
             None,
-            UsersCacheKeys.detailed_response_key_admin(target_user.id),
+            UsersCacheKeys.detailed_staff_response_key_admin(target_user.id),
+            UsersCacheKeys.detailed_student_response_key_admin(target_user.id),
             UsersCacheKeys.detailed_response_key_staff(target_user.id),
         )
 

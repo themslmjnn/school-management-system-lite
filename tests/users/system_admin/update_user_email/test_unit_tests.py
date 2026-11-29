@@ -250,7 +250,8 @@ class TestCacheHandling:
 
         mock_users_delete_cache_system_admin.assert_awaited_once_with(
             test_redis_client,
-            UsersCacheKeys.detailed_response_key_admin(target_user.id),
+            UsersCacheKeys.detailed_staff_response_key_admin(target_user.id),
+            UsersCacheKeys.detailed_student_response_key_admin(target_user.id),
             UsersCacheKeys.detailed_response_key_self(target_user.id),
         )
 
@@ -305,6 +306,7 @@ class TestDBConstraints:
         update_email: UpdateEmail,
     ) -> None:
         target_user = await make_user(test_db_session, role=UserRole.TEACHER)
+
         await test_db_session.commit()
 
         with pytest.raises(IntegrityError, match="fk_emails_triggered_by_users"):

@@ -157,6 +157,7 @@ class TestEligibleUsers:
             )
 
         await test_db_session.refresh(system_admin)
+
         assert system_admin.first_name == original_first_name
 
     async def test_update_identity_of_another_admin_raises_user_not_found(
@@ -174,6 +175,7 @@ class TestEligibleUsers:
             )
 
         await test_db_session.refresh(other_admin)
+
         assert other_admin.first_name == original_first_name
 
 
@@ -208,7 +210,8 @@ class TestCacheHandling:
 
         mock_users_delete_cache_system_admin.assert_awaited_once_with(
             test_redis_client,
-            UsersCacheKeys.detailed_response_key_admin(teacher.id),
+            UsersCacheKeys.detailed_staff_response_key_admin(teacher.id),
+            UsersCacheKeys.detailed_student_response_key_admin(teacher.id),
             UsersCacheKeys.detailed_response_key_staff(teacher.id),
             UsersCacheKeys.detailed_response_key_self(teacher.id),
         )
@@ -234,6 +237,7 @@ class TestDBConstraints:
 
         original_first_name = target_user.first_name
         original_phone_number = target_user.phone_number
+
         payload = UpdateUserIdentityAdmin(
             first_name="Updated-Firstname",
             phone_number=existing_user.phone_number,

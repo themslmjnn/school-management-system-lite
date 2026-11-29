@@ -335,7 +335,8 @@ class TestDBConstraints:
             pytest.skip("Redis is not available")
 
         cache_keys = (
-            UsersCacheKeys.detailed_response_key_admin(teacher.id),
+            UsersCacheKeys.detailed_staff_response_key_admin(teacher.id),
+            UsersCacheKeys.detailed_staff_response_key_admin(teacher.id),
             UsersCacheKeys.detailed_response_key_staff(teacher.id),
             UsersCacheKeys.detailed_response_key_self(teacher.id),
         )

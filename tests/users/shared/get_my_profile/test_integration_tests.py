@@ -107,7 +107,7 @@ class TestCaching:
 
         # Change the database without invalidating the cache.
         teacher.first_name = "Changed-Firstname"
-        
+
         await test_db_session.flush()
 
         second_response = await integration_client.get("/users/me", headers=headers)

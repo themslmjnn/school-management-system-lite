@@ -204,7 +204,8 @@ async def update_user_identity(
 
     await delete_cache(
         redis_client,
-        UsersCacheKeys.detailed_response_key_admin(user_id),
+        UsersCacheKeys.detailed_staff_response_key_admin(user_id),
+        UsersCacheKeys.detailed_student_response_key_admin(user_id),
         UsersCacheKeys.detailed_response_key_staff(user_id),
         UsersCacheKeys.detailed_response_key_self(user_id),
     )
@@ -293,7 +294,8 @@ async def update_user_email(
 
     await delete_cache(
         redis_client,
-        UsersCacheKeys.detailed_response_key_admin(user_id),
+        UsersCacheKeys.detailed_staff_response_key_admin(user_id),
+        UsersCacheKeys.detailed_student_response_key_admin(user_id),
         UsersCacheKeys.detailed_response_key_self(user_id),
     )
 
@@ -358,7 +360,8 @@ async def deactivate_user_account(
 
     await delete_cache(
         redis_client,
-        UsersCacheKeys.detailed_response_key_admin(user_id),
+        UsersCacheKeys.detailed_staff_response_key_admin(user_id),
+        UsersCacheKeys.detailed_student_response_key_admin(user_id),
         UsersCacheKeys.detailed_response_key_staff(user_id),
     )
 
@@ -418,7 +421,8 @@ async def reactivate_user_account(
 
     await delete_cache(
         redis_client,
-        UsersCacheKeys.detailed_response_key_admin(user_id),
+        UsersCacheKeys.detailed_staff_response_key_admin(user_id),
+        UsersCacheKeys.detailed_student_response_key_admin(user_id),
         UsersCacheKeys.detailed_response_key_staff(user_id),
     )
 
@@ -597,7 +601,7 @@ async def list_staff(
 async def get_staff(
     db_session: AsyncSession, redis_client: Redis | None, user_id: int
 ) -> user_schemas_admin.UserResponseDetailedAdmin:
-    cache_key = UsersCacheKeys.detailed_response_key_admin(user_id)
+    cache_key = UsersCacheKeys.detailed_staff_response_key_admin(user_id)
 
     cached_value = await get_cache(redis_client, cache_key)
     if cached_value is not None:

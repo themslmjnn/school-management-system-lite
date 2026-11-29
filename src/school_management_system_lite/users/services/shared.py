@@ -221,7 +221,8 @@ async def confirm_email_change(
 
     await delete_cache(
         redis_client,
-        UsersCacheKeys.detailed_response_key_admin(user_id),
+        UsersCacheKeys.detailed_staff_response_key_admin(user_id),
+        UsersCacheKeys.detailed_student_response_key_admin(user_id),
         UsersCacheKeys.detailed_response_key_self(user_id),
     )
 

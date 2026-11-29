@@ -97,7 +97,8 @@ class TestSuccess:
         target_user = await make_user(test_db_session, role=UserRole.TEACHER)
         admin_headers = await make_auth_header(test_db_session, system_admin)
         cache_keys = (
-            UsersCacheKeys.detailed_response_key_admin(target_user.id),
+            UsersCacheKeys.detailed_staff_response_key_admin(target_user.id),
+            UsersCacheKeys.detailed_student_response_key_admin(target_user.id),
             UsersCacheKeys.detailed_response_key_self(target_user.id),
         )
 

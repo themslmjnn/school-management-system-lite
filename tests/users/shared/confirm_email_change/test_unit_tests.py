@@ -131,7 +131,8 @@ class TestConfirmEmailChangeSuccess:
         deleted_keys = delete_call.args[1:]
 
         assert set(deleted_keys) == {
-            cache_keys.detailed_response_key_admin(student.id),
+            cache_keys.detailed_staff_response_key_admin(student.id),
+            cache_keys.detailed_student_response_key_admin(student.id),
             cache_keys.detailed_response_key_self(student.id),
         }
 

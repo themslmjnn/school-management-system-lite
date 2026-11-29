@@ -122,11 +122,12 @@ class TestConfirmEmailChangeEndpointSuccess:
             pytest.skip("Redis is not available")
 
         cache_keys = user_service_shared.UsersCacheKeys
-        admin_key = cache_keys.detailed_response_key_admin(student.id)
+        admin_staff_key = cache_keys.detailed_staff_response_key_admin(student.id)
+        admin_student_key = cache_keys.detailed_student_response_key_admin(student.id)
         self_key = cache_keys.detailed_response_key_self(student.id)
         staff_key = cache_keys.detailed_response_key_staff(student.id)
 
-        for cache_key in (admin_key, self_key, staff_key):
+        for cache_key in (admin_staff_key, admin_student_key, self_key, staff_key):
             await test_redis_client.set(cache_key, "{}")
 
         headers, raw_token = await prepare_confirmation(test_db_session, student)
@@ -134,7 +135,10 @@ class TestConfirmEmailChangeEndpointSuccess:
         response = await send_confirmation(integration_client, headers, raw_token)
 
         assert response.status_code == 204
-        assert await test_redis_client.exists(admin_key, self_key) == 0
+        assert (
+            await test_redis_client.exists(admin_staff_key, admin_student_key, self_key)
+            == 0
+        )
         assert await test_redis_client.exists(staff_key) == 1
 
     async def test_confirm_email_change_without_redis_returns_204(

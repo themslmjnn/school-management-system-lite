@@ -251,7 +251,8 @@ class TestCacheHandling:
             test_db_session, role=UserRole.TEACHER, status=UserStatus.INACTIVE
         )
         cache_keys = (
-            UsersCacheKeys.detailed_response_key_admin(target_user.id),
+            UsersCacheKeys.detailed_staff_response_key_admin(target_user.id),
+            UsersCacheKeys.detailed_student_response_key_admin(target_user.id),
             UsersCacheKeys.detailed_response_key_staff(target_user.id),
         )
         for cache_key in cache_keys:
