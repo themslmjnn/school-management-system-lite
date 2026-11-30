@@ -72,6 +72,8 @@ async def authenticate_user(
         session_id=session_id,
     )
 
+    request.state.user_id = user_id
+
     return current_user
 
 
