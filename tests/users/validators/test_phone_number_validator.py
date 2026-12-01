@@ -1,79 +1,123 @@
 import pytest
 from pydantic_core import PydanticCustomError
 
+from school_management_system_lite.users.utils import constants as user_constants
 from school_management_system_lite.users.utils.validators import validate_phone_number
 
-ACCEPTED_PHONES = [
-    # Plain numbers
-    ("+998901234567", "+998901234567"),
-    ("+79991234567", "+79991234567"),
-    # Single spaces between digits are removed
-    ("+998 90 123 45 67", "+998901234567"),
-    ("+7 999 123 45 67", "+79991234567"),
-    ("+1 2345678", "+12345678"),
-    ("+1 2 3 4 5 6 7 8", "+12345678"),
-    # Surrounding whitespace is trimmed
-    ("  +7 999 123 45 67 ", "+79991234567"),
-    ("\t+998901234567\n", "+998901234567"),
-    # Digit-count boundaries: 8 and 15 digits
-    ("+12345678", "+12345678"),
-    ("+123456789012345", "+123456789012345"),
-    # Longest valid input: 15 digits and 14 single spaces (30 characters)
-    ("+1 2 3 4 5 6 7 8 9 0 1 2 3 4 5", "+123456789012345"),
+
+def _make_phone(digit_count: int, separator: str = "") -> str:
+    digits = ("1234567890" * 2)[:digit_count]
+    return "+" + separator.join(digits)
+
+
+ACCEPTED_FORMATS = [
+    pytest.param("+998901234567", "+998901234567", id="no-spaces"),
+    pytest.param("+998 90 123 45 67", "+998901234567", id="single-spaces"),
+    pytest.param("  +7 999 123 45 67 ", "+79991234567", id="surrounding-spaces"),
+    pytest.param(
+        "\t+998901234567\n", "+998901234567", id="surrounding-tab-and-newline"
+    ),
 ]
 
-REJECTED_PHONES = [
-    # Empty or missing parts
-    "",
-    "   ",
-    "+",
-    "+ ",
-    # No plus sign / wrong plus placement
-    "998901234567",
-    "++998901234567",
-    "+998+901234567",
-    "998+901234567",
-    "tel:+998901234567",
-    # Digit count out of range
-    "+1234567",  # 7 digits
-    "+1 234 567",  # 7 digits with spaces
-    "+1234567890123456",  # 16 digits
-    "+1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6",  # 16 digits with spaces
-    # Leading zero after the plus
-    "+0123456789",
-    "+0",
-    # Misplaced or consecutive spaces
-    "+998  90 123 45 67",
-    "+ 998901234567",
-    "+998 90  123 45 67",
-    # Whitespace other than a single space inside the number
-    "+998\t90123456",
-    "+998\n90123456",
-    "+998\u00a090123456",  # non-breaking space
-    # Other symbols
-    "+998-90-123-45-67",
-    "+998.90.123.45.67",
-    "+998(90)1234567",
-    "(+998)901234567",
-    "+998901234567a",
-    "+998a901234567",
-    "+998_901234567",
-    "+998,901234567",
-    # Non-ASCII digits
-    "+99890123456\u0663",  # Arabic-Indic digit
-    "+\uff11\uff12\uff13\uff14\uff15\uff16\uff17\uff18",  # fullwidth digits
-    "+99890123456\u00b2",  # superscript two
+ACCEPTED_DIGIT_LIMITS = [
+    pytest.param(
+        _make_phone(user_constants.PHONE_MIN_DIGITS),
+        _make_phone(user_constants.PHONE_MIN_DIGITS),
+        id="min-digits",
+    ),
+    pytest.param(
+        _make_phone(user_constants.PHONE_MAX_DIGITS),
+        _make_phone(user_constants.PHONE_MAX_DIGITS),
+        id="max-digits",
+    ),
+    pytest.param(
+        _make_phone(user_constants.PHONE_MAX_DIGITS, separator=" "),
+        _make_phone(user_constants.PHONE_MAX_DIGITS),
+        id="max-digits-with-spaces",
+    ),
+]
+
+OUT_OF_RANGE_PHONES = [
+    pytest.param(
+        _make_phone(user_constants.PHONE_MIN_DIGITS - 1), id="below-min-digits"
+    ),
+    pytest.param(
+        _make_phone(user_constants.PHONE_MIN_DIGITS - 1, separator=" "),
+        id="below-min-digits-with-spaces",
+    ),
+    pytest.param(
+        _make_phone(user_constants.PHONE_MAX_DIGITS + 1), id="above-max-digits"
+    ),
+    pytest.param(
+        _make_phone(user_constants.PHONE_MAX_DIGITS + 1, separator=" "),
+        id="above-max-digits-with-spaces",
+    ),
+]
+
+INVALID_FORMAT_PHONES = [
+    # empty or missing parts
+    pytest.param("", id="empty"),
+    pytest.param("   ", id="spaces-only"),
+    pytest.param("+", id="plus-only"),
+    # plus sign
+    pytest.param("998901234567", id="missing-plus"),
+    pytest.param("++998901234567", id="double-plus"),
+    pytest.param("+998+901234567", id="plus-inside-number"),
+    pytest.param("tel:+99890123", id="text-before-plus"),
+    # leading zero
+    pytest.param("+0123456789", id="leading-zero"),
+    # spaces and other whitespace
+    pytest.param("+ 998901234567", id="space-after-plus"),
+    pytest.param("+998  90 123 45 67", id="double-space"),
+    pytest.param("+998\t90123456", id="tab-inside-number"),
+    pytest.param("+998\n90123456", id="newline-inside-number"),
+    pytest.param("+998\u00a090123456", id="non-breaking-space-inside-number"),
+    # symbols and letters
+    pytest.param("+998-90-123-4567", id="hyphens"),
+    pytest.param("+998.90.123.4567", id="periods"),
+    pytest.param("+998(90)1234567", id="parentheses"),
+    pytest.param("+998_901234567", id="underscore"),
+    pytest.param("+998,901234567", id="comma"),
+    pytest.param("+998a901234567", id="letter-inside-number"),
+    pytest.param("+998901234567a", id="trailing-letter"),
+    # non-ASCII digits
+    pytest.param("+99890123456\u0663", id="arabic-indic-digit"),
+    pytest.param(
+        "+\uff11\uff12\uff13\uff14\uff15\uff16\uff17\uff18", id="fullwidth-digits"
+    ),
+    pytest.param("+99890123456\u00b2", id="superscript-digit"),
 ]
 
 
-@pytest.mark.parametrize(("raw", "expected"), ACCEPTED_PHONES)
-def test_validate_phone_number_accepted(raw: str, expected: str):
-    assert validate_phone_number(raw) == expected
+class TestValidatePhoneNumberAccepted:
+    @pytest.mark.parametrize(("raw_phone", "expected_phone"), ACCEPTED_FORMATS)
+    def test_validate_phone_number_valid_format_returns_normalized_number(
+        self, raw_phone: str, expected_phone: str
+    ) -> None:
+        assert validate_phone_number(raw_phone) == expected_phone
+
+    @pytest.mark.parametrize(("raw_phone", "expected_phone"), ACCEPTED_DIGIT_LIMITS)
+    def test_validate_phone_number_digit_count_at_limit_returns_normalized_number(
+        self, raw_phone: str, expected_phone: str
+    ) -> None:
+        assert validate_phone_number(raw_phone) == expected_phone
 
 
-@pytest.mark.parametrize("raw", REJECTED_PHONES)
-def test_validate_phone_number_rejected(raw: str):
-    with pytest.raises(PydanticCustomError) as exc_info:
-        validate_phone_number(raw)
+class TestValidatePhoneNumberRejected:
+    @pytest.mark.parametrize("raw_phone", OUT_OF_RANGE_PHONES)
+    def test_validate_phone_number_digit_count_out_of_range_raises_error(
+        self, raw_phone: str
+    ) -> None:
+        with pytest.raises(PydanticCustomError) as error_info:
+            validate_phone_number(raw_phone)
 
-    assert exc_info.value.type == "invalid_phone_number"
+        assert error_info.value.type == "invalid_phone_number"
+
+    @pytest.mark.parametrize("raw_phone", INVALID_FORMAT_PHONES)
+    def test_validate_phone_number_invalid_format_raises_error(
+        self, raw_phone: str
+    ) -> None:
+        with pytest.raises(PydanticCustomError) as error_info:
+            validate_phone_number(raw_phone)
+
+        assert error_info.value.type == "invalid_phone_number"
