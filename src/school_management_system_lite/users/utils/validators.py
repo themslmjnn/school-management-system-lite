@@ -78,12 +78,12 @@ def validate_phone_number(phone_number: str) -> str:
 
 _DOMAIN_LABEL = r"[a-z0-9](?:[a-z0-9-]*[a-z0-9])?"
 _EMAIL_PATTERN = re.compile(
-    rf"[a-z0-9_]+(?:\.[a-z0-9_]+)*@(?:{_DOMAIN_LABEL}\.)+[a-z]{{2,}}"
+    rf"[a-z0-9_]+(?:[.-][a-z0-9_]+)*@(?:{_DOMAIN_LABEL}\.)+[a-z]{{2,}}"
 )
 
 
 def validate_email(email: str) -> str:
-    email = email.strip().lower()
+    email = email.strip()
 
     if len(email) > user_constants.EMAIL_MAX_LENGTH:
         raise PydanticCustomError(
@@ -91,15 +91,16 @@ def validate_email(email: str) -> str:
             f"Email must be at most {user_constants.EMAIL_MAX_LENGTH} characters",
         )
 
-    if not _EMAIL_PATTERN.fullmatch(email):
+    if not email.isascii() or not _EMAIL_PATTERN.fullmatch(email.lower()):
         raise PydanticCustomError(
             "invalid_email",
             "Email must have exactly one '@'. Before it, only English letters, "
-            "digits, '_' and '.' are allowed (no leading, trailing or consecutive "
-            "dots). After it, a domain such as 'school.edu' is required",
+            "digits, '_', '.' and '-' are allowed (dots and hyphens cannot be "
+            "leading, trailing or consecutive). After it, a domain such as "
+            "'school.edu' is required",
         )
 
-    return email
+    return email.lower()
 
 
 def _validate_date_of_birth(
