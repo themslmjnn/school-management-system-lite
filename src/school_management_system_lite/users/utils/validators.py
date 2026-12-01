@@ -10,7 +10,7 @@ from school_management_system_lite.users.utils.helpers import (
     school_today,
 )
 
-_WORD = r"[A-Za-z]{2,}(?:[-'][A-Za-z]{2,})?"
+_WORD = r"[A-Za-z]+[-']?[A-Za-z]+"
 _NAME_PATTERN = re.compile(rf"{_WORD}(?: {_WORD}){{0,2}}")
 _LETTER_GROUP = re.compile(r"[A-Za-z]+")
 
@@ -47,7 +47,10 @@ def validate_last_name(lastname: str) -> str:
     return validate_name(lastname, "last_name")
 
 
-def validate_middle_name(middlename: str) -> str:
+def validate_middle_name(middlename: str) -> str | None:
+    if not middlename.strip():
+        return None
+
     return validate_name(middlename, "middle_name")
 
 
