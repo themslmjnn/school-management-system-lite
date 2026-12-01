@@ -11,7 +11,6 @@ from school_management_system_lite.core.security import generate_token, hash_pas
 from school_management_system_lite.users.models.user import User
 from school_management_system_lite.users.schemas.system_admin import CreateUserAdmin
 from school_management_system_lite.users.utils.enums import UserRole, UserStatus
-from school_management_system_lite.users.utils.helpers import school_today
 
 _counter = itertools.count(1)
 
@@ -94,7 +93,7 @@ def make_create_user_payload(
         "first_name": "Test-Firstname",
         "last_name": "Test-Lastname",
         "middle_name": "Test-Middlename",
-        "date_of_birth": date(school_today().year - age, 6, 15),
+        "date_of_birth": date(datetime.now(UTC).year - age, 6, 15),
         "address": "Test payload address",
         "phone_number": f"+992{n:09d}",
         "email": f"new_user_{n}@example.com",

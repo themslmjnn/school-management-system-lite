@@ -1,18 +1,10 @@
-from datetime import date, datetime
-from zoneinfo import ZoneInfo
+from datetime import UTC, date, datetime
 
 from sqlalchemy.exc import IntegrityError
 
-from school_management_system_lite.core.config import get_settings
-
-
-def school_today() -> date:
-    """Current date in the school's timezone."""
-    return datetime.now(ZoneInfo(get_settings().SCHOOL_TIMEZONE)).date()
-
 
 def calculate_age(birth_date: date, today: date | None = None) -> int:
-    today = today or school_today()
+    today = today or datetime.now(UTC).date()
 
     return (
         today.year

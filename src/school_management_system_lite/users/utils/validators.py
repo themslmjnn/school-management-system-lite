@@ -1,14 +1,11 @@
 import re
 import unicodedata
-from datetime import date
+from datetime import UTC, date, datetime
 
 from pydantic_core import PydanticCustomError
 
 from school_management_system_lite.users.utils import constants as user_constants
-from school_management_system_lite.users.utils.helpers import (
-    calculate_age,
-    school_today,
-)
+from school_management_system_lite.users.utils.helpers import calculate_age
 
 _WORD = r"[A-Za-z]+[-']?[A-Za-z]+"
 _NAME_PATTERN = re.compile(rf"{_WORD}(?: {_WORD}){{0,2}}")
@@ -111,7 +108,7 @@ def _validate_date_of_birth(
     subject: str,
     today: date | None = None,
 ) -> date:
-    today = today or school_today()
+    today = today or datetime.now(UTC).date()
 
     if birth_date >= today:
         raise PydanticCustomError(
