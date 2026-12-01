@@ -114,7 +114,7 @@ async def rate_limit_exceeded_handler(
         status_code=status.HTTP_429_TOO_MANY_REQUESTS,
         content={
             "error_code": "RATE_LIMIT_EXCEEDED",
-            "detail": "Too many requests.",
+            "detail": "Too many requests",
         },
     )
 

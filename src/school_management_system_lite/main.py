@@ -10,13 +10,13 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from school_management_system_lite.auth.router import router as auth_module_routers
-from school_management_system_lite.core import limiter
 from school_management_system_lite.core.config import Settings, get_settings
 from school_management_system_lite.core.email.providers import build_resend_client
 from school_management_system_lite.core.email_worker import run_email_worker
 from school_management_system_lite.core.exceptions.handlers import (
     register_exception_handlers,
 )
+from school_management_system_lite.core.limiter import limiter
 from school_management_system_lite.core.logging import configure_logging
 from school_management_system_lite.core.redis.client import (
     build_redis_client,

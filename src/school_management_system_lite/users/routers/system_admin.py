@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path, status
+from fastapi import APIRouter, Depends, Path, Request, Response, status
 
 from school_management_system_lite.core.dependencies.auth import require_system_admin
 from school_management_system_lite.core.dependencies.database import (
@@ -9,6 +9,7 @@ from school_management_system_lite.core.dependencies.database import (
 from school_management_system_lite.core.dependencies.redis import redis_client_dep
 from school_management_system_lite.core.dependencies.resend import resend_client_dep
 from school_management_system_lite.core.enums import OrderBy
+from school_management_system_lite.core.limiter import get_user_identifier, limiter
 from school_management_system_lite.core.pagination import (
     PaginatedResponse,
     pagination_dependency,
@@ -29,7 +30,10 @@ router = APIRouter(tags=["Users Module - System Admin"])
     response_model=user_schemas_admin.UserResponseDetailedAdmin,
     status_code=status.HTTP_201_CREATED,
 )
+@limiter.limit("10/minute", key_func=get_user_identifier)
 async def create_user(
+    request: Request,
+    response: Response,
     db_session: db_session_dep,
     authenticated_user: require_system_admin,
     payload: user_schemas_admin.CreateUserAdmin,
