@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path, Request, Response, status
+from fastapi import APIRouter, Path, Query, Request, Response, status
 
 from school_management_system_lite.core.dependencies.auth import require_system_admin
 from school_management_system_lite.core.dependencies.database import (
@@ -52,7 +52,7 @@ async def list_staff(
     db_session: db_session_dep,
     _authenticated_user: require_system_admin,
     pagination: pagination_dependency,
-    filters: Annotated[user_schemas_admin.UserFiltersAdmin, Depends()],
+    filters: Annotated[user_schemas_admin.UserFiltersAdmin, Query()],
     sort_by: UserSortField = UserSortField.CREATED_AT,
     order: OrderBy = OrderBy.DESC,
 ):
