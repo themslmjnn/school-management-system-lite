@@ -44,6 +44,6 @@ class User(Base):
     )
 
     activation: Mapped["UserActivation | None"] = relationship(  # noqa: UP037
-        back_populates="credentials",
+        back_populates="user",
         uselist=False,
     )
