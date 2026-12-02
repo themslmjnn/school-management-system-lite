@@ -4,7 +4,7 @@ from school_management_system_lite.auth.utils.validators import validate_passwor
 
 
 class UpdateMyPassword(BaseModel):
-    current_password: str
+    current_password: str = Field(max_length=100)
     new_password: str = Field(min_length=8, max_length=100)
 
     @field_validator("new_password")
