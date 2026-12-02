@@ -1,10 +1,14 @@
 from datetime import date
+from typing import TYPE_CHECKING
 
 from sqlalchemy import Enum, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from school_management_system_lite.database.base import Base
 from school_management_system_lite.users.utils.enums import UserRole, UserStatus
+
+if TYPE_CHECKING:
+    from school_management_system_lite.auth.models.activation import UserActivation
 
 
 class User(Base):
@@ -37,4 +41,9 @@ class User(Base):
 
     created_users: Mapped[list["User"]] = relationship(  # noqa: UP037
         "User", foreign_keys="[User.created_by]", back_populates="creator"
+    )
+
+    activation: Mapped["UserActivation | None"] = relationship(  # noqa: UP037
+        back_populates="credentials",
+        uselist=False,
     )
