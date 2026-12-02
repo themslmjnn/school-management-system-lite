@@ -63,18 +63,3 @@ async def confirm_email_change(
     await user_service_shared.confirm_email_change(
         db_session, redis_client, resend_client, authenticated_user.user_id, payload
     )
-
-
-@router.patch(
-    "/users/me/password",
-    status_code=status.HTTP_204_NO_CONTENT,
-)
-async def update_my_password(
-    db_session: db_session_dep,
-    resend_client: resend_client_dep,
-    authenticated_user: authenticated_user,
-    payload: user_schemas_shared.UpdateMyPassword,
-):
-    await user_service_shared.update_my_password(
-        db_session, resend_client, authenticated_user.user_id, payload
-    )

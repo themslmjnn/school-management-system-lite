@@ -178,32 +178,3 @@ def validate_address(address: str) -> str | None:
         )
 
     return address
-
-
-def validate_password(password: str) -> str:
-    if len(password.encode()) > user_constants.PASSWORD_MAX_BYTES:
-        raise PydanticCustomError(
-            "password_too_long",
-            f"Password must be at most {user_constants.PASSWORD_MAX_BYTES} bytes. "
-            "Non-English characters take more than one byte",
-        )
-
-    if not any(char.isupper() for char in password):
-        raise PydanticCustomError(
-            "password_no_uppercase",
-            "Password must contain at least one uppercase letter",
-        )
-
-    if not any(char.isdigit() for char in password):
-        raise PydanticCustomError(
-            "password_no_digit",
-            "Password must contain at least one digit",
-        )
-
-    if not any(c in "!@#$%^&*()_+-=[]{}|;:,.<>?" for c in password):
-        raise PydanticCustomError(
-            "password_no_special_character",
-            "Password must contain at least one special character",
-        )
-
-    return password

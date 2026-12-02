@@ -13,8 +13,8 @@ from school_management_system_lite.auth.schemas.public import LoginResponse
 from school_management_system_lite.auth.utils import exceptions as auth_exceptions
 from school_management_system_lite.auth.utils import tokens as auth_tokens
 from school_management_system_lite.auth.utils.cookies import set_refresh_token_cookie
+from school_management_system_lite.auth.utils.security import verify_password
 from school_management_system_lite.core.config import Settings
-from school_management_system_lite.core.security import verify_password
 from school_management_system_lite.users.repositories import (
     base as user_base_repository,
 )
