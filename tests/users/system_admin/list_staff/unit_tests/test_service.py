@@ -1,3 +1,4 @@
+import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.core.enums import OrderBy
@@ -9,78 +10,86 @@ from school_management_system_lite.users.utils.enums import UserRole, UserSortFi
 from tests.factories import make_user
 
 
-async def test_correct_paginated_shape(test_db_session: AsyncSession) -> None:
-    await make_user(test_db_session, role=UserRole.SYSTEM_ADMIN)
-    await make_user(test_db_session, role=UserRole.DIRECTOR)
-    await make_user(test_db_session, role=UserRole.TEACHER)
-    await make_user(test_db_session, role=UserRole.STUDENT)
+class TestResponseShape:
+    async def test_list_staff_returns_paginated_response_with_staff(
+        self, test_db_session: AsyncSession
+    ) -> None:
+        await make_user(test_db_session, role=UserRole.SYSTEM_ADMIN)
+        director = await make_user(test_db_session, role=UserRole.DIRECTOR)
+        teacher = await make_user(test_db_session, role=UserRole.TEACHER)
+        await make_user(test_db_session, role=UserRole.STUDENT)
 
-    staff_paginated_response = await user_service_admin.list_staff(
-        test_db_session,
-        skip=0,
-        limit=10,
-        filters=UserFiltersAdmin(),
-        sort_by=UserSortField.CREATED_AT,
-        order=OrderBy.DESC,
+        response = await user_service_admin.list_staff(
+            test_db_session,
+            skip=0,
+            limit=10,
+            filters=UserFiltersAdmin(),
+            sort_by=UserSortField.CREATED_AT,
+            order=OrderBy.DESC,
+        )
+
+        assert {item.id for item in response.items} == {director.id, teacher.id}
+        assert response.total == 2
+        assert response.skip == 0
+        assert response.limit == 10
+        assert response.has_more is False
+
+
+class TestHasMore:
+    @pytest.mark.parametrize(
+        ("skip", "limit", "expected_has_more"),
+        [
+            pytest.param(0, 2, True, id="limit_below_total"),
+            pytest.param(0, 3, False, id="limit_equals_total"),
+            pytest.param(0, 10, False, id="limit_above_total"),
+            pytest.param(1, 1, True, id="skip_plus_limit_below_total"),
+            pytest.param(2, 1, False, id="skip_plus_limit_equals_total"),
+        ],
     )
+    async def test_list_staff_sets_has_more_from_skip_limit_and_total(
+        self,
+        test_db_session: AsyncSession,
+        skip: int,
+        limit: int,
+        expected_has_more: bool,
+    ) -> None:
+        await make_user(test_db_session, role=UserRole.DIRECTOR)
+        await make_user(test_db_session, role=UserRole.TEACHER)
+        await make_user(test_db_session, role=UserRole.TEACHER)
 
-    assert staff_paginated_response.items is not None
-    assert staff_paginated_response.total == 2
-    assert staff_paginated_response.skip == 0
-    assert staff_paginated_response.limit == 10
-    assert staff_paginated_response.has_more is False
+        response = await user_service_admin.list_staff(
+            test_db_session,
+            skip=skip,
+            limit=limit,
+            filters=UserFiltersAdmin(),
+            sort_by=UserSortField.CREATED_AT,
+            order=OrderBy.DESC,
+        )
 
-
-async def test_has_more_is_true_when_list_exceeds_limit(
-    test_db_session: AsyncSession,
-) -> None:
-    await make_user(test_db_session, role=UserRole.SYSTEM_ADMIN)
-    await make_user(test_db_session, role=UserRole.DIRECTOR)
-    await make_user(test_db_session, role=UserRole.DIRECTOR)
-    await make_user(test_db_session, role=UserRole.TEACHER)
-    await make_user(test_db_session, role=UserRole.STUDENT)
-
-    staff_paginated_response = await user_service_admin.list_staff(
-        test_db_session,
-        skip=0,
-        limit=2,
-        filters=UserFiltersAdmin(),
-        sort_by=UserSortField.CREATED_AT,
-        order=OrderBy.DESC,
-    )
-
-    assert staff_paginated_response.items is not None
-    assert staff_paginated_response.total == 3
-    assert staff_paginated_response.skip == 0
-    assert staff_paginated_response.limit == 2
-    assert staff_paginated_response.has_more is True
+        assert response.total == 3
+        assert response.has_more is expected_has_more
 
 
-async def test_system_admin_and_students_are_not_included_in_the_list(
-    test_db_session: AsyncSession,
-) -> None:
-    system_admin = await make_user(test_db_session, role=UserRole.SYSTEM_ADMIN)
-    director = await make_user(test_db_session, role=UserRole.DIRECTOR)
-    teacher = await make_user(test_db_session, role=UserRole.TEACHER)
-    student = await make_user(test_db_session, role=UserRole.STUDENT)
+class TestRolesScope:
+    async def test_list_staff_excludes_system_admins_and_students(
+        self, test_db_session: AsyncSession
+    ) -> None:
+        system_admin = await make_user(test_db_session, role=UserRole.SYSTEM_ADMIN)
+        director = await make_user(test_db_session, role=UserRole.DIRECTOR)
+        teacher = await make_user(test_db_session, role=UserRole.TEACHER)
+        student = await make_user(test_db_session, role=UserRole.STUDENT)
 
-    staff_paginated_response = await user_service_admin.list_staff(
-        test_db_session,
-        skip=0,
-        limit=10,
-        filters=UserFiltersAdmin(),
-        sort_by=UserSortField.CREATED_AT,
-        order=OrderBy.DESC,
-    )
+        response = await user_service_admin.list_staff(
+            test_db_session,
+            skip=0,
+            limit=10,
+            filters=UserFiltersAdmin(),
+            sort_by=UserSortField.CREATED_AT,
+            order=OrderBy.DESC,
+        )
 
-    ids = [item.id for item in staff_paginated_response.items]
-    roles = [item.role for item in staff_paginated_response.items]
+        ids = {item.id for item in response.items}
 
-    assert system_admin.id not in ids
-    assert system_admin.role not in roles
-    assert director.id in ids
-    assert director.role in roles
-    assert teacher.id in ids
-    assert teacher.role in roles
-    assert student.id not in ids
-    assert student.role not in roles
+        assert ids == {director.id, teacher.id}
+        assert system_admin.id not in ids
+        assert student.id not in ids
