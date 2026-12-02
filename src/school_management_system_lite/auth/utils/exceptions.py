@@ -41,12 +41,6 @@ class ExpiredAccessTokenError(AppException):
     error_code = "EXPIRED_ACCESS_TOKEN"
 
 
-class UserNotActivatedError(AppException):
-    status_code = status.HTTP_401_UNAUTHORIZED
-    detail = "Account is not activated"
-    error_code = "ACCOUNT_NOT_ACTIVATED"
-
-
 class UserInactiveError(AppException):
     status_code = status.HTTP_401_UNAUTHORIZED
     detail = "Account is inactive"
