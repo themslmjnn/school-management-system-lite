@@ -10,14 +10,14 @@ from school_management_system_lite.auth.models.activation import UserActivation
 from school_management_system_lite.auth.repositories import (
     activation as auth_activation_repository,
 )
+from school_management_system_lite.auth.services import (
+    system_admin as auth_service_admin,
+)
 from school_management_system_lite.core.config import get_settings
 from school_management_system_lite.core.security import verify_token
 from school_management_system_lite.emails import repository as email_repository
 from school_management_system_lite.emails.enums import EmailStatus, EmailType
 from school_management_system_lite.users.models.user import User
-from school_management_system_lite.users.services import (
-    system_admin as user_service_admin,
-)
 from school_management_system_lite.users.utils.enums import UserRole, UserStatus
 from school_management_system_lite.users.utils.exceptions import (
     ResendActivationEmailDenied,
@@ -79,7 +79,7 @@ class TestSuccess:
             status=UserStatus.PENDING_ACTIVATION,
         )
 
-        await user_service_admin.resend_activation_email(
+        await auth_service_admin.resend_activation_email(
             test_db_session, system_admin.id, target_user.id
         )
 
@@ -114,7 +114,7 @@ class TestSuccess:
         await test_db_session.delete(factory_activation)
         await test_db_session.flush()
 
-        await user_service_admin.resend_activation_email(
+        await auth_service_admin.resend_activation_email(
             test_db_session, system_admin.id, target_user.id
         )
 
@@ -141,7 +141,7 @@ class TestSuccess:
         old_activation = await get_stored_activation(test_db_session, target_user.id)
         old_token_hash = old_activation.activation_token_hash
 
-        await user_service_admin.resend_activation_email(
+        await auth_service_admin.resend_activation_email(
             test_db_session, system_admin.id, target_user.id
         )
 
@@ -160,7 +160,7 @@ class TestSuccess:
             status=UserStatus.PENDING_ACTIVATION,
         )
 
-        await user_service_admin.resend_activation_email(
+        await auth_service_admin.resend_activation_email(
             test_db_session, system_admin.id, target_user.id
         )
 
@@ -197,7 +197,7 @@ class TestSuccess:
         token_lifetime = timedelta(hours=get_settings().ACTIVATION_TOKEN_EXPIRES_HOURS)
         time_before_resend = datetime.now(UTC)
 
-        await user_service_admin.resend_activation_email(
+        await auth_service_admin.resend_activation_email(
             test_db_session, system_admin.id, target_user.id
         )
 
@@ -223,7 +223,7 @@ class TestSuccess:
             status=UserStatus.PENDING_ACTIVATION,
         )
 
-        await user_service_admin.resend_activation_email(
+        await auth_service_admin.resend_activation_email(
             test_db_session, system_admin.id, target_user.id
         )
 
@@ -235,7 +235,7 @@ class TestSuccess:
 
         first_email = emails_after_first_resend[0]
 
-        await user_service_admin.resend_activation_email(
+        await auth_service_admin.resend_activation_email(
             test_db_session, system_admin.id, target_user.id
         )
 
@@ -270,7 +270,7 @@ class TestEligibleUsers:
         )
 
         with pytest.raises(UserNotFoundError):
-            await user_service_admin.resend_activation_email(
+            await auth_service_admin.resend_activation_email(
                 test_db_session, system_admin.id, target_admin.id
             )
 
@@ -286,7 +286,7 @@ class TestEligibleUsers:
         system_admin: User,
     ) -> None:
         with pytest.raises(UserNotFoundError):
-            await user_service_admin.resend_activation_email(
+            await auth_service_admin.resend_activation_email(
                 test_db_session, system_admin.id, UNKNOWN_USER_ID
             )
 
@@ -316,7 +316,7 @@ class TestEligibleStatuses:
         )
 
         with pytest.raises(ResendActivationEmailDenied):
-            await user_service_admin.resend_activation_email(
+            await auth_service_admin.resend_activation_email(
                 test_db_session, system_admin.id, target_user.id
             )
 

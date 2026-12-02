@@ -9,6 +9,9 @@ from school_management_system_lite.auth.models.password_reset import UserPasswor
 from school_management_system_lite.auth.repositories import (
     password_reset as auth_password_reset_repository,
 )
+from school_management_system_lite.auth.services import (
+    system_admin as auth_service_admin,
+)
 from school_management_system_lite.core.config import get_settings
 from school_management_system_lite.core.enums import OrderBy
 from school_management_system_lite.core.security import generate_token, verify_token
@@ -16,9 +19,6 @@ from school_management_system_lite.emails import repository as email_repository
 from school_management_system_lite.emails.enums import EmailStatus, EmailType
 from school_management_system_lite.emails.models import Email
 from school_management_system_lite.users.models.user import User
-from school_management_system_lite.users.services import (
-    system_admin as user_service_admin,
-)
 from school_management_system_lite.users.utils.enums import UserRole, UserStatus
 from school_management_system_lite.users.utils.exceptions import (
     UserNotFoundError,
@@ -97,7 +97,7 @@ class TestSuccess:
         )
 
         started_at = datetime.now(UTC)
-        await user_service_admin.create_password_reset_request(
+        await auth_service_admin.create_password_reset_request(
             test_db_session, system_admin.id, target_user_id
         )
         finished_at = datetime.now(UTC)
@@ -161,7 +161,7 @@ class TestSuccess:
         )
 
         started_at = datetime.now(UTC)
-        await user_service_admin.create_password_reset_request(
+        await auth_service_admin.create_password_reset_request(
             test_db_session, system_admin.id, target_user_id
         )
         finished_at = datetime.now(UTC)
@@ -194,7 +194,7 @@ class TestEligibleUsers:
         self, test_db_session: AsyncSession, system_admin: User
     ) -> None:
         with pytest.raises(UserNotFoundError):
-            await user_service_admin.create_password_reset_request(
+            await auth_service_admin.create_password_reset_request(
                 test_db_session, system_admin.id, 999999
             )
 
@@ -204,7 +204,7 @@ class TestEligibleUsers:
         target_admin = await make_user(test_db_session, role=UserRole.SYSTEM_ADMIN)
 
         with pytest.raises(UserNotFoundError):
-            await user_service_admin.create_password_reset_request(
+            await auth_service_admin.create_password_reset_request(
                 test_db_session, system_admin.id, target_admin.id
             )
 
@@ -222,7 +222,7 @@ class TestEligibleStatuses:
         )
 
         with pytest.raises(UserPendingActivationError):
-            await user_service_admin.create_password_reset_request(
+            await auth_service_admin.create_password_reset_request(
                 test_db_session, system_admin.id, pending_user.id
             )
 

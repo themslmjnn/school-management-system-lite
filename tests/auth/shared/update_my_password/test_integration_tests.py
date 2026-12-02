@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from school_management_system_lite.auth.repositories import (
     session as auth_session_repository,
 )
-from school_management_system_lite.core.security import verify_password
+from school_management_system_lite.auth.utils.security import verify_password
 from school_management_system_lite.users.utils.enums import UserRole, UserStatus
 from tests.factories import make_user
 from tests.helpers import make_auth_header

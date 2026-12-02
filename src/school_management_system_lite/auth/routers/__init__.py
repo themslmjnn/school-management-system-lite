@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from school_management_system_lite.auth.routers.public import router as public_router
+from school_management_system_lite.auth.routers.shared import router as shared_router
 from school_management_system_lite.auth.routers.system_admin import (
     router as system_admin_router,
 )
@@ -9,3 +10,4 @@ router = APIRouter()
 
 router.include_router(system_admin_router)
 router.include_router(public_router)
+router.include_router(shared_router)

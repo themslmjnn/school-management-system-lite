@@ -7,10 +7,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from school_management_system_lite.auth.repositories import (
     session as auth_session_repository,
 )
+from school_management_system_lite.auth.schemas import shared as auth_schemas_shared
+from school_management_system_lite.auth.services import shared as auth_service_shared
+from school_management_system_lite.auth.utils import exceptions as auth_exceptions
+from school_management_system_lite.auth.utils.security import verify_password
 from school_management_system_lite.core.exceptions.handlers import AppException
-from school_management_system_lite.core.security import verify_password
-from school_management_system_lite.users.schemas import shared as user_schemas_shared
-from school_management_system_lite.users.services import shared as user_service_shared
 from school_management_system_lite.users.utils import exceptions as user_exceptions
 from tests.factories import make_user
 
@@ -18,8 +19,8 @@ CURRENT_PASSWORD = "TestPassword_123!"
 NEW_PASSWORD = "NewPassword_456!"
 
 
-def make_payload() -> user_schemas_shared.UpdateMyPassword:
-    return user_schemas_shared.UpdateMyPassword(
+def make_payload() -> auth_schemas_shared.UpdateMyPassword:
+    return auth_schemas_shared.UpdateMyPassword(
         current_password=CURRENT_PASSWORD, new_password=NEW_PASSWORD
     )
 
@@ -35,7 +36,7 @@ class TestUpdateMyPasswordSuccess:
 
         await test_db_session.commit()
 
-        await user_service_shared.update_my_password(
+        await auth_service_shared.update_my_password(
             test_db_session, test_resend_client, user.id, make_payload()
         )
 
@@ -66,7 +67,7 @@ class TestUpdateMyPasswordSuccess:
 
         initial_token_version = user_session.access_token_version
 
-        await user_service_shared.update_my_password(
+        await auth_service_shared.update_my_password(
             test_db_session, test_resend_client, user.id, make_payload()
         )
 
@@ -85,7 +86,7 @@ class TestUpdateMyPasswordSuccess:
     ) -> None:
         user = await make_user(test_db_session, password=CURRENT_PASSWORD)
 
-        await user_service_shared.update_my_password(
+        await auth_service_shared.update_my_password(
             test_db_session, test_resend_client, user.id, make_payload()
         )
 
@@ -112,7 +113,7 @@ class TestUpdateMyPasswordSuccess:
         other_password_hash = other_user.password_hash
         other_token_version = other_session.access_token_version
 
-        await user_service_shared.update_my_password(
+        await auth_service_shared.update_my_password(
             test_db_session, test_resend_client, user.id, make_payload()
         )
 
@@ -132,7 +133,7 @@ class TestUpdateMyPasswordRejected:
         unknown_user_id = 999_999
 
         with pytest.raises(user_exceptions.UserNotFoundError):
-            await user_service_shared.update_my_password(
+            await auth_service_shared.update_my_password(
                 test_db_session, test_resend_client, unknown_user_id, make_payload()
             )
 
@@ -143,8 +144,8 @@ class TestUpdateMyPasswordRejected:
     ) -> None:
         user = await make_user(test_db_session, password=None)
 
-        with pytest.raises(user_exceptions.InvalidPasswordError):
-            await user_service_shared.update_my_password(
+        with pytest.raises(auth_exceptions.InvalidPasswordError):
+            await auth_service_shared.update_my_password(
                 test_db_session, test_resend_client, user.id, make_payload()
             )
 
@@ -154,13 +155,13 @@ class TestUpdateMyPasswordRejected:
             pytest.param(
                 "WrongPassword_123!",
                 NEW_PASSWORD,
-                user_exceptions.IncorrectCurrentPasswordError,
+                auth_exceptions.IncorrectCurrentPasswordError,
                 id="wrong-current-password",
             ),
             pytest.param(
                 CURRENT_PASSWORD,
                 CURRENT_PASSWORD,
-                user_exceptions.SamePasswordError,
+                auth_exceptions.SamePasswordError,
                 id="same-password",
             ),
         ],
@@ -187,12 +188,12 @@ class TestUpdateMyPasswordRejected:
         initial_token_version = user_session.access_token_version
 
         # model_construct skips validation, so identical passwords reach the service
-        payload = user_schemas_shared.UpdateMyPassword.model_construct(
+        payload = auth_schemas_shared.UpdateMyPassword.model_construct(
             current_password=current_password, new_password=new_password
         )
 
         with pytest.raises(expected_error):
-            await user_service_shared.update_my_password(
+            await auth_service_shared.update_my_password(
                 test_db_session, test_resend_client, user.id, payload
             )
 

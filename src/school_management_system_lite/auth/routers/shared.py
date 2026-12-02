@@ -1,6 +1,4 @@
-from typing import Annotated
-
-from fastapi import APIRouter, Path, Request, Response, status
+from fastapi import APIRouter, Request, Response, status
 
 from school_management_system_lite.auth.schemas import shared as auth_schemas_shared
 from school_management_system_lite.auth.services import (
