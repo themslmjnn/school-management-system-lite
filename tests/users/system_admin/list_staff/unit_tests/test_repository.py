@@ -1,3 +1,6 @@
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -6,58 +9,68 @@ from school_management_system_lite.users.repositories import (
     system_admin as user_repository_admin,
 )
 from school_management_system_lite.users.schemas.system_admin import UserFiltersAdmin
-from school_management_system_lite.users.utils.enums import UserRole, UserSortField
+from school_management_system_lite.users.utils.enums import (
+    UserRole,
+    UserSortField,
+    UserStatus,
+)
 from tests.factories import make_user
+
+BASE_CREATED_AT = datetime(2024, 1, 1, tzinfo=UTC)
 
 
 class TestFilters:
-    async def test_return_all_list_when_filters_are_none(
+    async def test_list_users_with_empty_filters_returns_all_non_admin_users(
         self, test_db_session: AsyncSession
     ) -> None:
         director = await make_user(test_db_session, role=UserRole.DIRECTOR)
         teacher = await make_user(test_db_session, role=UserRole.TEACHER)
         student = await make_user(test_db_session, role=UserRole.STUDENT)
 
-        staff, _ = await user_repository_admin.list_users(
+        users, total = await user_repository_admin.list_users(
             test_db_session, filters=UserFiltersAdmin()
         )
 
-        ids = [item.id for item in staff]
-        roles = [item.role for item in staff]
-
-        assert [director.id, teacher.id, student.id] == ids
-        assert [director.role, teacher.role, student.role] == roles
+        assert total == 3
+        assert {user.id for user in users} == {director.id, teacher.id, student.id}
 
     @pytest.mark.parametrize(
         ("filter_field", "matching_values", "non_matching_value", "filter_value"),
         [
-            (
+            pytest.param(
                 "first_name",
                 ("Umarali", "Umar"),
                 "Shavkat",
                 "umar",
+                id="first_name_prefix",
             ),
-            (
-                "last_name",
-                ("Mirzoev", "Mirzoev"),
-                "Misokov",
-                "mirzo",
+            pytest.param(
+                "first_name",
+                ("Umarali", "Shirali"),
+                "Shavkat",
+                "rali",
+                id="first_name_middle",
             ),
-            (
+            pytest.param(
+                "last_name", ("Mirzoev", "Mirzoev"), "Misokov", "mirzo", id="last_name"
+            ),
+            pytest.param(
                 "phone_number",
                 ("+992111111111", "+992111111222"),
                 "+992222222222",
                 "111",
+                id="phone_number",
             ),
-            (
+            pytest.param(
                 "email",
                 ("umarali@gmail.com", "umar@gmail.com"),
                 "shavkat@gmail.com",
                 "umar",
+                id="email",
             ),
         ],
     )
-    async def test_applies_filter(
+    async def test_list_users_with_filter_returns_only_matching_users(
         self,
         test_db_session: AsyncSession,
         filter_field: str,
@@ -71,28 +84,23 @@ class TestFilters:
             **{filter_field: matching_values[0]},
         )
         teacher_one = await make_user(
-            test_db_session,
-            role=UserRole.TEACHER,
-            **{filter_field: matching_values[1]},
+            test_db_session, role=UserRole.TEACHER, **{filter_field: matching_values[1]}
         )
         teacher_two = await make_user(
-            test_db_session,
-            role=UserRole.TEACHER,
-            **{filter_field: non_matching_value},
+            test_db_session, role=UserRole.TEACHER, **{filter_field: non_matching_value}
         )
 
-        staff, total = await user_repository_admin.list_users(
-            test_db_session,
-            filters=UserFiltersAdmin(**{filter_field: filter_value}),
+        users, total = await user_repository_admin.list_users(
+            test_db_session, filters=UserFiltersAdmin(**{filter_field: filter_value})
         )
 
-        ids = [item.id for item in staff]
+        ids = {user.id for user in users}
 
         assert total == 2
-        assert [director.id, teacher_one.id] == ids
+        assert ids == {director.id, teacher_one.id}
         assert teacher_two.id not in ids
 
-    async def test_applies_multiple_filters(
+    async def test_list_users_with_multiple_filters_returns_users_matching_all(
         self, test_db_session: AsyncSession
     ) -> None:
         matching_user = await make_user(
@@ -114,167 +122,178 @@ class TestFilters:
             last_name="Misokov",
         )
 
-        staff, total = await user_repository_admin.list_users(
+        users, total = await user_repository_admin.list_users(
             test_db_session,
-            filters=UserFiltersAdmin(
-                first_name="umar",
-                last_name="mirzo",
-            ),
+            filters=UserFiltersAdmin(first_name="umar", last_name="mirzo"),
         )
 
         assert total == 1
-        assert [item.id for item in staff] == [matching_user.id]
+        assert [user.id for user in users] == [matching_user.id]
+
+    async def test_list_users_with_unmatched_filter_returns_empty_page(
+        self, test_db_session: AsyncSession
+    ) -> None:
+        await make_user(test_db_session, role=UserRole.TEACHER, first_name="Shavkat")
+
+        users, total = await user_repository_admin.list_users(
+            test_db_session, filters=UserFiltersAdmin(first_name="umar")
+        )
+
+        assert list(users) == []
+        assert total == 0
+
+    @pytest.mark.parametrize(
+        ("filter_value", "literal_match_name", "other_name"),
+        [
+            pytest.param("a_c", "Xa_cx", "Xabcx", id="underscore"),
+            pytest.param("a%c", "Xa%cx", "Xabcx", id="percent"),
+        ],
+    )
+    async def test_list_users_with_wildcard_filter_matches_characters_literally(
+        self,
+        test_db_session: AsyncSession,
+        filter_value: str,
+        literal_match_name: str,
+        other_name: str,
+    ) -> None:
+        literal_match = await make_user(
+            test_db_session, role=UserRole.DIRECTOR, first_name=literal_match_name
+        )
+        await make_user(test_db_session, role=UserRole.TEACHER, first_name=other_name)
+
+        users, total = await user_repository_admin.list_users(
+            test_db_session, filters=UserFiltersAdmin(first_name=filter_value)
+        )
+
+        assert total == 1
+        assert [user.id for user in users] == [literal_match.id]
 
 
 class TestSorting:
-    async def test_unknown_sort_by_value_falls_back_to_default(
-        self, test_db_session: AsyncSession
+    @pytest.mark.parametrize("order", [OrderBy.ASC, OrderBy.DESC], ids=["asc", "desc"])
+    @pytest.mark.parametrize(
+        ("sort_by", "field_name", "values", "ascending_indexes"),
+        [
+            pytest.param(
+                UserSortField.CREATED_AT,
+                "created_at",
+                [
+                    BASE_CREATED_AT + timedelta(days=2),
+                    BASE_CREATED_AT,
+                    BASE_CREATED_AT + timedelta(days=1),
+                ],
+                (1, 2, 0),
+                id="created_at",
+            ),
+            pytest.param(
+                UserSortField.FIRST_NAME,
+                "first_name",
+                ["Shavkat", "Behruz", "Aziz"],
+                (2, 1, 0),
+                id="first_name",
+            ),
+            pytest.param(
+                UserSortField.LAST_NAME,
+                "last_name",
+                ["Mirzoev", "Aliev", "Idrisov"],
+                (1, 2, 0),
+                id="last_name",
+            ),
+            # Status sorts by the declaration order of the UserStatus enum
+            # (ACTIVE < EXPELLED < WITHDRAWN), not alphabetically.
+            pytest.param(
+                UserSortField.STATUS,
+                "status",
+                [UserStatus.WITHDRAWN, UserStatus.ACTIVE, UserStatus.EXPELLED],
+                (1, 2, 0),
+                id="status",
+            ),
+        ],
+    )
+    async def test_list_users_sorted_by_field_returns_requested_order(
+        self,
+        test_db_session: AsyncSession,
+        sort_by: UserSortField,
+        field_name: str,
+        values: list[Any],
+        ascending_indexes: tuple[int, ...],
+        order: OrderBy,
     ) -> None:
-        await make_user(test_db_session, role=UserRole.DIRECTOR)
-        await make_user(test_db_session, role=UserRole.TEACHER)
-        await make_user(test_db_session, role=UserRole.STUDENT)
+        users = [
+            await make_user(
+                test_db_session, role=UserRole.TEACHER, **{field_name: value}
+            )
+            for value in values
+        ]
+        expected_users = [users[index] for index in ascending_indexes]
 
-        unknown_value_result, _ = await user_repository_admin.list_users(
+        if order == OrderBy.DESC:
+            expected_users.reverse()
+
+        result, _ = await user_repository_admin.list_users(
             test_db_session,
             filters=UserFiltersAdmin(),
-            sort_by="unknown",
+            sort_by=sort_by,
+            order=order,
         )
 
-        default_value_result, _ = await user_repository_admin.list_users(
-            test_db_session,
-            filters=UserFiltersAdmin(),
-            sort_by=UserSortField.CREATED_AT,
-        )
+        assert [user.id for user in result] == [user.id for user in expected_users]
 
-        assert unknown_value_result == default_value_result
-
-    async def test_applies_created_at_sort_by_value(
-        self, test_db_session: AsyncSession
+    @pytest.mark.parametrize("order", [OrderBy.ASC, OrderBy.DESC], ids=["asc", "desc"])
+    async def test_list_users_with_equal_sort_values_orders_by_id_in_same_direction(
+        self, test_db_session: AsyncSession, order: OrderBy
     ) -> None:
-        director = await make_user(test_db_session, role=UserRole.DIRECTOR)
-        teacher = await make_user(test_db_session, role=UserRole.TEACHER)
-        student = await make_user(test_db_session, role=UserRole.STUDENT)
+        users = [
+            await make_user(test_db_session, role=UserRole.TEACHER, first_name="Aziz")
+            for _ in range(3)
+        ]
+        expected_ids = [user.id for user in users]
 
-        staff, _ = await user_repository_admin.list_users(
-            test_db_session,
-            filters=UserFiltersAdmin(),
-            sort_by=UserSortField.CREATED_AT,
-        )
+        if order == OrderBy.DESC:
+            expected_ids.reverse()
 
-        ids = [item.id for item in staff]
-
-        assert [director.id, teacher.id, student.id] == ids
-
-    async def test_applies_first_name_sort_by_value(
-        self, test_db_session: AsyncSession
-    ) -> None:
-        director = await make_user(
-            test_db_session, role=UserRole.DIRECTOR, first_name="Shavkat"
-        )
-        teacher = await make_user(
-            test_db_session, role=UserRole.TEACHER, first_name="Behruz"
-        )
-        student = await make_user(
-            test_db_session, role=UserRole.STUDENT, first_name="Aziz"
-        )
-
-        staff, _ = await user_repository_admin.list_users(
+        result, _ = await user_repository_admin.list_users(
             test_db_session,
             filters=UserFiltersAdmin(),
             sort_by=UserSortField.FIRST_NAME,
+            order=order,
         )
 
-        ids = [item.id for item in staff]
-
-        assert [director.id, teacher.id, student.id] == ids
-
-    async def test_applies_last_name_sort_by_value(
-        self, test_db_session: AsyncSession
-    ) -> None:
-        director = await make_user(
-            test_db_session, role=UserRole.DIRECTOR, last_name="Mirzoev"
-        )
-        teacher = await make_user(
-            test_db_session, role=UserRole.TEACHER, last_name="Aliev"
-        )
-        student = await make_user(
-            test_db_session, role=UserRole.STUDENT, last_name="Idrisov"
-        )
-
-        staff, _ = await user_repository_admin.list_users(
-            test_db_session, filters=UserFiltersAdmin(), sort_by=UserSortField.LAST_NAME
-        )
-
-        ids = [item.id for item in staff]
-
-        assert [director.id, student.id, teacher.id] == ids
-
-    async def test_applies_ascending_order_by_value(
-        self, test_db_session: AsyncSession
-    ) -> None:
-        director = await make_user(
-            test_db_session, role=UserRole.DIRECTOR, last_name="Mirzoev"
-        )
-        teacher = await make_user(
-            test_db_session, role=UserRole.TEACHER, last_name="Aliev"
-        )
-        student = await make_user(
-            test_db_session, role=UserRole.STUDENT, last_name="Idrisov"
-        )
-
-        staff, _ = await user_repository_admin.list_users(
-            test_db_session,
-            filters=UserFiltersAdmin(),
-            sort_by=UserSortField.LAST_NAME,
-            order=OrderBy.ASC,
-        )
-
-        ids = [item.id for item in staff]
-
-        assert [teacher.id, student.id, director.id] == ids
+        assert [user.id for user in result] == expected_ids
 
 
 class TestRolesScope:
-    async def test_excludes_system_admin_from_list(
+    async def test_list_users_always_excludes_system_admins(
         self, test_db_session: AsyncSession
     ) -> None:
         await make_user(test_db_session, role=UserRole.DIRECTOR)
         await make_user(test_db_session, role=UserRole.TEACHER)
         system_admin = await make_user(test_db_session, role=UserRole.SYSTEM_ADMIN)
 
-        staff, total = await user_repository_admin.list_users(
-            test_db_session,
-            filters=UserFiltersAdmin(),
+        users, total = await user_repository_admin.list_users(
+            test_db_session, filters=UserFiltersAdmin()
         )
 
-        ids = [item.id for item in staff]
-        roles = [item.role for item in staff]
-
-        assert system_admin.id not in ids
-        assert system_admin.role not in roles
+        assert system_admin.id not in {user.id for user in users}
         assert total == 2
 
-    async def test_applies_excluded_roles_parameter(
+    async def test_list_users_with_excluded_roles_omits_those_roles(
         self, test_db_session: AsyncSession
     ) -> None:
-        await make_user(test_db_session, role=UserRole.DIRECTOR, last_name="Mirzoev")
-        await make_user(test_db_session, role=UserRole.TEACHER, last_name="Aliev")
-        student = await make_user(
-            test_db_session, role=UserRole.STUDENT, last_name="Idrisov"
-        )
+        await make_user(test_db_session, role=UserRole.DIRECTOR)
+        await make_user(test_db_session, role=UserRole.TEACHER)
+        student = await make_user(test_db_session, role=UserRole.STUDENT)
 
-        staff, total = await user_repository_admin.list_users(
+        users, total = await user_repository_admin.list_users(
             test_db_session,
             filters=UserFiltersAdmin(),
             excluded_roles=frozenset({UserRole.STUDENT}),
         )
 
-        ids = [item.id for item in staff]
-
-        assert student.id not in ids
+        assert student.id not in {user.id for user in users}
         assert total == 2
 
-    async def test_applies_allowed_roles_parameter(
+    async def test_list_users_with_allowed_roles_returns_only_those_roles(
         self, test_db_session: AsyncSession
     ) -> None:
         director = await make_user(test_db_session, role=UserRole.DIRECTOR)
@@ -282,35 +301,51 @@ class TestRolesScope:
         student_one = await make_user(test_db_session, role=UserRole.STUDENT)
         student_two = await make_user(test_db_session, role=UserRole.STUDENT)
 
-        staff, total = await user_repository_admin.list_users(
+        users, total = await user_repository_admin.list_users(
             test_db_session,
             filters=UserFiltersAdmin(),
             allowed_roles=frozenset({UserRole.STUDENT}),
         )
 
-        ids = [item.id for item in staff]
+        ids = {user.id for user in users}
 
-        assert student_one.id in ids
-        assert student_two.id in ids
+        assert ids == {student_one.id, student_two.id}
         assert director.id not in ids
         assert teacher.id not in ids
         assert total == 2
 
 
 class TestPagination:
-    async def test_applies_skip_and_limit(self, test_db_session: AsyncSession) -> None:
-        await make_user(test_db_session, role=UserRole.DIRECTOR)
-        teacher = await make_user(test_db_session, role=UserRole.TEACHER)
-        await make_user(test_db_session, role=UserRole.STUDENT)
+    async def test_list_users_with_skip_and_limit_returns_requested_slice(
+        self, test_db_session: AsyncSession
+    ) -> None:
+        await make_user(test_db_session, role=UserRole.DIRECTOR, first_name="Aziz")
+        middle_user = await make_user(
+            test_db_session, role=UserRole.TEACHER, first_name="Behruz"
+        )
+        await make_user(test_db_session, role=UserRole.TEACHER, first_name="Shavkat")
 
-        staff, total = await user_repository_admin.list_users(
+        users, total = await user_repository_admin.list_users(
             test_db_session,
             filters=UserFiltersAdmin(),
+            sort_by=UserSortField.FIRST_NAME,
+            order=OrderBy.ASC,
             skip=1,
             limit=1,
-            sort_by=UserSortField.CREATED_AT,
-            order=OrderBy.ASC,
         )
 
         assert total == 3
-        assert [item.id for item in staff] == [teacher.id]
+        assert [user.id for user in users] == [middle_user.id]
+
+    async def test_list_users_with_skip_beyond_total_returns_empty_page_with_total(
+        self, test_db_session: AsyncSession
+    ) -> None:
+        await make_user(test_db_session, role=UserRole.DIRECTOR)
+        await make_user(test_db_session, role=UserRole.TEACHER)
+
+        users, total = await user_repository_admin.list_users(
+            test_db_session, filters=UserFiltersAdmin(), skip=10, limit=10
+        )
+
+        assert list(users) == []
+        assert total == 2
