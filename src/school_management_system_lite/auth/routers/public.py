@@ -6,6 +6,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 from school_management_system_lite.auth.schemas.public import LoginResponse
 from school_management_system_lite.auth.services import public as auth_service
 from school_management_system_lite.core.dependencies.auth import db_session_dep
+from school_management_system_lite.core.limiter import limiter
 
 router = APIRouter(tags=["Auth Module"])
 
@@ -13,6 +14,7 @@ router = APIRouter(tags=["Auth Module"])
 @router.post(
     "/auth/login", response_model=LoginResponse, status_code=status.HTTP_200_OK
 )
+@limiter.limit("5/minute")
 async def login(
     request: Request,
     response: Response,

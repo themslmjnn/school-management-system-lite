@@ -11,6 +11,7 @@ from school_management_system_lite.auth.utils.security import (
     hash_password,
     verify_password,
 )
+from school_management_system_lite.core.dependencies.auth import CurrentUser
 from school_management_system_lite.core.email.service import send_email_in_background
 from school_management_system_lite.core.email.templates.password_changed_notification import (
     send_password_changed_notification,
@@ -22,6 +23,24 @@ from school_management_system_lite.users.repositories import (
 from school_management_system_lite.users.utils import exceptions as user_exceptions
 
 logger = structlog.get_logger(__name__)
+
+
+async def logout(
+    db_session: AsyncSession,
+    authenticated_user: CurrentUser,
+) -> None:
+    user_session = await auth_session_repository.get_by_id(
+        db_session, authenticated_user.session_id
+    )
+    if user_session is not None:
+        await db_session.delete(user_session)
+        await db_session.commit()
+
+    logger.info(
+        "user_logged_out",
+        user_id=authenticated_user.user_id,
+        session_id=authenticated_user.session_id,
+    )
 
 
 async def update_my_password(

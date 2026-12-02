@@ -14,6 +14,14 @@ from school_management_system_lite.core.limiter import get_user_identifier, limi
 router = APIRouter(tags=["Auth Module"])
 
 
+@router.post("/auth/logout", status_code=status.HTTP_204_NO_CONTENT)
+async def logout(
+    db_session: db_session_dep,
+    authenticated_user: authenticated_user,
+):
+    await auth_service_shared.logout(db_session, authenticated_user)
+
+
 @router.patch(
     "/users/me/password",
     status_code=status.HTTP_204_NO_CONTENT,
