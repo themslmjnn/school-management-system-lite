@@ -281,7 +281,12 @@ class TestPathValidation:
         )
 
         assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
-        assert response.json()["detail"][0]["loc"] == ["path", "user_id"]
+
+        response_body = response.json()
+
+        assert response_body["error_code"] == "VALIDATION_ERROR"
+        assert response_body["detail"] == "Request validation failed"
+        assert response_body["errors"][0]["field"] == "path -> user_id"
 
 
 class TestDBConstraints:

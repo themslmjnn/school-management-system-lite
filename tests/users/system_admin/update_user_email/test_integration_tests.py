@@ -214,6 +214,36 @@ class TestEligibleUsers:
         assert response.status_code == status.HTTP_404_NOT_FOUND
 
 
+class TestPathValidation:
+    @pytest.mark.parametrize(
+        "user_id",
+        [0, 2_147_483_648],
+        ids=["below_minimum", "above_int32_maximum"],
+    )
+    async def test_update_email_with_out_of_range_user_id_returns_422(
+        self,
+        test_db_session: AsyncSession,
+        integration_client: AsyncClient,
+        system_admin: User,
+        user_id: int,
+    ) -> None:
+        headers = await make_auth_header(test_db_session, system_admin)
+
+        response = await integration_client.patch(
+            f"/admin/users/{user_id}/email",
+            headers=headers,
+            json={"email": NEW_EMAIL},
+        )
+
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+
+        response_body = response.json()
+
+        assert response_body["error_code"] == "VALIDATION_ERROR"
+        assert response_body["detail"] == "Request validation failed"
+        assert response_body["errors"][0]["field"] == "path -> user_id"
+
+
 class TestDBConstraints:
     @pytest.mark.parametrize(
         ["existing_role", "target_role"], EXISTING_AND_TARGET_ROLE_PAIRS

@@ -104,6 +104,12 @@ class TestValidation:
 
         assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
+        response_body = response.json()
+
+        assert response_body["error_code"] == "VALIDATION_ERROR"
+        assert response_body["detail"] == "Request validation failed"
+        assert response_body["errors"][0]["field"] == "path -> user_id"
+
 
 class TestEligibleUsers:
     async def test_reactivate_user_account_unknown_user_id_returns_404(
