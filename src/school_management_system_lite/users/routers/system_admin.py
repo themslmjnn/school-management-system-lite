@@ -48,7 +48,10 @@ async def create_user(
     response_model=PaginatedResponse[user_schemas_admin.UserResponseBaseAdmin],
     status_code=status.HTTP_200_OK,
 )
+@limiter.limit("20/minute", key_func=get_user_identifier)
 async def list_staff(
+    request: Request,
+    response: Response,
     db_session: db_session_dep,
     _authenticated_user: require_system_admin,
     pagination: pagination_dependency,

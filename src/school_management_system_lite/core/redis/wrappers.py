@@ -12,7 +12,7 @@ DEFAULT_CACHE_TTL_SECONDS = 300
 
 async def get_cache(redis_client: Redis | None, key: str) -> Any | None:
     if redis_client is None:
-        return
+        return None
 
     try:
         cached_value = await redis_client.get(key)

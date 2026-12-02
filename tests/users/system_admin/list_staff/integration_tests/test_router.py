@@ -122,13 +122,11 @@ class TestQueryWiring:
     ) -> None:
         matching_fields: dict[str, Any] = {filter_field: matching_value}
         non_matching_fields: dict[str, Any] = {filter_field: non_matching_value}
-        
+
         matching_teacher = await make_user(
             test_db_session, role=UserRole.TEACHER, **matching_fields
         )
-        await make_user(
-            test_db_session, role=UserRole.TEACHER, **non_matching_fields
-        )
+        await make_user(test_db_session, role=UserRole.TEACHER, **non_matching_fields)
         headers = await make_auth_header(test_db_session, system_admin)
 
         response = await integration_client.get(
