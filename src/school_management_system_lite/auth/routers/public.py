@@ -20,8 +20,6 @@ async def login(
     form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
 ):
     return await auth_service.login(
-        request,
-        response,
         db_session,
         form_data=form_data,
         ip_address=request.client.host if request.client else None,

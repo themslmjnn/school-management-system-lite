@@ -1,7 +1,4 @@
-from datetime import UTC, datetime, timedelta
-
 import structlog
-from fastapi import Request, Response
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -12,9 +9,12 @@ from school_management_system_lite.auth.repositories import (
 from school_management_system_lite.auth.schemas.public import LoginResponse
 from school_management_system_lite.auth.utils import exceptions as auth_exceptions
 from school_management_system_lite.auth.utils import tokens as auth_tokens
-from school_management_system_lite.auth.utils.cookies import set_refresh_token_cookie
+from school_management_system_lite.auth.utils.helpers import (
+    normalize_email,
+    normalize_user_agent,
+)
 from school_management_system_lite.auth.utils.security import verify_password
-from school_management_system_lite.core.config import Settings
+from school_management_system_lite.core.config import get_settings
 from school_management_system_lite.users.repositories import (
     base as user_base_repository,
 )
@@ -24,21 +24,21 @@ logger = structlog.get_logger(__name__)
 
 
 async def login(
-    request: Request,
-    response: Response,
     db_session: AsyncSession,
     form_data: OAuth2PasswordRequestForm,
     ip_address: str | None,
     user_agent: str | None,
 ) -> LoginResponse:
-    settings: Settings = request.app.state.settings
+    settings = get_settings()
 
-    user = await user_base_repository.get_by_email(db_session, email=form_data.username)
+    user = await user_base_repository.get_by_email(
+        db_session, email=normalize_email(form_data.username)
+    )
     if user is None:
         logger.warning(
             "login_failed",
             failure_reason="user_not_found",
-            email=form_data.username,
+            user_id=user.id,
         )
 
         raise auth_exceptions.InvalidCredentialsError()
@@ -59,16 +59,16 @@ async def login(
             user_id=user.id,
         )
 
-        raise auth_exceptions.UserNotActivatedError()
+        raise auth_exceptions.InvalidCredentialsError(detail="Account not activated")
 
-    if user.status != UserStatus.ACTIVE:
+    if user.status == UserStatus.INACTIVE:
         logger.warning(
             "login_failed",
-            failure_reason=f"account_{user.status}",
+            failure_reason="account_inactive",
             user_id=user.id,
         )
 
-        raise auth_exceptions.InvalidCredentialsError()
+        raise auth_exceptions.InvalidCredentialsError(detail="Account active")
 
     user_session = await auth_session_repository.get_by_user_id(db_session, user.id)
     if user_session is None:
@@ -77,16 +77,8 @@ async def login(
         db_session.add(user_session)
         await db_session.flush()
 
-    raw_refresh_token, refresh_token_hash = auth_tokens.create_refresh_token(
-        user_id=user.id, session_id=user_session.id, settings=settings
-    )
-
-    user_session.refresh_token_hash = refresh_token_hash
-    user_session.refresh_token_expires_at = datetime.now(UTC) + timedelta(
-        days=settings.REFRESH_TOKEN_EXPIRES_DAYS
-    )
     user_session.ip_address = ip_address
-    user_session.user_agent = user_agent
+    user_session.user_agent = normalize_user_agent(user_agent)
 
     access_token = auth_tokens.create_access_token(
         user_id=user.id,
@@ -104,7 +96,5 @@ async def login(
         role=user.role,
         session_id=user_session.id,
     )
-
-    set_refresh_token_cookie(response, raw_refresh_token, settings)
 
     return LoginResponse(access_token=access_token, token_type="bearer")
