@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Path, status
+from fastapi import APIRouter, Path, Request, Response, status
 
 from school_management_system_lite.auth.schemas import shared as auth_schemas_shared
 from school_management_system_lite.auth.services import (
@@ -22,6 +22,8 @@ router = APIRouter(tags=["Auth Module"])
 )
 @limiter.limit("5/minute", key_func=get_user_identifier)
 async def update_my_password(
+    request: Request,
+    response: Response,
     db_session: db_session_dep,
     resend_client: resend_client_dep,
     authenticated_user: authenticated_user,

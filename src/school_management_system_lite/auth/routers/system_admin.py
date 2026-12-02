@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Path, status
+from fastapi import APIRouter, Path, Request, Response, status
 
 from school_management_system_lite.auth.services import (
     system_admin as auth_service_admin,
@@ -17,6 +17,8 @@ router = APIRouter(tags=["Auth Module"])
 )
 @limiter.limit("5/minute", key_func=get_user_identifier)
 async def create_password_reset_request(
+    request: Request,
+    response: Response,
     db_session: db_session_dep,
     authenticated_user: require_system_admin,
     user_id: Annotated[int, Path(ge=1, le=2147483647)],
@@ -31,6 +33,8 @@ async def create_password_reset_request(
 )
 @limiter.limit("5/minute", key_func=get_user_identifier)
 async def resend_activation_email(
+    request: Request,
+    response: Response,
     db_session: db_session_dep,
     authenticated_user: require_system_admin,
     user_id: Annotated[int, Path(ge=1, le=2147483647)],
