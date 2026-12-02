@@ -44,7 +44,6 @@ class Settings(BaseSettings):
     JWT_SECRET_KEY: SecretStr
 
     ACCESS_TOKEN_EXPIRES_MINUTES: int = Field(ge=15, le=60, default=30)
-    REFRESH_TOKEN_EXPIRES_DAYS: int = Field(ge=7, le=30, default=15)
 
     ACTIVATION_TOKEN_EXPIRES_HOURS: int = Field(ge=2, le=72, default=48)
     PASSWORD_RESET_TOKEN_EXPIRES_MINUTES: int = Field(ge=15, le=120, default=30)
