@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Query, status
 
 from school_management_system_lite.core.dependencies.auth import require_director
 from school_management_system_lite.core.dependencies.database import db_session_dep
@@ -29,7 +29,7 @@ async def list_teachers(
     db_session: db_session_dep,
     _authenticated_user: require_director,
     pagination: pagination_dependency,
-    filters: Annotated[user_schemas_director.UserFiltersDirector, Depends()],
+    filters: Annotated[user_schemas_director.UserFiltersDirector, Query()],
     sort_by: UserSortField = UserSortField.CREATED_AT,
     order: OrderBy = OrderBy.DESC,
 ):
