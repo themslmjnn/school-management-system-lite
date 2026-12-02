@@ -22,6 +22,18 @@ class SamePasswordError(AppException):
     error_code = "SAME_PASSWORD"
 
 
+class InvalidActivationTokenError(AppException):
+    status_code = status.HTTP_400_BAD_REQUEST
+    detail = "Invalid activation token"
+    error_code = "INVALID_ACTIVATION_TOKEN"
+
+
+class ExpiredActivationTokenError(AppException):
+    status_code = status.HTTP_400_BAD_REQUEST
+    detail = "Expired activation token"
+    error_code = "EXPIRED_ACTIVATION_TOKEN"
+
+
 # HTTP401
 class InvalidCredentialsError(AppException):
     status_code = status.HTTP_401_UNAUTHORIZED
@@ -45,3 +57,10 @@ class UserInactiveError(AppException):
     status_code = status.HTTP_401_UNAUTHORIZED
     detail = "Account is inactive"
     error_code = "ACCOUNT_INACTIVE"
+
+
+# HTTP409
+class UserNotPendingActivationError(AppException):
+    status_code = status.HTTP_409_CONFLICT
+    detail = "User account is not pending activation"
+    error_code = "USER_NOT_PENDING_ACTIVATION"
