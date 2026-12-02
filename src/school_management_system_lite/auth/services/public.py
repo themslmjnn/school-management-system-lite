@@ -80,6 +80,9 @@ async def login(
         db_session.add(user_session)
         await db_session.flush()
 
+    if user_session is not None:
+        user_session.access_token_version += 1
+        
     user_session.ip_address = ip_address
     user_session.user_agent = normalize_user_agent(user_agent)
 
