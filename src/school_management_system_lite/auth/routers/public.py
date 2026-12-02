@@ -3,11 +3,11 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request, Response, status
 from fastapi.security import OAuth2PasswordRequestForm
 
-from school_management_system_lite.auth import service as auth_service
-from school_management_system_lite.auth.schemas import LoginResponse
+from school_management_system_lite.auth.schemas.public import LoginResponse
+from school_management_system_lite.auth.services import public as auth_service
 from school_management_system_lite.core.dependencies.auth import db_session_dep
 
-router = APIRouter(tags=["Auth"])
+router = APIRouter(tags=["Auth Module"])
 
 
 @router.post(

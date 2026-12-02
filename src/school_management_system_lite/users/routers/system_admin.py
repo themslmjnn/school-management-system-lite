@@ -66,7 +66,10 @@ async def list_staff(
     response_model=user_schemas_admin.UserResponseDetailedAdmin,
     status_code=status.HTTP_200_OK,
 )
+@limiter.limit("20/minute", key_func=get_user_identifier)
 async def get_staff(
+    request: Request,
+    response: Response,
     db_session: db_session_dep,
     redis_client: redis_client_dep,
     _authenticated_user: require_system_admin,
@@ -79,7 +82,10 @@ async def get_staff(
     "/admin/users/{user_id}/identity",
     status_code=status.HTTP_204_NO_CONTENT,
 )
+@limiter.limit("10/minute", key_func=get_user_identifier)
 async def update_user_identity(
+    request: Request,
+    response: Response,
     db_session: db_session_dep,
     redis_client: redis_client_dep,
     resend_client: resend_client_dep,
@@ -101,7 +107,10 @@ async def update_user_identity(
     "/admin/users/{user_id}/email",
     status_code=status.HTTP_204_NO_CONTENT,
 )
+@limiter.limit("10/minute", key_func=get_user_identifier)
 async def update_user_email(
+    request: Request,
+    response: Response,
     db_session: db_session_dep,
     redis_client: redis_client_dep,
     authenticated_user: require_system_admin,
@@ -116,7 +125,10 @@ async def update_user_email(
 @router.patch(
     "/admin/users/{user_id}/account/deactivate", status_code=status.HTTP_204_NO_CONTENT
 )
+@limiter.limit("7/minute", key_func=get_user_identifier)
 async def deactivate_user_account(
+    request: Request,
+    response: Response,
     db_session: db_session_dep,
     redis_client: redis_client_dep,
     authenticated_user: require_system_admin,
@@ -130,7 +142,10 @@ async def deactivate_user_account(
 @router.patch(
     "/admin/users/{user_id}/account/reactivate", status_code=status.HTTP_204_NO_CONTENT
 )
+@limiter.limit("7/minute", key_func=get_user_identifier)
 async def reactivate_user_account(
+    request: Request,
+    response: Response,
     db_session: db_session_dep,
     redis_client: redis_client_dep,
     resend_client: resend_client_dep,
@@ -139,30 +154,4 @@ async def reactivate_user_account(
 ):
     await user_service_admin.reactivate_user_account(
         db_session, redis_client, resend_client, authenticated_user.user_id, user_id
-    )
-
-
-@router.post(
-    "/admin/users/{user_id}/password-reset", status_code=status.HTTP_202_ACCEPTED
-)
-async def create_password_reset_request(
-    db_session: db_session_dep,
-    authenticated_user: require_system_admin,
-    user_id: Annotated[int, Path(ge=1, le=2147483647)],
-):
-    await user_service_admin.create_password_reset_request(
-        db_session, authenticated_user.user_id, user_id
-    )
-
-
-@router.post(
-    "/admin/users/{user_id}/activation-email", status_code=status.HTTP_202_ACCEPTED
-)
-async def resend_activation_email(
-    db_session: db_session_dep,
-    authenticated_user: require_system_admin,
-    user_id: Annotated[int, Path(ge=1, le=2147483647)],
-):
-    await user_service_admin.resend_activation_email(
-        db_session, authenticated_user.user_id, user_id
     )

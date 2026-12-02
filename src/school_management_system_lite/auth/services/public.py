@@ -9,7 +9,7 @@ from school_management_system_lite.auth.models.session import UserSession
 from school_management_system_lite.auth.repositories import (
     session as auth_session_repository,
 )
-from school_management_system_lite.auth.schemas import LoginResponse
+from school_management_system_lite.auth.schemas.public import LoginResponse
 from school_management_system_lite.auth.utils import exceptions as auth_exceptions
 from school_management_system_lite.auth.utils import tokens as auth_tokens
 from school_management_system_lite.auth.utils.cookies import set_refresh_token_cookie

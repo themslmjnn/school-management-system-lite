@@ -9,7 +9,7 @@ from redis.asyncio import Redis
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from school_management_system_lite.auth.router import router as auth_module_routers
+from school_management_system_lite.auth.routers import router as auth_module_routers
 from school_management_system_lite.core.config import Settings, get_settings
 from school_management_system_lite.core.email.providers import build_resend_client
 from school_management_system_lite.core.email_worker import run_email_worker
