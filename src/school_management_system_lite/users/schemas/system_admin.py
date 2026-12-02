@@ -165,3 +165,19 @@ class UserFiltersAdmin(BaseModel):
     last_name: str | None = Field(min_length=3, max_length=10, default=None)
     phone_number: str | None = Field(min_length=3, max_length=10, default=None)
     email: str | None = Field(min_length=3, max_length=15, default=None)
+
+    @field_validator("first_name", "last_name", "email", mode="before")
+    @classmethod
+    def collapse_whitespace(cls, value: object) -> object:
+        if isinstance(value, str):
+            return " ".join(value.split())
+
+        return value
+
+    @field_validator("phone_number", mode="before")
+    @classmethod
+    def remove_whitespace(cls, value: object) -> object:
+        if isinstance(value, str):
+            return "".join(value.split())
+
+        return value

@@ -33,6 +33,7 @@ async def make_user(
     email: str | None = None,
     phone_number: str | None = None,
     password: str | None = "TestPassword_123!",
+    created_at: datetime | None = None,
 ) -> User:
     n = _next()
 
@@ -52,6 +53,9 @@ async def make_user(
         if password and status != UserStatus.PENDING_ACTIVATION
         else None,
     )
+
+    if created_at is not None:
+        user.created_at = created_at
 
     test_db_session.add(user)
     await test_db_session.flush()

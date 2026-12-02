@@ -21,7 +21,9 @@ def apply_admin_filters(base_query: Select, filters: UserFiltersAdmin) -> Select
     base_query = apply_base_filters(base_query, filters)
 
     if filters.email:
-        base_query = base_query.filter(User.email.ilike(f"%{filters.email}%"))
+        base_query = base_query.filter(
+            User.email.icontains(filters.email, autoescape=True)
+        )
 
     return base_query
 

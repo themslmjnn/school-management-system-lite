@@ -46,14 +46,18 @@ def apply_base_filters(
         return base_query
 
     if filters.first_name:
-        base_query = base_query.filter(User.first_name.ilike(f"%{filters.first_name}%"))
+        base_query = base_query.filter(
+            User.first_name.icontains(filters.first_name, autoescape=True)
+        )
 
     if filters.last_name:
-        base_query = base_query.filter(User.last_name.ilike(f"%{filters.last_name}%"))
+        base_query = base_query.filter(
+            User.last_name.icontains(filters.last_name, autoescape=True)
+        )
 
     if filters.phone_number:
         base_query = base_query.filter(
-            User.phone_number.ilike(f"%{filters.phone_number}%")
+            User.phone_number.icontains(filters.phone_number, autoescape=True)
         )
 
     return base_query
@@ -66,9 +70,9 @@ def apply_sorting(base_query: Select, sort_by: UserSortField, order: OrderBy) ->
     sort_column = getattr(User, sort_by)
 
     if order == OrderBy.DESC:
-        return base_query.order_by(sort_column.desc())
+        return base_query.order_by(sort_column.desc(), User.id.desc())
 
-    return base_query.order_by(sort_column.asc())
+    return base_query.order_by(sort_column.asc(), User.id.asc())
 
 
 async def paginate(

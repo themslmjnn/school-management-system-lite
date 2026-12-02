@@ -13,7 +13,7 @@ class PaginatedResponse[T](BaseModel):
 
 
 class PaginationParams(BaseModel):
-    skip: int = Query(ge=0, default=0)
+    skip: int = Query(ge=0, le=1_000, default=0)
     limit: int = Query(ge=1, le=100, default=10)
 
 
