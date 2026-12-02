@@ -35,10 +35,11 @@ async def login(
         db_session, email=normalize_email(form_data.username)
     )
     if user is None:
+        await verify_password(form_data.password, hashed_password=None)
+
         logger.warning(
             "login_failed",
             failure_reason="user_not_found",
-            user_id=user.id,
         )
 
         raise auth_exceptions.InvalidCredentialsError()
@@ -46,7 +47,9 @@ async def login(
     if not await verify_password(form_data.password, user.password_hash):
         logger.warning(
             "login_failed",
-            failure_reason="incorrect_password",
+            failure_reason="incorrect_password"
+            if user.password_hash is not None
+            else "user_password_is_not_set",
             user_id=user.id,
         )
 
@@ -59,7 +62,7 @@ async def login(
             user_id=user.id,
         )
 
-        raise auth_exceptions.InvalidCredentialsError(detail="Account not activated")
+        raise auth_exceptions.InvalidCredentialsError()
 
     if user.status == UserStatus.INACTIVE:
         logger.warning(
@@ -68,7 +71,7 @@ async def login(
             user_id=user.id,
         )
 
-        raise auth_exceptions.InvalidCredentialsError(detail="Account active")
+        raise auth_exceptions.InvalidCredentialsError()
 
     user_session = await auth_session_repository.get_by_user_id(db_session, user.id)
     if user_session is None:
