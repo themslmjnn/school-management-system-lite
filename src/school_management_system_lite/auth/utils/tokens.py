@@ -7,7 +7,6 @@ from school_management_system_lite.auth.utils.exceptions import (
     InvalidAccessTokenError,
 )
 from school_management_system_lite.core.config import Settings
-from school_management_system_lite.core.security import sha256
 from school_management_system_lite.users.utils.enums import UserRole
 
 
@@ -55,25 +54,3 @@ def decode_access_token(access_token: str, settings: Settings) -> dict:
         raise InvalidAccessTokenError()
 
     return payload
-
-
-def create_refresh_token(
-    *,
-    user_id: int,
-    session_id: int,
-    settings: Settings,
-) -> tuple[str, str]:
-    payload = {
-        "sub": str(user_id),
-        "session_id": session_id,
-        "type": "refresh",
-        "exp": datetime.now(UTC) + timedelta(days=settings.REFRESH_TOKEN_EXPIRES_DAYS),
-    }
-
-    raw_refresh_token = jwt.encode(
-        payload=payload,
-        key=settings.JWT_SECRET_KEY.get_secret_value(),
-        algorithm=settings.JWT_ALGORITHM,
-    )
-
-    return raw_refresh_token, sha256(raw_refresh_token)
