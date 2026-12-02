@@ -3,6 +3,7 @@ from datetime import datetime
 from sqlalchemy import DateTime, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column
 
+from school_management_system_lite.auth.utils.constants import USER_AGENT_MAX_LENGTH
 from school_management_system_lite.database.base import Base
 
 
@@ -17,13 +18,10 @@ class UserSession(Base):
         nullable=False, server_default="1"
     )
 
-    refresh_token_hash: Mapped[str | None] = mapped_column(nullable=True)
-    refresh_token_expires_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
-
     ip_address: Mapped[str | None] = mapped_column(String(45), nullable=True)
-    user_agent: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    user_agent: Mapped[str | None] = mapped_column(
+        String(USER_AGENT_MAX_LENGTH), nullable=True
+    )
 
     last_active_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
