@@ -27,7 +27,7 @@ router = APIRouter(tags=["Users Module - System Admin"])
 
 @router.post(
     "/admin/users",
-    response_model=user_schemas_admin.UserResponseDetailedAdmin,
+    response_model=user_schemas_admin.UserResponseAdminDetailed,
     status_code=status.HTTP_201_CREATED,
 )
 @limiter.limit("10/minute", key_func=get_user_identifier)
@@ -45,7 +45,7 @@ async def create_user(
 
 @router.get(
     "/admin/users/staff",
-    response_model=PaginatedResponse[user_schemas_admin.UserResponseBaseAdmin],
+    response_model=PaginatedResponse[user_schemas_admin.UserResponseAdminDetailed],
     status_code=status.HTTP_200_OK,
 )
 @limiter.limit("20/minute", key_func=get_user_identifier)
@@ -66,7 +66,7 @@ async def list_staff(
 
 @router.get(
     "/admin/users/staff/{user_id}",
-    response_model=user_schemas_admin.UserResponseDetailedAdmin,
+    response_model=user_schemas_admin.UserResponseAdminDetailed,
     status_code=status.HTTP_200_OK,
 )
 @limiter.limit("20/minute", key_func=get_user_identifier)

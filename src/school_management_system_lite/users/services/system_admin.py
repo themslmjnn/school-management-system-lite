@@ -86,7 +86,6 @@ async def create_user(
         await db_session.flush()
 
         raw_activation_token, activation_token_hash = generate_token()
-
         activation_token_expires_at = datetime.now(UTC) + timedelta(
             hours=settings.ACTIVATION_TOKEN_EXPIRES_HOURS
         )

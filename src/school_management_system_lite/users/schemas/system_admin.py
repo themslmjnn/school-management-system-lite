@@ -14,7 +14,7 @@ from school_management_system_lite.users.utils import validators
 from school_management_system_lite.users.utils.enums import UserRole, UserStatus
 
 
-class UserResponseBaseAdmin(BaseModel):
+class UserResponseAdminBase(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -25,7 +25,7 @@ class UserResponseBaseAdmin(BaseModel):
     status: UserStatus
 
 
-class UserResponseDetailedAdmin(UserResponseBaseAdmin):
+class UserResponseAdminDetailed(UserResponseAdminBase):
     date_of_birth: date
     address: str | None
     phone_number: str
@@ -56,11 +56,10 @@ class CreateUserAdmin(BaseModel):
     @field_validator("middle_name")
     @classmethod
     def _validate_middle_name(cls, middle_name: str | None) -> str | None:
-        return (
-            validators.validate_middle_name(middle_name)
-            if middle_name is not None
-            else None
-        )
+        if middle_name is None:
+            return None
+
+        return validators.validate_middle_name(middle_name)
 
     @field_validator("phone_number")
     @classmethod
@@ -87,7 +86,10 @@ class CreateUserAdmin(BaseModel):
     @field_validator("address")
     @classmethod
     def _validate_address(cls, address: str | None) -> str | None:
-        return validators.validate_address(address) if address is not None else None
+        if address is None:
+            return None
+
+        return validators.validate_address(address)
 
 
 class UpdateUserIdentityAdmin(BaseModel):
