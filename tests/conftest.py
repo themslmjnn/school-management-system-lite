@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import (
 from school_management_system_lite.core.config import get_settings
 from school_management_system_lite.core.dependencies.database import get_db_session
 from school_management_system_lite.core.dependencies.resend import get_resend_client
+from school_management_system_lite.core.limiter import limiter
 from school_management_system_lite.core.redis.client import build_redis_client
 from school_management_system_lite.database.base import Base
 from school_management_system_lite.main import app
@@ -143,6 +144,11 @@ async def test_resend_client() -> AsyncIterator[AsyncMock]:
 
     finally:
         app.dependency_overrides.pop(get_resend_client, None)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _disable_rate_limiting() -> None:
+    limiter.enabled = False
 
 
 @pytest_asyncio.fixture
