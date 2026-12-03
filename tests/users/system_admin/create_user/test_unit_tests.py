@@ -43,8 +43,8 @@ EXISTING_AND_NEW_ROLE_PAIRS = [
 ACTIVATION_LINK_TOKEN_PATTERN = re.compile(r"/activate\?token=([A-Za-z0-9_-]+)")
 
 
-async def _count_rows(db_session: AsyncSession, model: type[Base]) -> int:
-    return await db_session.scalar(select(func.count()).select_from(model)) or 0
+async def _count_rows(test_db_session: AsyncSession, model: type[Base]) -> int:
+    return await test_db_session.scalar(select(func.count()).select_from(model)) or 0
 
 
 class TestSuccess:
@@ -81,9 +81,7 @@ class TestSuccess:
 
 class TestUserActivationRow:
     async def test_create_user_valid_payload_stores_activation_hash_with_expiry_in_window(
-        self,
-        test_db_session: AsyncSession,
-        system_admin: User,
+        self, test_db_session: AsyncSession, system_admin: User
     ) -> None:
         expiry_window = timedelta(hours=get_settings().ACTIVATION_TOKEN_EXPIRES_HOURS)
         payload = make_create_user_payload()
@@ -108,9 +106,7 @@ class TestUserActivationRow:
         )
 
     async def test_create_user_valid_payload_email_link_token_matches_stored_hash(
-        self,
-        test_db_session: AsyncSession,
-        system_admin: User,
+        self, test_db_session: AsyncSession, system_admin: User
     ) -> None:
         payload = make_create_user_payload()
 
@@ -133,9 +129,7 @@ class TestUserActivationRow:
 
 class TestEmailRow:
     async def test_create_user_valid_payload_queues_pending_activation_email(
-        self,
-        test_db_session: AsyncSession,
-        system_admin: User,
+        self, test_db_session: AsyncSession, system_admin: User
     ) -> None:
         payload = make_create_user_payload()
 
@@ -208,10 +202,13 @@ class TestFailureHandling:
         await test_db_session.commit()
 
         system_admin_id = system_admin.id
+
         payload = make_create_user_payload(
             **{duplicated_field: getattr(existing_user, duplicated_field)}
         )
+
         models = (User, UserActivation, Email)
+
         row_counts_before = [
             await _count_rows(test_db_session, model) for model in models
         ]

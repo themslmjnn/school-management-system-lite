@@ -37,8 +37,8 @@ EXISTING_AND_NEW_ROLE_PAIRS = [
 ]
 
 
-async def _count_rows(db_session: AsyncSession, model: type[Base]) -> int:
-    return await db_session.scalar(select(func.count()).select_from(model)) or 0
+async def _count_rows(test_db_session: AsyncSession, model: type[Base]) -> int:
+    return await test_db_session.scalar(select(func.count()).select_from(model)) or 0
 
 
 class TestSuccess:
@@ -100,12 +100,13 @@ class TestSuccess:
 
         assert created_user is not None
         assert created_user.created_by == system_admin.id
+
         assert len(email_rows) == 1
         assert email_rows[0].triggered_by == system_admin.id
 
 
 class TestAuth:
-    async def test_create_user_without_token_returns_401(
+    async def test_create_user_without_unauthorized_user_returns_401(
         self, integration_client: AsyncClient
     ) -> None:
         payload = make_create_user_payload()
@@ -207,9 +208,11 @@ class TestDBConstraints:
     ) -> None:
         existing_user = await make_user(test_db_session)
         request_body = make_create_user_payload().model_dump(mode="json")
+
         request_body[duplicated_field] = to_formatted_variant(
             getattr(existing_user, duplicated_field)
         )
+
         headers = await make_auth_header(test_db_session, system_admin)
 
         response = await integration_client.post(
@@ -229,6 +232,7 @@ class TestRoleRestrictions:
     ) -> None:
         request_body = make_create_user_payload().model_dump(mode="json")
         request_body["role"] = UserRole.SYSTEM_ADMIN.value
+
         headers = await make_auth_header(test_db_session, system_admin)
         models = (User, UserActivation, Email)
         row_counts_before = [
