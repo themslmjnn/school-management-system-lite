@@ -43,7 +43,7 @@ from school_management_system_lite.users.repositories import (
     base as user_base_repository,
 )
 from school_management_system_lite.users.schemas import (
-    system_admin as user_schemas_admin,
+    system_admin as user_admin_schemas,
 )
 from school_management_system_lite.users.utils import exceptions as user_exceptions
 from school_management_system_lite.users.utils.constants import (
@@ -61,7 +61,7 @@ logger = structlog.get_logger(__name__)
 async def create_user(
     db_session: AsyncSession,
     actor_id: int,
-    payload: user_schemas_admin.CreateUserAdmin,
+    payload: user_admin_schemas.CreateUserAdmin,
 ) -> User:
     settings = get_settings()
 
@@ -142,7 +142,7 @@ async def list_staff(
     db_session: AsyncSession,
     skip: int,
     limit: int,
-    filters: user_schemas_admin.UserFiltersAdmin,
+    filters: user_admin_schemas.UserFiltersAdmin,
     sort_by: UserSortField,
     order: OrderBy,
 ) -> PaginatedResponse:
@@ -167,12 +167,12 @@ async def list_staff(
 
 async def get_staff(
     db_session: AsyncSession, redis_client: Redis | None, user_id: int
-) -> user_schemas_admin.UserResponseDetailedAdmin:
+) -> user_admin_schemas.UserResponseDetailedAdmin:
     cache_key = UsersCacheKeys.detailed_staff_response_key_admin(user_id)
 
     cached_value = await get_cache(redis_client, cache_key)
     if cached_value is not None:
-        return user_schemas_admin.UserResponseDetailedAdmin.model_validate(cached_value)
+        return user_admin_schemas.UserResponseDetailedAdmin.model_validate(cached_value)
 
     staff = await user_base_repository.get_by_id(
         db_session, user_id, allowed_roles=STAFF_ROLES
@@ -180,7 +180,7 @@ async def get_staff(
     if staff is None:
         raise user_exceptions.UserNotFoundError()
 
-    response = user_schemas_admin.UserResponseDetailedAdmin.model_validate(staff)
+    response = user_admin_schemas.UserResponseDetailedAdmin.model_validate(staff)
 
     await set_cache(redis_client, cache_key, response.model_dump(mode="json"), 900)
 
@@ -193,7 +193,7 @@ async def update_user_identity(
     resend_client: AsyncClient | None,
     actor_id: int,
     user_id: int,
-    payload: user_schemas_admin.UpdateUserIdentityAdmin,
+    payload: user_admin_schemas.UpdateUserIdentityAdmin,
 ) -> None:
     user = await user_base_repository.get_by_id(
         db_session, user_id, excluded_roles=SYSTEM_ADMIN_ROLE
@@ -263,7 +263,7 @@ async def update_user_email(
     redis_client: Redis | None,
     actor_id: int,
     user_id: int,
-    payload: user_schemas_admin.UpdateUserEmailAdmin,
+    payload: user_admin_schemas.UpdateUserEmailAdmin,
 ) -> None:
     user = await user_base_repository.get_by_id(
         db_session, user_id, excluded_roles=SYSTEM_ADMIN_ROLE

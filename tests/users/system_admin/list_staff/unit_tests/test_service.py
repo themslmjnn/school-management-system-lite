@@ -4,7 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from school_management_system_lite.core.enums import OrderBy
 from school_management_system_lite.users.schemas.system_admin import UserFiltersAdmin
 from school_management_system_lite.users.services import (
-    system_admin as user_service_admin,
+    system_admin as user_admin_service,
 )
 from school_management_system_lite.users.utils.enums import UserRole, UserSortField
 from tests.factories import make_user
@@ -19,7 +19,7 @@ class TestResponseShape:
         teacher = await make_user(test_db_session, role=UserRole.TEACHER)
         await make_user(test_db_session, role=UserRole.STUDENT)
 
-        response = await user_service_admin.list_staff(
+        response = await user_admin_service.list_staff(
             test_db_session,
             skip=0,
             limit=10,
@@ -57,7 +57,7 @@ class TestHasMore:
         await make_user(test_db_session, role=UserRole.TEACHER)
         await make_user(test_db_session, role=UserRole.TEACHER)
 
-        response = await user_service_admin.list_staff(
+        response = await user_admin_service.list_staff(
             test_db_session,
             skip=skip,
             limit=limit,
@@ -79,7 +79,7 @@ class TestRolesScope:
         teacher = await make_user(test_db_session, role=UserRole.TEACHER)
         student = await make_user(test_db_session, role=UserRole.STUDENT)
 
-        response = await user_service_admin.list_staff(
+        response = await user_admin_service.list_staff(
             test_db_session,
             skip=0,
             limit=10,

@@ -305,7 +305,7 @@ class TestValidation:
 
 
 class TestAuth:
-    async def test_list_staff_without_token_raises_401(
+    async def test_list_staff_without_access_token_raises_401(
         self, integration_client: AsyncClient
     ) -> None:
         response = await integration_client.get(STAFF_URL)

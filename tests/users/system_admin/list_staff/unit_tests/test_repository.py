@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.core.enums import OrderBy
 from school_management_system_lite.users.repositories import (
-    system_admin as user_repository_admin,
+    base as user_base_repository,
 )
 from school_management_system_lite.users.schemas.system_admin import UserFiltersAdmin
 from school_management_system_lite.users.utils.enums import (
@@ -27,7 +27,7 @@ class TestFilters:
         teacher = await make_user(test_db_session, role=UserRole.TEACHER)
         student = await make_user(test_db_session, role=UserRole.STUDENT)
 
-        users, total = await user_repository_admin.list_users(
+        users, total = await user_base_repository.list_users(
             test_db_session, filters=UserFiltersAdmin()
         )
 
@@ -90,7 +90,7 @@ class TestFilters:
             test_db_session, role=UserRole.TEACHER, **{filter_field: non_matching_value}
         )
 
-        users, total = await user_repository_admin.list_users(
+        users, total = await user_base_repository.list_users(
             test_db_session, filters=UserFiltersAdmin(**{filter_field: filter_value})
         )
 
@@ -122,7 +122,7 @@ class TestFilters:
             last_name="Misokov",
         )
 
-        users, total = await user_repository_admin.list_users(
+        users, total = await user_base_repository.list_users(
             test_db_session,
             filters=UserFiltersAdmin(first_name="umar", last_name="mirzo"),
         )
@@ -135,7 +135,7 @@ class TestFilters:
     ) -> None:
         await make_user(test_db_session, role=UserRole.TEACHER, first_name="Shavkat")
 
-        users, total = await user_repository_admin.list_users(
+        users, total = await user_base_repository.list_users(
             test_db_session, filters=UserFiltersAdmin(first_name="umar")
         )
 
@@ -161,7 +161,7 @@ class TestFilters:
         )
         await make_user(test_db_session, role=UserRole.TEACHER, first_name=other_name)
 
-        users, total = await user_repository_admin.list_users(
+        users, total = await user_base_repository.list_users(
             test_db_session, filters=UserFiltersAdmin(first_name=filter_value)
         )
 
@@ -230,7 +230,7 @@ class TestSorting:
         if order == OrderBy.DESC:
             expected_users.reverse()
 
-        result, _ = await user_repository_admin.list_users(
+        result, _ = await user_base_repository.list_users(
             test_db_session,
             filters=UserFiltersAdmin(),
             sort_by=sort_by,
@@ -252,7 +252,7 @@ class TestSorting:
         if order == OrderBy.DESC:
             expected_ids.reverse()
 
-        result, _ = await user_repository_admin.list_users(
+        result, _ = await user_base_repository.list_users(
             test_db_session,
             filters=UserFiltersAdmin(),
             sort_by=UserSortField.FIRST_NAME,
@@ -270,7 +270,7 @@ class TestRolesScope:
         await make_user(test_db_session, role=UserRole.TEACHER)
         system_admin = await make_user(test_db_session, role=UserRole.SYSTEM_ADMIN)
 
-        users, total = await user_repository_admin.list_users(
+        users, total = await user_base_repository.list_users(
             test_db_session, filters=UserFiltersAdmin()
         )
 
@@ -284,7 +284,7 @@ class TestRolesScope:
         await make_user(test_db_session, role=UserRole.TEACHER)
         student = await make_user(test_db_session, role=UserRole.STUDENT)
 
-        users, total = await user_repository_admin.list_users(
+        users, total = await user_base_repository.list_users(
             test_db_session,
             filters=UserFiltersAdmin(),
             excluded_roles=frozenset({UserRole.STUDENT}),
@@ -301,7 +301,7 @@ class TestRolesScope:
         student_one = await make_user(test_db_session, role=UserRole.STUDENT)
         student_two = await make_user(test_db_session, role=UserRole.STUDENT)
 
-        users, total = await user_repository_admin.list_users(
+        users, total = await user_base_repository.list_users(
             test_db_session,
             filters=UserFiltersAdmin(),
             allowed_roles=frozenset({UserRole.STUDENT}),
@@ -325,7 +325,7 @@ class TestPagination:
         )
         await make_user(test_db_session, role=UserRole.TEACHER, first_name="Shavkat")
 
-        users, total = await user_repository_admin.list_users(
+        users, total = await user_base_repository.list_users(
             test_db_session,
             filters=UserFiltersAdmin(),
             sort_by=UserSortField.FIRST_NAME,
@@ -343,7 +343,7 @@ class TestPagination:
         await make_user(test_db_session, role=UserRole.DIRECTOR)
         await make_user(test_db_session, role=UserRole.TEACHER)
 
-        users, total = await user_repository_admin.list_users(
+        users, total = await user_base_repository.list_users(
             test_db_session, filters=UserFiltersAdmin(), skip=10, limit=10
         )
 

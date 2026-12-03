@@ -20,7 +20,7 @@ from school_management_system_lite.emails.enums import EmailStatus, EmailType
 from school_management_system_lite.emails.models import Email
 from school_management_system_lite.users.models.user import User
 from school_management_system_lite.users.services import (
-    system_admin as user_service_admin,
+    system_admin as user_admin_service,
 )
 from school_management_system_lite.users.utils.enums import UserRole, UserStatus
 from school_management_system_lite.users.utils.exceptions import (
@@ -59,7 +59,7 @@ class TestSuccess:
     ) -> None:
         payload = make_create_user_payload(role=role)
 
-        created_user = await user_service_admin.create_user(
+        created_user = await user_admin_service.create_user(
             test_db_session, system_admin.id, payload
         )
 
@@ -87,7 +87,7 @@ class TestUserActivationRow:
         payload = make_create_user_payload()
 
         time_before_call = datetime.now(UTC)
-        created_user = await user_service_admin.create_user(
+        created_user = await user_admin_service.create_user(
             test_db_session, system_admin.id, payload
         )
         time_after_call = datetime.now(UTC)
@@ -110,7 +110,7 @@ class TestUserActivationRow:
     ) -> None:
         payload = make_create_user_payload()
 
-        created_user = await user_service_admin.create_user(
+        created_user = await user_admin_service.create_user(
             test_db_session, system_admin.id, payload
         )
 
@@ -133,7 +133,7 @@ class TestEmailRow:
     ) -> None:
         payload = make_create_user_payload()
 
-        created_user = await user_service_admin.create_user(
+        created_user = await user_admin_service.create_user(
             test_db_session, system_admin.id, payload
         )
 
@@ -169,7 +169,7 @@ class TestDBConstraints:
         )
 
         with pytest.raises(PhoneNumberAlreadyTakenError):
-            await user_service_admin.create_user(
+            await user_admin_service.create_user(
                 test_db_session, system_admin.id, payload
             )
 
@@ -185,7 +185,7 @@ class TestDBConstraints:
         payload = make_create_user_payload(role=new_role, email=existing_user.email)
 
         with pytest.raises(EmailAlreadyTakenError):
-            await user_service_admin.create_user(
+            await user_admin_service.create_user(
                 test_db_session, system_admin.id, payload
             )
 
@@ -214,7 +214,7 @@ class TestFailureHandling:
         ]
 
         with pytest.raises((EmailAlreadyTakenError, PhoneNumberAlreadyTakenError)):
-            await user_service_admin.create_user(
+            await user_admin_service.create_user(
                 test_db_session, system_admin_id, payload
             )
 
@@ -231,6 +231,6 @@ class TestFailureHandling:
         payload = make_create_user_payload()
 
         with pytest.raises(IntegrityError):
-            await user_service_admin.create_user(
+            await user_admin_service.create_user(
                 test_db_session, unknown_actor_id, payload
             )

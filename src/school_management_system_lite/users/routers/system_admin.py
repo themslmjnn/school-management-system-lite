@@ -15,10 +15,10 @@ from school_management_system_lite.core.pagination import (
     pagination_dependency,
 )
 from school_management_system_lite.users.schemas import (
-    system_admin as user_schemas_admin,
+    system_admin as user_admin_schemas,
 )
 from school_management_system_lite.users.services import (
-    system_admin as user_service_admin,
+    system_admin as user_admin_service,
 )
 from school_management_system_lite.users.utils.enums import UserSortField
 
@@ -27,7 +27,7 @@ router = APIRouter(tags=["Users Module - System Admin"])
 
 @router.post(
     "/admin/users",
-    response_model=user_schemas_admin.UserResponseAdminDetailed,
+    response_model=user_admin_schemas.UserResponseAdminDetailed,
     status_code=status.HTTP_201_CREATED,
 )
 @limiter.limit("10/minute", key_func=get_user_identifier)
@@ -36,16 +36,16 @@ async def create_user(
     response: Response,
     db_session: db_session_dep,
     authenticated_user: require_system_admin,
-    payload: user_schemas_admin.CreateUserAdmin,
+    payload: user_admin_schemas.CreateUserAdmin,
 ):
-    return await user_service_admin.create_user(
+    return await user_admin_service.create_user(
         db_session, authenticated_user.user_id, payload
     )
 
 
 @router.get(
     "/admin/users/staff",
-    response_model=PaginatedResponse[user_schemas_admin.UserResponseAdminBase],
+    response_model=PaginatedResponse[user_admin_schemas.UserResponseAdminBase],
     status_code=status.HTTP_200_OK,
 )
 @limiter.limit("20/minute", key_func=get_user_identifier)
@@ -55,18 +55,18 @@ async def list_staff(
     db_session: db_session_dep,
     _authenticated_user: require_system_admin,
     pagination: pagination_dependency,
-    filters: Annotated[user_schemas_admin.UserFiltersAdmin, Query()],
+    filters: Annotated[user_admin_schemas.UserFiltersAdmin, Query()],
     sort_by: UserSortField = UserSortField.CREATED_AT,
     order: OrderBy = OrderBy.DESC,
 ):
-    return await user_service_admin.list_staff(
+    return await user_admin_service.list_staff(
         db_session, pagination.skip, pagination.limit, filters, sort_by, order
     )
 
 
 @router.get(
     "/admin/users/staff/{user_id}",
-    response_model=user_schemas_admin.UserResponseAdminDetailed,
+    response_model=user_admin_schemas.UserResponseAdminDetailed,
     status_code=status.HTTP_200_OK,
 )
 @limiter.limit("20/minute", key_func=get_user_identifier)
@@ -78,7 +78,7 @@ async def get_staff(
     _authenticated_user: require_system_admin,
     user_id: Annotated[int, Path(ge=1, le=2147483647)],
 ):
-    return await user_service_admin.get_staff(db_session, redis_client, user_id)
+    return await user_admin_service.get_staff(db_session, redis_client, user_id)
 
 
 @router.patch(
@@ -94,9 +94,9 @@ async def update_user_identity(
     resend_client: resend_client_dep,
     authenticated_user: require_system_admin,
     user_id: Annotated[int, Path(ge=1, le=2147483647)],
-    payload: user_schemas_admin.UpdateUserIdentityAdmin,
+    payload: user_admin_schemas.UpdateUserIdentityAdmin,
 ):
-    return await user_service_admin.update_user_identity(
+    return await user_admin_service.update_user_identity(
         db_session,
         redis_client,
         resend_client,
@@ -118,9 +118,9 @@ async def update_user_email(
     redis_client: redis_client_dep,
     authenticated_user: require_system_admin,
     user_id: Annotated[int, Path(ge=1, le=2147483647)],
-    payload: user_schemas_admin.UpdateUserEmailAdmin,
+    payload: user_admin_schemas.UpdateUserEmailAdmin,
 ):
-    return await user_service_admin.update_user_email(
+    return await user_admin_service.update_user_email(
         db_session, redis_client, authenticated_user.user_id, user_id, payload
     )
 
@@ -137,7 +137,7 @@ async def deactivate_user_account(
     authenticated_user: require_system_admin,
     user_id: Annotated[int, Path(ge=1, le=2147483647)],
 ):
-    await user_service_admin.deactivate_user_account(
+    await user_admin_service.deactivate_user_account(
         db_session, redis_client, authenticated_user.user_id, user_id
     )
 
@@ -155,6 +155,6 @@ async def reactivate_user_account(
     authenticated_user: require_system_admin,
     user_id: Annotated[int, Path(ge=1, le=2147483647)],
 ):
-    await user_service_admin.reactivate_user_account(
+    await user_admin_service.reactivate_user_account(
         db_session, redis_client, resend_client, authenticated_user.user_id, user_id
     )
