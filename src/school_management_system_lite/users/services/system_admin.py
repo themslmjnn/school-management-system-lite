@@ -167,12 +167,12 @@ async def list_staff(
 
 async def get_staff(
     db_session: AsyncSession, redis_client: Redis | None, user_id: int
-) -> user_admin_schemas.UserResponseDetailedAdmin:
+) -> user_admin_schemas.UserResponseAdminDetailed:
     cache_key = UsersCacheKeys.detailed_staff_response_key_admin(user_id)
 
     cached_value = await get_cache(redis_client, cache_key)
     if cached_value is not None:
-        return user_admin_schemas.UserResponseDetailedAdmin.model_validate(cached_value)
+        return user_admin_schemas.UserResponseAdminDetailed.model_validate(cached_value)
 
     staff = await user_base_repository.get_by_id(
         db_session, user_id, allowed_roles=STAFF_ROLES
@@ -180,7 +180,7 @@ async def get_staff(
     if staff is None:
         raise user_exceptions.UserNotFoundError()
 
-    response = user_admin_schemas.UserResponseDetailedAdmin.model_validate(staff)
+    response = user_admin_schemas.UserResponseAdminDetailed.model_validate(staff)
 
     await set_cache(redis_client, cache_key, response.model_dump(mode="json"), 900)
 

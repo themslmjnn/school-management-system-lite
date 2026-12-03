@@ -36,8 +36,9 @@ def mock_send_email_changed_notification(mocker: MockerFixture) -> AsyncMock:
     )
 
 
+# USERS MODULE - SYSTEM ADMIN
 @pytest.fixture
-def mock_users_get_cache_system_admin(mocker):
+def mock_users_get_cache_admin(mocker: MockerFixture) -> AsyncMock:
     return mocker.patch(
         "school_management_system_lite.users.services.system_admin.get_cache",
         new_callable=AsyncMock,
@@ -46,7 +47,7 @@ def mock_users_get_cache_system_admin(mocker):
 
 
 @pytest.fixture
-def mock_users_delete_cache_system_admin(mocker):
+def mock_users_delete_cache_admin(mocker: MockerFixture) -> AsyncMock:
     return mocker.patch(
         "school_management_system_lite.users.services.system_admin.delete_cache",
         new_callable=AsyncMock,
@@ -54,7 +55,7 @@ def mock_users_delete_cache_system_admin(mocker):
 
 
 @pytest.fixture
-def mock_users_set_cache_system_admin(mocker):
+def mock_users_set_cache_admin(mocker: MockerFixture) -> AsyncMock:
     return mocker.patch(
         "school_management_system_lite.users.services.system_admin.set_cache",
         new_callable=AsyncMock,
@@ -62,7 +63,15 @@ def mock_users_set_cache_system_admin(mocker):
 
 
 @pytest.fixture
-def mock_user_base_repository_get_user_by_id_shared(mocker):
+def mock_user_base_repository_get_by_id_admin(mocker):
+    return mocker.patch(
+        "school_management_system_lite.users.services.system_admin.user_base_repository.get_by_id",
+        new_callable=AsyncMock,
+    )
+
+
+@pytest.fixture
+def mock_user_base_repository_get_by_id_shared(mocker):
     return mocker.patch(
         "school_management_system_lite.users.services.shared.user_base_repository.get_by_id",
         new_callable=AsyncMock,
