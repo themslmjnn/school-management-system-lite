@@ -45,7 +45,7 @@ async def create_user(
 
 @router.get(
     "/admin/users/staff",
-    response_model=PaginatedResponse[user_schemas_admin.UserResponseAdminDetailed],
+    response_model=PaginatedResponse[user_schemas_admin.UserResponseAdminBase],
     status_code=status.HTTP_200_OK,
 )
 @limiter.limit("20/minute", key_func=get_user_identifier)

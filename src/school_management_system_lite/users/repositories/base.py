@@ -22,7 +22,6 @@ async def get_by_id(
 
     if excluded_roles:
         stmt = stmt.where(User.role.not_in(excluded_roles))
-
     if allowed_roles:
         stmt = stmt.where(User.role.in_(allowed_roles))
 
@@ -39,7 +38,7 @@ async def get_by_email(db_session: AsyncSession, email: str) -> User | None:
     return result.scalar_one_or_none()
 
 
-def apply_base_filters(
+def apply_filters(
     base_query: Select, filters: UserFiltersDirector | UserFiltersAdmin
 ) -> Select:
     if filters is None:
@@ -49,15 +48,18 @@ def apply_base_filters(
         base_query = base_query.filter(
             User.first_name.icontains(filters.first_name, autoescape=True)
         )
-
     if filters.last_name:
         base_query = base_query.filter(
             User.last_name.icontains(filters.last_name, autoescape=True)
         )
-
     if filters.phone_number:
         base_query = base_query.filter(
             User.phone_number.icontains(filters.phone_number, autoescape=True)
+        )
+
+    if isinstance(filters, UserFiltersAdmin) and filters.email:
+        base_query = base_query.filter(
+            User.email.icontains(filters.email, autoescape=True)
         )
 
     return base_query
@@ -108,11 +110,10 @@ async def list_users(
 
     if excluded_roles:
         stmt = stmt.filter(User.role.not_in(excluded_roles))
-
     if allowed_roles:
         stmt = stmt.filter(User.role.in_(allowed_roles))
 
-    stmt = apply_base_filters(stmt, filters)
+    stmt = apply_filters(stmt, filters)
     stmt = apply_sorting(stmt, sort_by, order)
 
     return await paginate(db_session, stmt, skip, limit)

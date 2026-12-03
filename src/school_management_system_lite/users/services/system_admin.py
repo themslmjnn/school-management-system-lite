@@ -42,9 +42,6 @@ from school_management_system_lite.users.models.user import User
 from school_management_system_lite.users.repositories import (
     base as user_base_repository,
 )
-from school_management_system_lite.users.repositories import (
-    system_admin as user_repository_admin,
-)
 from school_management_system_lite.users.schemas import (
     system_admin as user_schemas_admin,
 )
@@ -149,7 +146,7 @@ async def list_staff(
     sort_by: UserSortField,
     order: OrderBy,
 ) -> PaginatedResponse:
-    staff, total = await user_repository_admin.list_users(
+    staff, total = await user_base_repository.list_users(
         db_session,
         allowed_roles=STAFF_ROLES,
         skip=skip,
