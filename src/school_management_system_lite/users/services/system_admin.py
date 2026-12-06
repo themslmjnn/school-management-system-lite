@@ -48,6 +48,7 @@ from school_management_system_lite.users.schemas import (
 from school_management_system_lite.users.utils import exceptions as user_exceptions
 from school_management_system_lite.users.utils.constants import (
     STAFF_ROLES,
+    STUDENT_ROLE,
     SYSTEM_ADMIN_ROLE,
 )
 from school_management_system_lite.users.utils.enums import UserSortField, UserStatus
@@ -185,6 +186,33 @@ async def get_staff(
     await set_cache(redis_client, cache_key, response.model_dump(mode="json"), 900)
 
     return response
+
+
+async def list_students(
+    db_session: AsyncSession,
+    skip: int,
+    limit: int,
+    filters: user_admin_schemas.UserFiltersAdmin,
+    sort_by: UserSortField,
+    order: OrderBy,
+) -> PaginatedResponse:
+    staff, total = await user_base_repository.list_users(
+        db_session,
+        allowed_roles=STUDENT_ROLE,
+        skip=skip,
+        limit=limit,
+        filters=filters,
+        sort_by=sort_by,
+        order=order,
+    )
+
+    return PaginatedResponse(
+        items=staff,
+        total=total,
+        skip=skip,
+        limit=limit,
+        has_more=skip + limit < total,
+    )
 
 
 async def update_user_identity(

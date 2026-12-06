@@ -81,6 +81,27 @@ async def get_staff(
     return await user_admin_service.get_staff(db_session, redis_client, user_id)
 
 
+@router.get(
+    "/admin/users/students",
+    response_model=PaginatedResponse[user_admin_schemas.UserResponseAdminBase],
+    status_code=status.HTTP_200_OK,
+)
+@limiter.limit("20/minute", key_func=get_user_identifier)
+async def list_students(
+    request: Request,
+    response: Response,
+    db_session: db_session_dep,
+    _authenticated_user: require_system_admin,
+    pagination: pagination_dependency,
+    filters: Annotated[user_admin_schemas.UserFiltersAdmin, Query()],
+    sort_by: UserSortField = UserSortField.CREATED_AT,
+    order: OrderBy = OrderBy.DESC,
+):
+    return await user_admin_service.list_students(
+        db_session, pagination.skip, pagination.limit, filters, sort_by, order
+    )
+
+
 @router.patch(
     "/admin/users/{user_id}/identity",
     status_code=status.HTTP_204_NO_CONTENT,
