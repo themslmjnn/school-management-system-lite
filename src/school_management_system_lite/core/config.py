@@ -3,8 +3,9 @@ from functools import lru_cache
 from typing import Annotated, Literal
 from urllib.parse import quote
 
-from pydantic import Field, SecretStr, StringConstraints, field_validator
+from pydantic import Field, SecretStr, StringConstraints
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import URL
 
 _ENV_FILE = ".env.test" if os.getenv("ENVIRONMENT", "development") == "test" else ".env"
 
@@ -18,14 +19,15 @@ class Settings(BaseSettings):
         case_sensitive=True,
         extra="forbid",
         env_ignore_empty=True,
+        hide_input_in_errors=True,
     )
 
+    # APPLICATION
     APP_URL: str = "http://localhost:8000"
-
     ENVIRONMENT: Literal["development", "test"]
-
     LOG_LEVEL: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
 
+    # DATABASE
     DB_HOST: NonEmptyStr = "localhost"
     DB_PORT: int = Field(ge=1, le=65535, default=5432)
     DB_USER: NonEmptyStr
@@ -35,40 +37,44 @@ class Settings(BaseSettings):
     DB_POOL_TIMEOUT: int = Field(ge=1, le=30, default=5)
     DB_CONNECT_TIMEOUT: int = Field(ge=1, le=60, default=5)
 
+    # REDIS
     REDIS_HOST: NonEmptyStr
     REDIS_PORT: int = Field(ge=1, le=65535, default=6379)
     REDIS_PASSWORD: SecretStr | None = None
     REDIS_DB: int = Field(ge=0, le=15)
 
-    JWT_ALGORITHM: str = "HS256"
-    JWT_SECRET_KEY: SecretStr
+    # JWT
+    JWT_ALGORITHM: Literal["HS256"] = "HS256"
+    JWT_SECRET_KEY: SecretStr = Field(min_length=32)
 
+    # AUTHENTICATION
     ACCESS_TOKEN_EXPIRES_MINUTES: int = Field(ge=15, le=60, default=30)
 
     ACTIVATION_TOKEN_EXPIRES_HOURS: int = Field(ge=2, le=72, default=48)
     PASSWORD_RESET_TOKEN_EXPIRES_MINUTES: int = Field(ge=15, le=120, default=30)
     EMAIL_CHANGE_TOKEN_EXPIRES_MINUTES: int = Field(ge=1, le=60, default=15)
 
+    # EMAIL WORKER
     EMAIL_WORKER_INTERVAL: int = Field(ge=1, le=600, default=60)
     EMAIL_WORKER_BATCH_SIZE: int = Field(ge=1, le=50, default=10)
 
-    RESEND_API_KEY: str
-    MAIL_FROM: str = "noreply@sms-lite.org"
-    MAIL_FROM_NAME: str = "SMS Lite"
-    MAILTRAP_HOST: str = "sandbox.smtp.mailtrap.io"
+    MAIL_FROM: NonEmptyStr = "noreply@sms-lite.org"
+    MAIL_FROM_NAME: NonEmptyStr = "SMS Lite"
+    MAILTRAP_HOST: NonEmptyStr = "sandbox.smtp.mailtrap.io"
     MAILTRAP_PORT: int = Field(ge=1, le=65535, default=587)
-    MAILTRAP_USERNAME: str | None = None
+    MAILTRAP_USERNAME: NonEmptyStr | None = None
     MAILTRAP_PASSWORD: SecretStr | None = None
-
-    COOKIE_SECURE: bool = False
 
     @property
     def DATABASE_URL(self) -> str:
-        return (
-            f"postgresql+asyncpg://{quote(self.DB_USER, safe='')}"
-            f":{quote(self.DB_PASSWORD.get_secret_value(), safe='')}"
-            f"@{self.DB_HOST}:{self.DB_PORT}/{quote(self.DB_NAME, safe='')}"
-        )
+        return URL.create(
+            drivername="postgresql+asyncpg",
+            username=self.DB_USER,
+            password=self.DB_PASSWORD.get_secret_value(),
+            host=self.DB_HOST,
+            port=self.DB_PORT,
+            database=self.DB_NAME,
+        ).render_as_string(hide_password=False)
 
     @property
     def REDIS_URL(self) -> str:
@@ -78,14 +84,6 @@ class Settings(BaseSettings):
             return f"redis://:{password}@{self.REDIS_HOST}:{self.REDIS_PORT}/{self.REDIS_DB}"
 
         return f"redis://{self.REDIS_HOST}:{self.REDIS_PORT}/{self.REDIS_DB}"
-
-    @field_validator("JWT_SECRET_KEY")
-    @classmethod
-    def validate_jwt_secret_key(cls, value: SecretStr) -> SecretStr:
-        if len(value.get_secret_value()) < 32:
-            raise ValueError("JWT_SECRET_KEY must be at least 32 characters")
-
-        return value
 
 
 @lru_cache
