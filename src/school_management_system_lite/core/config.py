@@ -1,9 +1,9 @@
 import os
 from functools import lru_cache
 from typing import Annotated, Literal
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
-from pydantic import Field, SecretStr, StringConstraints
+from pydantic import EmailStr, Field, SecretStr, StringConstraints, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL
 
@@ -23,13 +23,13 @@ class Settings(BaseSettings):
     )
 
     # APPLICATION
-    APP_URL: str = "http://localhost:8000"
+    APP_URL: str
     ENVIRONMENT: Literal["development", "test"]
     LOG_LEVEL: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
 
     # DATABASE
-    DB_HOST: NonEmptyStr = "localhost"
-    DB_PORT: int = Field(ge=1, le=65535, default=5432)
+    DB_HOST: NonEmptyStr
+    DB_PORT: int = Field(ge=1, le=65535)
     DB_USER: NonEmptyStr
     DB_PASSWORD: SecretStr
     DB_NAME: NonEmptyStr
@@ -39,7 +39,7 @@ class Settings(BaseSettings):
 
     # REDIS
     REDIS_HOST: NonEmptyStr
-    REDIS_PORT: int = Field(ge=1, le=65535, default=6379)
+    REDIS_PORT: int = Field(ge=1, le=65535)
     REDIS_PASSWORD: SecretStr | None = None
     REDIS_DB: int = Field(ge=0, le=15)
 
@@ -58,12 +58,39 @@ class Settings(BaseSettings):
     EMAIL_WORKER_INTERVAL: int = Field(ge=1, le=600, default=60)
     EMAIL_WORKER_BATCH_SIZE: int = Field(ge=1, le=50, default=10)
 
-    MAIL_FROM: NonEmptyStr = "noreply@sms-lite.org"
+    # MAILTRAP
+    MAIL_FROM: EmailStr = "noreply@sms-lite.org"
     MAIL_FROM_NAME: NonEmptyStr = "SMS Lite"
-    MAILTRAP_HOST: NonEmptyStr = "sandbox.smtp.mailtrap.io"
-    MAILTRAP_PORT: int = Field(ge=1, le=65535, default=587)
-    MAILTRAP_USERNAME: NonEmptyStr | None = None
-    MAILTRAP_PASSWORD: SecretStr | None = None
+    MAILTRAP_HOST: NonEmptyStr
+    MAILTRAP_PORT: int = Field(ge=1, le=65535)
+    MAILTRAP_USERNAME: SecretStr
+    MAILTRAP_PASSWORD: SecretStr
+
+    @field_validator("APP_URL")
+    @classmethod
+    def _validate_app_url(cls, value: str) -> str:
+        value = value.strip()
+
+        try:
+            parts = urlsplit(value)
+            _ = parts.port
+
+        except ValueError:
+            raise ValueError("APP_URL must be a valid http or https URL") from None
+
+        if parts.scheme not in {"http", "https"}:
+            raise ValueError("APP_URL must use the http or https scheme")
+
+        if not parts.hostname:
+            raise ValueError("APP_URL must include a host")
+
+        if parts.username is not None or parts.password is not None:
+            raise ValueError("APP_URL must not contain credentials")
+
+        if "?" in value or "#" in value:
+            raise ValueError("APP_URL must not contain a query string or fragment")
+
+        return value.rstrip("/")
 
     @property
     def DATABASE_URL(self) -> str:
@@ -78,7 +105,7 @@ class Settings(BaseSettings):
 
     @property
     def REDIS_URL(self) -> str:
-        if self.REDIS_PASSWORD:
+        if self.REDIS_PASSWORD is not None:
             password = quote(self.REDIS_PASSWORD.get_secret_value(), safe="")
 
             return f"redis://:{password}@{self.REDIS_HOST}:{self.REDIS_PORT}/{self.REDIS_DB}"
