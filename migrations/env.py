@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 
 import school_management_system_lite.models  # noqa: F401
 from school_management_system_lite.core.config import get_settings
-from school_management_system_lite.database.base import Base
+from school_management_system_lite.core.database.base import Base
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
