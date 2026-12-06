@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import DateTime, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from school_management_system_lite.database.base import Base
+from school_management_system_lite.core.database.base import Base
 
 if TYPE_CHECKING:
     from school_management_system_lite.users.models.user import User

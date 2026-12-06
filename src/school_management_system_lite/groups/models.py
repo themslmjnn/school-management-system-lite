@@ -1,7 +1,7 @@
 from sqlalchemy import String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
-from school_management_system_lite.database.base import Base
+from school_management_system_lite.core.database.base import Base
 
 
 class Group(Base):

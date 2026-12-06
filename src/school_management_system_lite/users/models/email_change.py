@@ -3,7 +3,7 @@ from datetime import datetime
 from sqlalchemy import DateTime, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column
 
-from school_management_system_lite.database.base import Base
+from school_management_system_lite.core.database.base import Base
 
 
 class UserEmailChange(Base):

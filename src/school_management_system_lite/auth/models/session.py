@@ -4,7 +4,7 @@ from sqlalchemy import DateTime, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from school_management_system_lite.auth.utils.constants import USER_AGENT_MAX_LENGTH
-from school_management_system_lite.database.base import Base
+from school_management_system_lite.core.database.base import Base
 
 
 class UserSession(Base):
