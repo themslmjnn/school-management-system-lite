@@ -5,8 +5,8 @@ from slowapi.util import get_remote_address
 from school_management_system_lite.core.config import get_settings
 
 _STORAGE_OPTIONS = {
-    "socket_connect_timeout": 1,
-    "socket_timeout": 1,
+    "socket_connect_timeout": get_settings().REDIS_SOCKET_CONNECT_TIMEOUT,
+    "socket_timeout": get_settings().REDIS_SOCKET_TIMEOUT,
 }
 
 

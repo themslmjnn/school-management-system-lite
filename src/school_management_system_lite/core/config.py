@@ -44,6 +44,9 @@ class Settings(BaseSettings):
     REDIS_PASSWORD: SecretStr | None = None
     REDIS_DB: int = Field(ge=0, le=15)
 
+    REDIS_SOCKET_CONNECT_TIMEOUT: int = Field(ge=0, le=2, default=0.5)
+    REDIS_SOCKET_TIMEOUT: int = Field(ge=0, le=2, default=0.5)
+
     # JWT
     JWT_ALGORITHM: Literal["HS256"] = "HS256"
     JWT_SECRET_KEY: SecretStr = Field(min_length=32)
