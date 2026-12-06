@@ -5,33 +5,18 @@ from fastapi.responses import JSONResponse
 from slowapi.errors import RateLimitExceeded
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from school_management_system_lite.core.exceptions.exceptions import AppException
+
 logger = structlog.get_logger(__name__)
-
-
-class AppException(Exception):
-    """
-    Base class for expected application errors.
-
-    Subclasses override the class attributes. `detail` can also be overridden
-    per raise: UserNotFoundError("No user with id 5").
-    """
-
-    status_code: int = status.HTTP_500_INTERNAL_SERVER_ERROR
-    error_code: str = "INTERNAL_SERVER_ERROR"
-    detail: str = "Internal server error"
-
-    def __init__(self, detail: str | None = None) -> None:
-        if detail is not None:
-            self.detail = detail
-
-        super().__init__(self.detail)
 
 
 async def app_exception_handler(request: Request, exc: AppException) -> JSONResponse:
     """
     Return expected application errors in the standard error shape.
 
-    5xx errors are server-side failures, so they are also logged with a traceback.
+    The exception's headers (for example `WWW-Authenticate` on 401) are sent
+    with the response. 5xx errors are server-side failures, so they are also
+    logged with a traceback.
     """
 
     if exc.status_code >= status.HTTP_500_INTERNAL_SERVER_ERROR:
@@ -51,6 +36,7 @@ async def app_exception_handler(request: Request, exc: AppException) -> JSONResp
             "error_code": exc.error_code,
             "detail": exc.detail,
         },
+        headers=exc.headers,
     )
 
 
