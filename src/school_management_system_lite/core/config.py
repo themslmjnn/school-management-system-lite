@@ -36,6 +36,7 @@ class Settings(BaseSettings):
 
     DB_POOL_TIMEOUT: int = Field(ge=1, le=30, default=5)
     DB_CONNECT_TIMEOUT: int = Field(ge=1, le=60, default=5)
+    DB_COMMAND_TIMEOUT: int = Field(ge=1, le=10, default=5)
 
     # REDIS
     REDIS_HOST: NonEmptyStr
