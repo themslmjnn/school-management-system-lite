@@ -21,7 +21,7 @@ async def send_via_mailtrap(
     message["Subject"] = subject
     message["From"] = f"{settings.MAIL_FROM_NAME} <{settings.MAIL_FROM}>"
     message["To"] = to_email
-    
+
     message.attach(MIMEText(html_body, "html"))
 
     await aiosmtplib.send(
