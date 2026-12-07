@@ -195,7 +195,7 @@ async def list_students(
     sort_by: UserSortField,
     order: OrderBy,
 ) -> PaginatedResponse:
-    staff, total = await user_base_repository.list_users(
+    students, total = await user_base_repository.list_users(
         db_session,
         allowed_roles=STUDENT_ROLE,
         skip=skip,
@@ -206,7 +206,7 @@ async def list_students(
     )
 
     return PaginatedResponse(
-        items=staff,
+        items=students,
         total=total,
         skip=skip,
         limit=limit,

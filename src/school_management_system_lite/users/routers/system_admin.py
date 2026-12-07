@@ -70,7 +70,7 @@ async def list_staff(
     response_model=user_admin_schemas.UserResponseAdminDetailed,
     status_code=status.HTTP_200_OK,
 )
-@limiter.limit("20/minute", key_func=get_user_identifier)
+@limiter.limit("10/minute", key_func=get_user_identifier)
 async def get_staff(
     request: Request,
     response: Response,
