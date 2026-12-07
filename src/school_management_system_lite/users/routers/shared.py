@@ -6,7 +6,6 @@ from school_management_system_lite.core.dependencies.auth import (
 )
 from school_management_system_lite.core.dependencies.database import db_session_dep
 from school_management_system_lite.core.dependencies.redis import redis_client_dep
-from school_management_system_lite.core.dependencies.resend import resend_client_dep
 from school_management_system_lite.core.limiter import get_user_identifier, limiter
 from school_management_system_lite.users.schemas import shared as user_schemas_shared
 from school_management_system_lite.users.services import shared as user_service_shared
@@ -56,10 +55,9 @@ async def confirm_email_change(
     response: Response,
     db_session: db_session_dep,
     redis_client: redis_client_dep,
-    resend_client: resend_client_dep,
     authenticated_user: authenticated_user,
     payload: user_schemas_shared.ConfirmEmailChange,
 ):
     await user_service_shared.confirm_email_change(
-        db_session, redis_client, resend_client, authenticated_user.user_id, payload
+        db_session, redis_client, authenticated_user.user_id, payload
     )

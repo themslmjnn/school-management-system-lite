@@ -7,7 +7,6 @@ from school_management_system_lite.core.dependencies.database import (
     db_session_dep,
 )
 from school_management_system_lite.core.dependencies.redis import redis_client_dep
-from school_management_system_lite.core.dependencies.resend import resend_client_dep
 from school_management_system_lite.core.enums import OrderBy
 from school_management_system_lite.core.limiter import get_user_identifier, limiter
 from school_management_system_lite.core.pagination import (
@@ -112,7 +111,6 @@ async def update_user_identity(
     response: Response,
     db_session: db_session_dep,
     redis_client: redis_client_dep,
-    resend_client: resend_client_dep,
     authenticated_user: require_system_admin,
     user_id: Annotated[int, Path(ge=1, le=2147483647)],
     payload: user_admin_schemas.UpdateUserIdentityAdmin,
@@ -120,7 +118,6 @@ async def update_user_identity(
     return await user_admin_service.update_user_identity(
         db_session,
         redis_client,
-        resend_client,
         authenticated_user.user_id,
         user_id,
         payload,
@@ -172,10 +169,9 @@ async def reactivate_user_account(
     response: Response,
     db_session: db_session_dep,
     redis_client: redis_client_dep,
-    resend_client: resend_client_dep,
     authenticated_user: require_system_admin,
     user_id: Annotated[int, Path(ge=1, le=2147483647)],
 ):
     await user_admin_service.reactivate_user_account(
-        db_session, redis_client, resend_client, authenticated_user.user_id, user_id
+        db_session, redis_client, authenticated_user.user_id, user_id
     )
