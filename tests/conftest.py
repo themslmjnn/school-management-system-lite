@@ -50,7 +50,7 @@ def _find_unsafe_reasons() -> list[str]:
 
     database_name = make_url(settings.DATABASE_URL).database
 
-    if not database_name or not database_name.endswith(TEST_DB_NAME_SUFFIX):
+    if not database_name or not database_name.lower().endswith(TEST_DB_NAME_SUFFIX):
         reasons.append(
             f"database name '{database_name}' does not end with '{TEST_DB_NAME_SUFFIX}'"
         )
