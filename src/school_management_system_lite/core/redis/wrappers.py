@@ -7,8 +7,6 @@ from redis.exceptions import RedisError
 
 logger = structlog.get_logger(__name__)
 
-DEFAULT_CACHE_TTL_SECONDS = 300
-
 
 async def get_cache(redis_client: Redis | None, key: str) -> Any | None:
     if redis_client is None:
@@ -46,7 +44,7 @@ async def set_cache(
     redis_client: Redis | None,
     key: str,
     value: Any,
-    ttl: int = DEFAULT_CACHE_TTL_SECONDS,
+    ttl: int,
 ) -> None:
     if redis_client is None or value is None:
         return
