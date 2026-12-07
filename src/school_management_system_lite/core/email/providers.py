@@ -28,7 +28,7 @@ async def send_via_mailtrap(
         message,
         hostname=settings.MAILTRAP_HOST,
         port=settings.MAILTRAP_PORT,
-        username=settings.MAILTRAP_USERNAME,
+        username=settings.MAILTRAP_USERNAME.get_secret_value(),
         password=settings.MAILTRAP_PASSWORD.get_secret_value(),
         start_tls=True,
     )

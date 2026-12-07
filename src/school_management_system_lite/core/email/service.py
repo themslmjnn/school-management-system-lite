@@ -5,7 +5,6 @@ from typing import Any
 import structlog
 
 from school_management_system_lite.core.email.providers import send_via_mailtrap
-from school_management_system_lite.core.exceptions.exceptions import EmailDeliveryError
 
 logger = structlog.get_logger(__name__)
 
@@ -20,11 +19,8 @@ async def send_email(subject: str, to_email: str, html_body: str) -> None:
     Raises:
         EmailDeliveryError: If the email provider fails to deliver the email.
     """
-    try:
-        await send_via_mailtrap(subject, to_email, html_body)
 
-    except Exception as exc:
-        raise EmailDeliveryError() from exc
+    await send_via_mailtrap(subject, to_email, html_body)
 
 
 async def send_email_safe(email_operation: Awaitable[Any], **log_context: Any) -> None:

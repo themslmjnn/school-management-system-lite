@@ -33,9 +33,3 @@ class AccessDeniedError(AppException):
     status_code = status.HTTP_403_FORBIDDEN
     detail = "Access denied"
     error_code = "ACCESS_DENIED"
-
-
-class EmailDeliveryError(AppException):
-    status_code = status.HTTP_502_BAD_GATEWAY
-    detail = "Email delivery failed"
-    error_code = "EMAIL_DELIVERY_FAILED"
