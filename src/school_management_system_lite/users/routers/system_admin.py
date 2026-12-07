@@ -49,7 +49,7 @@ async def create_user(
     response_model=PaginatedResponse[user_admin_schemas.UserResponseAdminBase],
     status_code=status.HTTP_200_OK,
 )
-@limiter.limit("20/minute", key_func=get_user_identifier)
+@limiter.limit("15/minute", key_func=get_user_identifier)
 async def list_staff(
     request: Request,
     response: Response,

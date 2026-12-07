@@ -41,24 +41,21 @@ async def get_by_email(db_session: AsyncSession, email: str) -> User | None:
 def apply_filters(
     base_query: Select, filters: UserFiltersDirector | UserFiltersAdmin
 ) -> Select:
-    if filters is None:
-        return base_query
-
     if filters.first_name:
-        base_query = base_query.filter(
+        base_query = base_query.where(
             User.first_name.icontains(filters.first_name, autoescape=True)
         )
     if filters.last_name:
-        base_query = base_query.filter(
+        base_query = base_query.where(
             User.last_name.icontains(filters.last_name, autoescape=True)
         )
     if filters.phone_number:
-        base_query = base_query.filter(
+        base_query = base_query.where(
             User.phone_number.icontains(filters.phone_number, autoescape=True)
         )
 
     if isinstance(filters, UserFiltersAdmin) and filters.email:
-        base_query = base_query.filter(
+        base_query = base_query.where(
             User.email.icontains(filters.email, autoescape=True)
         )
 
@@ -100,18 +97,18 @@ async def list_users(
     *,
     excluded_roles: frozenset[UserRole] | None = None,
     allowed_roles: frozenset[UserRole] | None = None,
+    skip: int = 0,
+    limit: int = 10,
     filters: UserFiltersDirector | UserFiltersAdmin,
     sort_by: UserSortField = UserSortField.CREATED_AT,
     order: OrderBy = OrderBy.DESC,
-    skip: int = 0,
-    limit: int = 10,
 ) -> tuple[Sequence[User], int]:
     stmt = select(User).where(User.role != UserRole.SYSTEM_ADMIN)
 
     if excluded_roles:
-        stmt = stmt.filter(User.role.not_in(excluded_roles))
+        stmt = stmt.where(User.role.not_in(excluded_roles))
     if allowed_roles:
-        stmt = stmt.filter(User.role.in_(allowed_roles))
+        stmt = stmt.where(User.role.in_(allowed_roles))
 
     stmt = apply_filters(stmt, filters)
     stmt = apply_sorting(stmt, sort_by, order)
