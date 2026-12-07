@@ -10,7 +10,7 @@ from school_management_system_lite.auth.models.activation import UserActivation
 from school_management_system_lite.auth.repositories import (
     session as auth_session_repository,
 )
-from school_management_system_lite.core.config import get_settings
+from school_management_system_lite.core.config import Settings
 from school_management_system_lite.core.email.service import send_email_in_background
 from school_management_system_lite.core.email.templates.account_activation import (
     build_account_activation_email,
@@ -63,9 +63,8 @@ async def create_user(
     db_session: AsyncSession,
     actor_id: int,
     payload: user_admin_schemas.CreateUserAdmin,
+    settings: Settings,
 ) -> User:
-    settings = get_settings()
-
     try:
         user = User(
             first_name=payload.first_name,

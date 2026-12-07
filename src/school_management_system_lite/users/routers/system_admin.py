@@ -1,7 +1,8 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Path, Query, Request, Response, status
+from fastapi import APIRouter, Depends, Path, Query, Request, Response, status
 
+from school_management_system_lite.core.config import Settings, get_settings
 from school_management_system_lite.core.dependencies.auth import require_system_admin
 from school_management_system_lite.core.dependencies.database import (
     db_session_dep,
@@ -29,16 +30,17 @@ router = APIRouter(tags=["Users Module - System Admin"])
     response_model=user_admin_schemas.UserResponseAdminDetailed,
     status_code=status.HTTP_201_CREATED,
 )
-@limiter.limit("10/minute", key_func=get_user_identifier)
+@limiter.limit("7/minute", key_func=get_user_identifier)
 async def create_user(
     request: Request,
     response: Response,
     db_session: db_session_dep,
     authenticated_user: require_system_admin,
     payload: user_admin_schemas.CreateUserAdmin,
+    settings: Annotated[Settings, Depends(get_settings)],
 ):
     return await user_admin_service.create_user(
-        db_session, authenticated_user.user_id, payload
+        db_session, authenticated_user.user_id, payload, settings
     )
 
 
