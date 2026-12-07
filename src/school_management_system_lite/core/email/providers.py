@@ -2,54 +2,11 @@ from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 
 import aiosmtplib
-import httpx
 import structlog
-from fastapi import status
 
 from school_management_system_lite.core.config import get_settings
 
 logger = structlog.get_logger(__name__)
-
-
-def build_resend_client() -> httpx.AsyncClient:
-    return httpx.AsyncClient(
-        base_url="https://api.resend.com",
-        timeout=httpx.Timeout(connect=5.0, read=10.0, write=10.0, pool=5.0),
-    )
-
-
-async def send_via_resend(
-    resend_client: httpx.AsyncClient,
-    subject: str,
-    to_email: str,
-    html_body: str,
-) -> None:
-    settings = get_settings()
-
-    response = await resend_client.post(
-        "/emails",
-        json={
-            "from": f"{settings.MAIL_FROM_NAME} <{settings.MAIL_FROM}>",
-            "to": [to_email],
-            "subject": subject,
-            "html": html_body,
-        },
-        headers={
-            "Authorization": f"Bearer {settings.RESEND_API_KEY}",
-            "Content-Type": "application/json",
-        },
-    )
-
-    if response.status_code not in (status.HTTP_200_OK, status.HTTP_201_CREATED):
-        raise RuntimeError(
-            f"Resend API error {response.status_code}: {response.text[:400]}"
-        )
-
-    logger.info(
-        "email_dispatched_resend",
-        to_email=to_email,
-        subject=subject,
-    )
 
 
 async def send_via_mailtrap(
@@ -59,13 +16,12 @@ async def send_via_mailtrap(
 ) -> None:
     settings = get_settings()
 
-    if settings.MAILTRAP_PASSWORD is None:
-        raise RuntimeError("MAILTRAP_PASSWORD is not configured")
-
     message = MIMEMultipart("alternative")
+
     message["Subject"] = subject
     message["From"] = f"{settings.MAIL_FROM_NAME} <{settings.MAIL_FROM}>"
     message["To"] = to_email
+    
     message.attach(MIMEText(html_body, "html"))
 
     await aiosmtplib.send(
