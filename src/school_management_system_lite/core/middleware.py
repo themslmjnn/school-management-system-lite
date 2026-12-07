@@ -1,6 +1,7 @@
 import time
 
 import structlog
+from fastapi import status
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.requests import Request
 from starlette.responses import Response
@@ -10,11 +11,9 @@ logger = structlog.get_logger()
 
 class RequestLoggingMiddleware(BaseHTTPMiddleware):
     async def dispatch(
-        self,
-        request: Request,
-        call_next: RequestResponseEndpoint,
+        self, request: Request, call_next: RequestResponseEndpoint
     ) -> Response:
-        status_code = 500
+        status_code = status.HTTP_500_INTERNAL_SERVER_ERROR
         start = time.perf_counter()
 
         try:

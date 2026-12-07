@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 
 import structlog
 from fastapi import FastAPI
-from httpx import AsyncClient
+from redis import RedisError
 from redis.asyncio import Redis
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -15,13 +15,13 @@ from school_management_system_lite.core.database.connection import (
     build_db_engine,
     build_session_factory,
 )
-from school_management_system_lite.core.email.providers import build_resend_client
 from school_management_system_lite.core.email_worker import run_email_worker
 from school_management_system_lite.core.exceptions.handlers import (
     register_exception_handlers,
 )
 from school_management_system_lite.core.limiter import limiter
 from school_management_system_lite.core.logging import configure_logging
+from school_management_system_lite.core.middleware import RequestLoggingMiddleware
 from school_management_system_lite.core.redis.client import (
     build_redis_client,
 )
@@ -37,31 +37,18 @@ logger = structlog.get_logger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     """
-    Manage the lifetime of shared application resources.
+    Initialize and clean up application-wide resources.
 
-    Startup:
-    1. Read application settings from app.state.
-    2. Build the database engine and Redis client.
-    3. Verify that PostgreSQL is reachable.
-       Database failure prevents the application from starting.
-    4. Check Redis connectivity.
-       Redis is optional, so a Redis failure is logged without
-       preventing the application from starting.
-    5. Build the Resend HTTP client in staging and production.
-       Resend availability is not checked during startup because
-       temporary Resend outages should not prevent the application
-       from starting.
-    6. Attach shared resources to app.state.
-    7. Start the email worker.
-    8. Yield control to the application.
+    On startup, creates the database engine and Redis client, verifies
+    database connectivity, checks Redis availability, initializes the
+    database session factory, and starts the email worker.
 
-    Shutdown:
-    1. Cancel and wait for the email worker, if it was started.
-    2. Close the Resend HTTP client, if it was created.
-    3. Close the Redis client.
-    4. Dispose of the database engine.
+    Redis is optional. A Redis connection failure is logged and does not
+    prevent the application from starting.
 
-    Shutdown continues even if an individual cleanup step fails.
+    On shutdown, stops the email worker and closes the Redis client and
+    database engine. Cleanup errors are logged and do not prevent remaining
+    shutdown steps from running.
     """
 
     settings: Settings = app.state.settings
@@ -71,12 +58,9 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     db_engine: AsyncEngine = build_db_engine(settings)
     redis_client: Redis = build_redis_client(settings)
 
-    resend_client: AsyncClient | None = None
-
-    if settings.ENVIRONMENT in ("staging", "production"):
-        resend_client = build_resend_client()
-
     email_worker_task: asyncio.Task[None] | None = None
+
+    app.state.redis_client = redis_client
 
     try:
         async with db_engine.connect() as conn:
@@ -91,21 +75,16 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
 
             logger.info("redis_client_connected")
 
-        except Exception as exc:
+        except RedisError as exc:
             logger.warning("redis_connection_failed", error=str(exc))
-
-        if settings.ENVIRONMENT in ("staging", "production") and resend_client is None:
-            raise RuntimeError("Resend client is required in staging and production")
 
         app.state.db_engine = db_engine
         app.state.session_factory = build_session_factory(db_engine)
-        app.state.resend_client = resend_client
 
         email_worker_task = asyncio.create_task(
             run_email_worker(
                 session_factory=app.state.session_factory,
                 settings=settings,
-                resend_client=app.state.resend_client,
             ),
             name="email_worker",
         )
@@ -142,21 +121,6 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
                 )
 
             logger.info("email_worker_stopped")
-
-        if resend_client is not None:
-            try:
-                await resend_client.aclose()
-
-                logger.info("resend_client_closed")
-
-            except Exception as exc:
-                is_shutdown_completed = False
-
-                logger.exception(
-                    "shutdown_step_failed",
-                    step="resend_client",
-                    error=str(exc),
-                )
 
         shutdown = (
             ("redis_client", redis_client.aclose, "redis_client_closed"),
@@ -202,10 +166,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(lifespan=lifespan)
 
-    app.state.settings = settings
     app.state.redis_client = None
-    app.state.resend_client = None
     app.state.limiter = limiter
+
+    # MIDDLEWARES
+    app.add_middleware(RequestLoggingMiddleware)
 
     # EXCEPTIONS
     register_exception_handlers(app)
