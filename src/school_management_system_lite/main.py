@@ -4,8 +4,8 @@ from contextlib import asynccontextmanager
 
 import structlog
 from fastapi import FastAPI
-from redis import RedisError
 from redis.asyncio import Redis
+from redis.exceptions import RedisError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -70,8 +70,6 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
 
         try:
             await redis_client.ping()
-
-            app.state.redis_client = redis_client
 
             logger.info("redis_client_connected")
 
@@ -163,6 +161,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(lifespan=lifespan)
 
+    app.state.settings = settings
     app.state.redis_client = None
     app.state.limiter = limiter
 
