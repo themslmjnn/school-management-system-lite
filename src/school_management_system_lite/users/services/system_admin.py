@@ -168,7 +168,7 @@ async def list_staff(
 async def get_staff(
     db_session: AsyncSession, redis_client: Redis | None, user_id: int
 ) -> user_admin_schemas.UserResponseAdminDetailed:
-    cache_key = UsersCacheKeys.detailed_staff_response_key_admin(user_id)
+    cache_key = UsersCacheKeys.detailed_response_key_admin(user_id)
 
     cached_value = await get_cache(redis_client, cache_key)
     if cached_value is not None:
@@ -182,7 +182,7 @@ async def get_staff(
 
     response = user_admin_schemas.UserResponseAdminDetailed.model_validate(staff)
 
-    await set_cache(redis_client, cache_key, response.model_dump(mode="json"), 900)
+    await set_cache(redis_client, cache_key, response.model_dump(mode="json"), ttl=900)
 
     return response
 
@@ -212,6 +212,28 @@ async def list_students(
         limit=limit,
         has_more=skip + limit < total,
     )
+
+
+async def get_student(
+    db_session: AsyncSession, redis_client: Redis | None, user_id: int
+) -> user_admin_schemas.UserResponseAdminDetailed:
+    cache_key = UsersCacheKeys.detailed_response_key_admin(user_id)
+
+    cached_value = await get_cache(redis_client, cache_key)
+    if cached_value is not None:
+        return user_admin_schemas.UserResponseAdminDetailed.model_validate(cached_value)
+
+    student = await user_base_repository.get_by_id(
+        db_session, user_id, allowed_roles=STUDENT_ROLE
+    )
+    if student is None:
+        raise user_exceptions.UserNotFoundError()
+
+    response = user_admin_schemas.UserResponseAdminDetailed.model_validate(student)
+
+    await set_cache(redis_client, cache_key, response.model_dump(mode="json"), ttl=900)
+
+    return response
 
 
 async def update_user_identity(

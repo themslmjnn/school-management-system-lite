@@ -103,6 +103,23 @@ async def list_students(
     )
 
 
+@router.get(
+    "/admin/users/students/{user_id}",
+    response_model=user_admin_schemas.UserResponseAdminDetailed,
+    status_code=status.HTTP_200_OK,
+)
+@limiter.limit("10/minute", key_func=get_user_identifier)
+async def get_student(
+    request: Request,
+    response: Response,
+    db_session: db_session_dep,
+    redis_client: redis_client_dep,
+    _authenticated_user: require_system_admin,
+    user_id: Annotated[int, Path(ge=1, le=2147483647)],
+):
+    return await user_admin_service.get_student(db_session, redis_client, user_id)
+
+
 @router.patch(
     "/admin/users/{user_id}/identity",
     status_code=status.HTTP_204_NO_CONTENT,
