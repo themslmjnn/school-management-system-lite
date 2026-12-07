@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from school_management_system_lite.core.config import Settings
 from school_management_system_lite.core.email.service import send_email
+from school_management_system_lite.core.exceptions.exceptions import EmailDeliveryError
 from school_management_system_lite.emails import repository as email_repository
 from school_management_system_lite.emails.enums import EmailStatus
 from school_management_system_lite.emails.models import Email
@@ -38,7 +39,7 @@ async def _process_email(db_session: AsyncSession, record: Email) -> None:
 
             raise
 
-        except Exception as exc:
+        except EmailDeliveryError as exc:
             email_repository.mark_failed_attempt(record, str(exc))
 
             await db_session.commit()
@@ -79,8 +80,10 @@ async def _run_sweep(
     batch_size = settings.EMAIL_WORKER_BATCH_SIZE
 
     while True:
-        async with session_factory() as session:
-            batch = await email_repository.get_pending_batch(session, limit=batch_size)
+        async with session_factory() as db_session:
+            batch = await email_repository.get_pending_batch(
+                db_session, limit=batch_size
+            )
 
             if not batch:
                 break
@@ -88,7 +91,7 @@ async def _run_sweep(
             logger.info("email_worker_sweep_batch", batch_size=len(batch))
 
             for record in batch:
-                await _process_email(session, record)
+                await _process_email(db_session, record)
 
             if len(batch) < batch_size:
                 break
