@@ -15,7 +15,7 @@ from school_management_system_lite.core.database.connection import (
     build_db_engine,
     build_session_factory,
 )
-from school_management_system_lite.core.email_worker import run_email_worker
+from school_management_system_lite.core.email.worker import run_email_worker
 from school_management_system_lite.core.exceptions.handlers import (
     register_exception_handlers,
 )

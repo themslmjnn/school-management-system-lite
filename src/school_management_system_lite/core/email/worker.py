@@ -5,7 +5,6 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from school_management_system_lite.core.config import Settings
 from school_management_system_lite.core.email.service import send_email
-from school_management_system_lite.core.exceptions.exceptions import EmailDeliveryError
 from school_management_system_lite.emails import repository as email_repository
 from school_management_system_lite.emails.enums import EmailStatus
 from school_management_system_lite.emails.models import Email
@@ -39,7 +38,7 @@ async def _process_email(db_session: AsyncSession, record: Email) -> None:
 
             raise
 
-        except EmailDeliveryError as exc:
+        except Exception as exc:
             email_repository.mark_failed_attempt(record, str(exc))
 
             await db_session.commit()
