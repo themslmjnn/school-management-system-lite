@@ -144,20 +144,17 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     """
-    Build and configure the FastAPI application.
+    Create and configure the FastAPI application.
 
-    1. Resolve application settings once. Explicit settings are used
-       in tests; otherwise settings are loaded through get_settings().
-    2. Configure application logging.
-    3. Create the FastAPI application with the resource lifespan.
-    4. Initialize optional shared resources on app.state.
-    5. Attach settings to app.state.
-    6. Register exception handlers.
-    7. Register application routers.
+    Uses the provided settings or loads application settings through
+    get_settings(). Configures logging, creates the application with its
+    resource lifespan, initializes application state, registers middleware
+    and exception handlers, and includes application routers.
 
-    Database, Redis, and Resend resources are created by the lifespan
-    rather than here. Tests that do not run the lifespan must provide
-    any required resources on app.state themselves.
+    External resources such as the database engine and Redis client are
+    initialized by the application lifespan rather than during app creation.
+    Tests that do not run the lifespan must provide any required application
+    state themselves.
     """
 
     settings = settings or get_settings()
