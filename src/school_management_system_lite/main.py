@@ -43,7 +43,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     database connectivity, checks Redis availability, initializes the
     database session factory, and starts the email worker.
 
-    The application keeps working when Redis is unreachable. 
+    The application keeps working when Redis is unreachable.
     A Redis connection failure is logged and does not prevent startup.
 
     On shutdown, stops the email worker and closes the Redis client and

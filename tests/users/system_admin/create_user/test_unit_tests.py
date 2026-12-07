@@ -12,9 +12,9 @@ from school_management_system_lite.auth.repositories import (
     activation as auth_activation_repository,
 )
 from school_management_system_lite.core.config import get_settings
+from school_management_system_lite.core.database.base import Base
 from school_management_system_lite.core.enums import OrderBy
 from school_management_system_lite.core.security import verify_token
-from school_management_system_lite.database.base import Base
 from school_management_system_lite.emails import repository as email_repository
 from school_management_system_lite.emails.enums import EmailStatus, EmailType
 from school_management_system_lite.emails.models import Email

@@ -7,8 +7,8 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.auth.models.activation import UserActivation
+from school_management_system_lite.core.database.base import Base
 from school_management_system_lite.core.enums import OrderBy
-from school_management_system_lite.database.base import Base
 from school_management_system_lite.emails import repository as email_repository
 from school_management_system_lite.emails.models import Email
 from school_management_system_lite.users.models.user import User
