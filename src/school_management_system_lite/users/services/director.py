@@ -8,7 +8,10 @@ from school_management_system_lite.users.repositories import (
 from school_management_system_lite.users.schemas import (
     director as user_schemas_director,
 )
-from school_management_system_lite.users.utils.constants import TEACHER_ROLE
+from school_management_system_lite.users.utils.constants import (
+    STUDENT_ROLE,
+    TEACHER_ROLE,
+)
 from school_management_system_lite.users.utils.enums import UserSortField
 
 
@@ -20,7 +23,7 @@ async def list_teachers(
     sort_by: UserSortField,
     order: OrderBy,
 ) -> PaginatedResponse:
-    staff, total = await user_base_repository.list_users(
+    teachers, total = await user_base_repository.list_users(
         db_session,
         allowed_roles=TEACHER_ROLE,
         skip=skip,
@@ -31,7 +34,34 @@ async def list_teachers(
     )
 
     return PaginatedResponse(
-        items=staff,
+        items=teachers,
+        total=total,
+        skip=skip,
+        limit=limit,
+        has_more=skip + limit < total,
+    )
+
+
+async def list_students(
+    db_session: AsyncSession,
+    skip: int,
+    limit: int,
+    filters: user_schemas_director.UserFiltersDirector,
+    sort_by: UserSortField,
+    order: OrderBy,
+) -> PaginatedResponse:
+    students, total = await user_base_repository.list_users(
+        db_session,
+        allowed_roles=STUDENT_ROLE,
+        skip=skip,
+        limit=limit,
+        filters=filters,
+        sort_by=sort_by,
+        order=order,
+    )
+
+    return PaginatedResponse(
+        items=students,
         total=total,
         skip=skip,
         limit=limit,
