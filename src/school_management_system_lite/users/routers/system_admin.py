@@ -147,7 +147,7 @@ async def update_user_identity(
     "/admin/users/{user_id}/email",
     status_code=status.HTTP_204_NO_CONTENT,
 )
-@limiter.limit("10/minute", key_func=get_user_identifier)
+@limiter.limit("7/minute", key_func=get_user_identifier)
 async def update_user_email(
     request: Request,
     response: Response,
@@ -165,7 +165,7 @@ async def update_user_email(
 @router.patch(
     "/admin/users/{user_id}/account/deactivate", status_code=status.HTTP_204_NO_CONTENT
 )
-@limiter.limit("7/minute", key_func=get_user_identifier)
+@limiter.limit("5/minute", key_func=get_user_identifier)
 async def deactivate_user_account(
     request: Request,
     response: Response,

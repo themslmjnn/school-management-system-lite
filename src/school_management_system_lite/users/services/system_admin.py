@@ -378,7 +378,10 @@ async def update_user_email(
 
 
 async def deactivate_user_account(
-    db_session: AsyncSession, redis_client: Redis | None, actor_id: int, user_id: int
+    db_session: AsyncSession,
+    redis_client: Redis | None,
+    actor_id: int,
+    user_id: int,
 ) -> None:
     user = await user_base_repository.get_by_id(
         db_session, user_id, excluded_roles=SYSTEM_ADMIN_ROLE
@@ -411,8 +414,6 @@ async def deactivate_user_account(
     user_session = await auth_session_repository.get_by_user_id(db_session, user.id)
     if user_session is not None:
         user_session.access_token_version += 1
-        user_session.refresh_token_hash = None
-        user_session.refresh_token_expires_at = None
 
     subject, html_body = build_admin_account_deactivation_email()
 
@@ -430,8 +431,7 @@ async def deactivate_user_account(
 
     await delete_cache(
         redis_client,
-        UsersCacheKeys.detailed_staff_response_key_admin(user_id),
-        UsersCacheKeys.detailed_student_response_key_admin(user_id),
+        UsersCacheKeys.detailed_response_key_admin(user_id),
         UsersCacheKeys.detailed_response_key_staff(user_id),
     )
 
