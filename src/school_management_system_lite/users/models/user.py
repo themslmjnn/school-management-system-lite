@@ -9,6 +9,7 @@ from school_management_system_lite.users.utils.enums import UserRole, UserStatus
 
 if TYPE_CHECKING:
     from school_management_system_lite.auth.models.activation import UserActivation
+    from school_management_system_lite.users.models.email_change import UserEmailChange
 
 
 class User(Base):
@@ -44,6 +45,11 @@ class User(Base):
     )
 
     activation: Mapped["UserActivation | None"] = relationship(  # noqa: UP037
+        back_populates="user",
+        uselist=False,
+    )
+
+    email_change: Mapped["UserEmailChange | None"] = relationship(  # noqa: UP037
         back_populates="user",
         uselist=False,
     )
