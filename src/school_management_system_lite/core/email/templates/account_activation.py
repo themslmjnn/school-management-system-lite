@@ -1,16 +1,11 @@
-from httpx import AsyncClient
-
-from school_management_system_lite.core.config import get_settings
-from school_management_system_lite.core.email.service import send_email
-
-settings = get_settings()
+from school_management_system_lite.core.config import Settings
 
 
 def build_account_activation_email(
-    email: str, raw_activation_token: str
+    email: str,
+    raw_activation_token: str,
+    settings: Settings,
 ) -> tuple[str, str]:
-    settings = get_settings()
-
     activation_link = f"{settings.APP_URL}/activate?token={raw_activation_token}"
 
     subject = "Activate your SMS Lite account"
@@ -154,23 +149,3 @@ def build_account_activation_email(
     """
 
     return subject, html_body
-
-
-async def send_account_activation_email(
-    *,
-    resend_client: AsyncClient | None,
-    to_email: str,
-    email: str,
-    raw_activation_token: str,
-) -> None:
-    subject, html_body = build_account_activation_email(
-        email=email,
-        raw_activation_token=raw_activation_token,
-    )
-
-    await send_email(
-        resend_client,
-        subject,
-        to_email,
-        html_body,
-    )
