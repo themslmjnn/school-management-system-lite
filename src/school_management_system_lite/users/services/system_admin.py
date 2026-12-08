@@ -1,7 +1,6 @@
 from datetime import UTC, datetime, timedelta
 
 import structlog
-from httpx import AsyncClient
 from redis.asyncio import Redis
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,11 +14,11 @@ from school_management_system_lite.core.email.service import send_email_in_backg
 from school_management_system_lite.core.email.templates.account_activation import (
     build_account_activation_email,
 )
-from school_management_system_lite.core.email.templates.admin_account_activation import (
-    send_admin_account_reactivation_email,
-)
 from school_management_system_lite.core.email.templates.admin_account_deactivation import (
     build_admin_account_deactivation_email,
+)
+from school_management_system_lite.core.email.templates.admin_account_reactivation import (
+    send_admin_account_reactivation_email,
 )
 from school_management_system_lite.core.email.templates.admin_user_email_override import (
     build_admin_email_override_email,
@@ -445,7 +444,6 @@ async def deactivate_user_account(
 async def reactivate_user_account(
     db_session: AsyncSession,
     redis_client: Redis | None,
-    resend_client: AsyncClient | None,
     actor_id: int,
     user_id: int,
 ) -> None:
@@ -465,16 +463,6 @@ async def reactivate_user_account(
 
         raise user_exceptions.UserPendingActivationError()
 
-    if user.status == UserStatus.GRADUATED:
-        logger.warning(
-            "user_account_reactivation_failed",
-            failure_reason="account_status_is_graduated",
-            user_id=user_id,
-            requested_by=actor_id,
-        )
-
-        raise user_exceptions.UserGraduatedError()
-
     if user.status == UserStatus.ACTIVE:
         logger.warning(
             "user_account_reactivation_failed",
@@ -487,17 +475,18 @@ async def reactivate_user_account(
 
     user.status = UserStatus.ACTIVE
 
+    user_email = user.email
+
     await db_session.commit()
 
     await delete_cache(
         redis_client,
-        UsersCacheKeys.detailed_staff_response_key_admin(user_id),
-        UsersCacheKeys.detailed_student_response_key_admin(user_id),
+        UsersCacheKeys.detailed_response_key_admin(user_id),
         UsersCacheKeys.detailed_response_key_staff(user_id),
     )
 
     send_email_in_background(
-        send_admin_account_reactivation_email(resend_client, user.email),
+        send_admin_account_reactivation_email(user_email),
         email_type=EmailType.ADMIN_ACCOUNT_REACTIVATION,
     )
 

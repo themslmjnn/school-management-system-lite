@@ -141,7 +141,7 @@ class UpdateUserIdentityAdmin(BaseModel):
         return validators.validate_address(address) if address is not None else None
 
     @model_validator(mode="after")
-    def validate_non_nullable_fields(self):
+    def _validate_non_nullable_fields(self):
         non_nullable_fields = {"first_name", "last_name", "phone_number"}
 
         for field in non_nullable_fields:
@@ -170,7 +170,7 @@ class UserFiltersAdmin(BaseModel):
 
     @field_validator("first_name", "last_name", "email", mode="before")
     @classmethod
-    def collapse_whitespace(cls, value: object) -> object:
+    def _collapse_whitespace(cls, value: object) -> object:
         if isinstance(value, str):
             return " ".join(value.split())
 
@@ -178,7 +178,7 @@ class UserFiltersAdmin(BaseModel):
 
     @field_validator("phone_number", mode="before")
     @classmethod
-    def remove_whitespace(cls, value: object) -> object:
+    def _remove_whitespace(cls, value: object) -> object:
         if isinstance(value, str):
             return "".join(value.split())
 

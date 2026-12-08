@@ -1,5 +1,3 @@
-from httpx import AsyncClient
-
 from school_management_system_lite.core.config import get_settings
 from school_management_system_lite.core.email.service import send_email
 
@@ -110,13 +108,10 @@ def build_admin_account_reactivation_email() -> tuple[str, str]:
     return subject, html_body
 
 
-async def send_admin_account_reactivation_email(
-    resend_client: AsyncClient | None, to_email: str
-) -> None:
+async def send_admin_account_reactivation_email(to_email: str) -> None:
     subject, html_body = build_admin_account_reactivation_email()
 
     await send_email(
-        resend_client,
         subject,
         to_email,
         html_body,

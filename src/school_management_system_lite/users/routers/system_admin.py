@@ -182,7 +182,7 @@ async def deactivate_user_account(
 @router.patch(
     "/admin/users/{user_id}/account/reactivate", status_code=status.HTTP_204_NO_CONTENT
 )
-@limiter.limit("7/minute", key_func=get_user_identifier)
+@limiter.limit("5/minute", key_func=get_user_identifier)
 async def reactivate_user_account(
     request: Request,
     response: Response,
