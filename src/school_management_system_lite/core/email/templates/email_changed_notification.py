@@ -1,11 +1,7 @@
-from httpx import AsyncClient
-
 from school_management_system_lite.core.email.service import send_email
 
 
-async def send_email_changed_notification(
-    resend_client: AsyncClient | None, old_email: str, new_email: str
-) -> None:
+async def send_email_changed_notification(old_email: str, new_email: str) -> None:
     subject = "Your SMS Lite account email was changed"
 
     html_body = f"""
@@ -152,7 +148,6 @@ async def send_email_changed_notification(
     """
 
     await send_email(
-        resend_client,
         subject,
         to_email=old_email,
         html_body=html_body,
