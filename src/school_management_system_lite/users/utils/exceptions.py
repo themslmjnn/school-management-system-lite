@@ -4,10 +4,10 @@ from school_management_system_lite.core.exceptions.handlers import AppException
 
 
 # HTTP400
-class EmailChangeTokenExpiredError(AppException):
+class ExpiredEmailChangeTokenError(AppException):
     status_code = status.HTTP_400_BAD_REQUEST
-    detail = "Email change token expired"
-    error_code = "EMAIL_CHANGE_TOKEN_EXPIRED"
+    detail = "Expired email change token"
+    error_code = "EXPIRED_EMAIL_CHANGE_TOKEN"
 
 
 class InvalidEmailChangeTokenError(AppException):
