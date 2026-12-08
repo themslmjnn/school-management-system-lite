@@ -29,7 +29,11 @@ from school_management_system_lite.users.utils.exceptions import (
 )
 from tests.factories import make_create_user_payload, make_user
 
+SETTINGS = get_settings()
+
 CREATABLE_ROLES = (UserRole.DIRECTOR, UserRole.TEACHER, UserRole.STUDENT)
+
+CREATED_MODELS = (User, UserActivation, Email)
 
 EXISTING_AND_NEW_ROLE_PAIRS = [
     pytest.param(
@@ -38,6 +42,11 @@ EXISTING_AND_NEW_ROLE_PAIRS = [
         id=f"{existing_role.name.lower()}_exists-{new_role.name.lower()}_new",
     )
     for existing_role, new_role in itertools.product(CREATABLE_ROLES, repeat=2)
+]
+
+DUPLICATED_FIELD_CASES = [
+    pytest.param("email", EmailAlreadyTakenError, id="email"),
+    pytest.param("phone_number", PhoneNumberAlreadyTakenError, id="phone_number"),
 ]
 
 ACTIVATION_LINK_TOKEN_PATTERN = re.compile(r"/activate\?token=([A-Za-z0-9_-]+)")
@@ -60,7 +69,7 @@ class TestSuccess:
         payload = make_create_user_payload(role=role)
 
         created_user = await user_admin_service.create_user(
-            test_db_session, system_admin.id, payload
+            test_db_session, system_admin.id, payload, SETTINGS
         )
 
         assert created_user.id is not None
@@ -78,17 +87,31 @@ class TestSuccess:
         assert created_user.created_at is not None
         assert created_user.updated_at is not None
 
+    async def test_create_user_without_optional_fields_persists_them_as_none(
+        self, test_db_session: AsyncSession, system_admin: User
+    ) -> None:
+        payload = make_create_user_payload(middle_name=None, address=None)
+
+        created_user = await user_admin_service.create_user(
+            test_db_session, system_admin.id, payload, SETTINGS
+        )
+
+        assert created_user.id is not None
+        assert created_user.middle_name is None
+        assert created_user.address is None
+        assert created_user.status == UserStatus.PENDING_ACTIVATION
+
 
 class TestUserActivationRow:
     async def test_create_user_valid_payload_stores_activation_hash_with_expiry_in_window(
         self, test_db_session: AsyncSession, system_admin: User
     ) -> None:
-        expiry_window = timedelta(hours=get_settings().ACTIVATION_TOKEN_EXPIRES_HOURS)
+        expiry_window = timedelta(hours=SETTINGS.ACTIVATION_TOKEN_EXPIRES_HOURS)
         payload = make_create_user_payload()
 
         time_before_call = datetime.now(UTC)
         created_user = await user_admin_service.create_user(
-            test_db_session, system_admin.id, payload
+            test_db_session, system_admin.id, payload, SETTINGS
         )
         time_after_call = datetime.now(UTC)
 
@@ -111,7 +134,7 @@ class TestUserActivationRow:
         payload = make_create_user_payload()
 
         created_user = await user_admin_service.create_user(
-            test_db_session, system_admin.id, payload
+            test_db_session, system_admin.id, payload, SETTINGS
         )
 
         activation_row = await auth_activation_repository.get_by_user_id(
@@ -120,9 +143,12 @@ class TestUserActivationRow:
         email_rows = await email_repository.get_by_recipient_email(
             test_db_session, created_user.email, order_by=OrderBy.DESC
         )
-        token_match = ACTIVATION_LINK_TOKEN_PATTERN.search(email_rows[0].html_body)
 
         assert activation_row is not None
+        assert len(email_rows) == 1
+
+        token_match = ACTIVATION_LINK_TOKEN_PATTERN.search(email_rows[0].html_body)
+
         assert token_match is not None
         assert verify_token(token_match.group(1), activation_row.activation_token_hash)
 
@@ -134,7 +160,7 @@ class TestEmailRow:
         payload = make_create_user_payload()
 
         created_user = await user_admin_service.create_user(
-            test_db_session, system_admin.id, payload
+            test_db_session, system_admin.id, payload, SETTINGS
         )
 
         email_rows = await email_repository.get_by_recipient_email(
@@ -150,7 +176,11 @@ class TestEmailRow:
         assert email_row.html_body
         assert email_row.email_type == EmailType.ACCOUNT_ACTIVATION
         assert email_row.status == EmailStatus.PENDING
+        assert email_row.retry_count == 0
+        assert email_row.max_retries == 3
         assert email_row.scheduled_for is not None
+        assert email_row.last_error is None
+        assert email_row.sent_at is None
         assert email_row.triggered_by == system_admin.id
 
 
@@ -170,7 +200,7 @@ class TestDBConstraints:
 
         with pytest.raises(PhoneNumberAlreadyTakenError):
             await user_admin_service.create_user(
-                test_db_session, system_admin.id, payload
+                test_db_session, system_admin.id, payload, SETTINGS
             )
 
     @pytest.mark.parametrize(["existing_role", "new_role"], EXISTING_AND_NEW_ROLE_PAIRS)
@@ -186,17 +216,20 @@ class TestDBConstraints:
 
         with pytest.raises(EmailAlreadyTakenError):
             await user_admin_service.create_user(
-                test_db_session, system_admin.id, payload
+                test_db_session, system_admin.id, payload, SETTINGS
             )
 
 
 class TestFailureHandling:
-    @pytest.mark.parametrize("duplicated_field", ["email", "phone_number"])
+    @pytest.mark.parametrize(
+        ["duplicated_field", "expected_error"], DUPLICATED_FIELD_CASES
+    )
     async def test_create_user_duplicate_value_persists_nothing(
         self,
         test_db_session: AsyncSession,
         system_admin: User,
         duplicated_field: str,
+        expected_error: type[Exception],
     ) -> None:
         existing_user = await make_user(test_db_session)
         await test_db_session.commit()
@@ -207,30 +240,38 @@ class TestFailureHandling:
             **{duplicated_field: getattr(existing_user, duplicated_field)}
         )
 
-        models = (User, UserActivation, Email)
-
         row_counts_before = [
-            await _count_rows(test_db_session, model) for model in models
+            await _count_rows(test_db_session, model) for model in CREATED_MODELS
         ]
 
-        with pytest.raises((EmailAlreadyTakenError, PhoneNumberAlreadyTakenError)):
+        with pytest.raises(expected_error):
             await user_admin_service.create_user(
-                test_db_session, system_admin_id, payload
+                test_db_session, system_admin_id, payload, SETTINGS
             )
 
         row_counts_after = [
-            await _count_rows(test_db_session, model) for model in models
+            await _count_rows(test_db_session, model) for model in CREATED_MODELS
         ]
 
         assert row_counts_after == row_counts_before
 
-    async def test_create_user_unknown_actor_id_raises_integrity_error(
+    async def test_create_user_unknown_actor_id_raises_integrity_error_and_persists_nothing(
         self, test_db_session: AsyncSession
     ) -> None:
         unknown_actor_id = 999_999_999
         payload = make_create_user_payload()
 
+        row_counts_before = [
+            await _count_rows(test_db_session, model) for model in CREATED_MODELS
+        ]
+
         with pytest.raises(IntegrityError):
             await user_admin_service.create_user(
-                test_db_session, unknown_actor_id, payload
+                test_db_session, unknown_actor_id, payload, SETTINGS
             )
+
+        row_counts_after = [
+            await _count_rows(test_db_session, model) for model in CREATED_MODELS
+        ]
+
+        assert row_counts_after == row_counts_before

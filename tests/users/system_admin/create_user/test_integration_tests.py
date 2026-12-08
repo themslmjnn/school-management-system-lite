@@ -1,19 +1,27 @@
 import itertools
+from collections.abc import Callable
+from typing import NoReturn
 
 import pytest
 from fastapi import status
-from httpx import AsyncClient
+from httpx import AsyncClient, Response
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.auth.models.activation import UserActivation
+from school_management_system_lite.auth.utils.exceptions import (
+    InvalidAccessTokenError,
+)
 from school_management_system_lite.core.database.base import Base
-from school_management_system_lite.core.enums import OrderBy
-from school_management_system_lite.emails import repository as email_repository
+from school_management_system_lite.core.exceptions.exceptions import AccessDeniedError
 from school_management_system_lite.emails.models import Email
 from school_management_system_lite.users.models.user import User
 from school_management_system_lite.users.repositories import (
     base as user_base_repository,
+)
+from school_management_system_lite.users.services import (
+    system_admin as user_admin_service,
 )
 from school_management_system_lite.users.utils.enums import UserRole, UserStatus
 from school_management_system_lite.users.utils.exceptions import (
@@ -25,7 +33,25 @@ from tests.helpers import make_auth_header
 
 CREATE_USER_URL = "/admin/users"
 
+VALIDATION_ERROR_CODE = "VALIDATION_ERROR"
+INTERNAL_SERVER_ERROR_CODE = "INTERNAL_SERVER_ERROR"
+RATE_LIMIT_EXCEEDED_ERROR_CODE = "RATE_LIMIT_EXCEEDED"
+
+RATE_LIMIT_PER_MINUTE = 7
+
 CREATABLE_ROLES = (UserRole.DIRECTOR, UserRole.TEACHER, UserRole.STUDENT)
+NON_ADMIN_ROLES = (UserRole.DIRECTOR, UserRole.TEACHER, UserRole.STUDENT)
+
+CREATED_MODELS = (User, UserActivation, Email)
+
+REQUIRED_FIELDS = (
+    "first_name",
+    "last_name",
+    "role",
+    "phone_number",
+    "email",
+    "date_of_birth",
+)
 
 EXISTING_AND_NEW_ROLE_PAIRS = [
     pytest.param(
@@ -36,9 +62,36 @@ EXISTING_AND_NEW_ROLE_PAIRS = [
     for existing_role, new_role in itertools.product(CREATABLE_ROLES, repeat=2)
 ]
 
+FORMATTED_DUPLICATE_CASES = [
+    pytest.param(
+        "email",
+        lambda value: f"  {value.upper()}  ",
+        EmailAlreadyTakenError.error_code,
+        id="email_uppercase_and_padded",
+    ),
+    pytest.param(
+        "phone_number",
+        lambda value: f"{value[:4]} {value[4:7]} {value[7:10]} {value[10:]}",
+        PhoneNumberAlreadyTakenError.error_code,
+        id="phone_number_with_spaces",
+    ),
+]
+
 
 async def _count_rows(test_db_session: AsyncSession, model: type[Base]) -> int:
     return await test_db_session.scalar(select(func.count()).select_from(model)) or 0
+
+
+async def _post_new_user(client: AsyncClient, headers: dict[str, str]) -> Response:
+    payload = make_create_user_payload()
+
+    return await client.post(
+        CREATE_USER_URL, headers=headers, json=payload.model_dump(mode="json")
+    )
+
+
+def _raise_unmapped_integrity_error(*args: object, **kwargs: object) -> NoReturn:
+    raise IntegrityError("INSERT", {}, Exception("unmapped integrity failure"))
 
 
 class TestSuccess:
@@ -94,33 +147,83 @@ class TestSuccess:
         created_user = await user_base_repository.get_by_id(
             test_db_session, response.json()["id"]
         )
-        email_rows = await email_repository.get_by_recipient_email(
-            test_db_session, payload.email, order_by=OrderBy.DESC
-        )
 
         assert created_user is not None
         assert created_user.created_by == system_admin.id
 
-        assert len(email_rows) == 1
-        assert email_rows[0].triggered_by == system_admin.id
+    async def test_create_user_without_optional_fields_returns_201_with_null_values(
+        self,
+        test_db_session: AsyncSession,
+        integration_client: AsyncClient,
+        system_admin: User,
+    ) -> None:
+        request_body = make_create_user_payload().model_dump(mode="json")
+
+        del request_body["middle_name"]
+        del request_body["address"]
+
+        headers = await make_auth_header(test_db_session, system_admin)
+
+        response = await integration_client.post(
+            CREATE_USER_URL, headers=headers, json=request_body
+        )
+
+        assert response.status_code == status.HTTP_201_CREATED
+
+        response_body = response.json()
+
+        assert response_body["middle_name"] is None
+        assert response_body["address"] is None
 
 
 class TestAuth:
-    async def test_create_user_without_unauthorized_user_returns_401(
-        self, integration_client: AsyncClient
+    async def test_create_user_without_token_returns_401_and_creates_nothing(
+        self, test_db_session: AsyncSession, integration_client: AsyncClient
     ) -> None:
         payload = make_create_user_payload()
+
+        row_counts_before = [
+            await _count_rows(test_db_session, model) for model in CREATED_MODELS
+        ]
 
         response = await integration_client.post(
             CREATE_USER_URL, json=payload.model_dump(mode="json")
         )
 
+        row_counts_after = [
+            await _count_rows(test_db_session, model) for model in CREATED_MODELS
+        ]
+
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
+        assert response.json()["error_code"] == InvalidAccessTokenError.error_code
+        assert row_counts_after == row_counts_before
+
+    async def test_create_user_with_malformed_token_returns_401_and_creates_nothing(
+        self, test_db_session: AsyncSession, integration_client: AsyncClient
+    ) -> None:
+        payload = make_create_user_payload()
+        headers = {"Authorization": "Bearer not-a-valid-token"}
+
+        row_counts_before = [
+            await _count_rows(test_db_session, model) for model in CREATED_MODELS
+        ]
+
+        response = await integration_client.post(
+            CREATE_USER_URL, headers=headers, json=payload.model_dump(mode="json")
+        )
+
+        row_counts_after = [
+            await _count_rows(test_db_session, model) for model in CREATED_MODELS
+        ]
+
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+        assert response.json()["error_code"] == InvalidAccessTokenError.error_code
+        assert row_counts_after == row_counts_before
 
     @pytest.mark.parametrize(
-        "role", CREATABLE_ROLES, ids=[role.name.lower() for role in CREATABLE_ROLES]
+        "role", NON_ADMIN_ROLES, ids=[role.name.lower() for role in NON_ADMIN_ROLES]
     )
-    async def test_create_user_non_admin_role_returns_403(
+    async def test_create_user_non_admin_role_returns_403_and_creates_nothing(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
@@ -130,11 +233,21 @@ class TestAuth:
         headers = await make_auth_header(test_db_session, non_admin_user)
         payload = make_create_user_payload()
 
+        row_counts_before = [
+            await _count_rows(test_db_session, model) for model in CREATED_MODELS
+        ]
+
         response = await integration_client.post(
             CREATE_USER_URL, headers=headers, json=payload.model_dump(mode="json")
         )
 
+        row_counts_after = [
+            await _count_rows(test_db_session, model) for model in CREATED_MODELS
+        ]
+
         assert response.status_code == status.HTTP_403_FORBIDDEN
+        assert response.json()["error_code"] == AccessDeniedError.error_code
+        assert row_counts_after == row_counts_before
 
 
 class TestDBConstraints:
@@ -182,20 +295,7 @@ class TestDBConstraints:
 
     @pytest.mark.parametrize(
         ["duplicated_field", "to_formatted_variant", "expected_error_code"],
-        [
-            pytest.param(
-                "email",
-                lambda value: f"  {value.upper()}  ",
-                EmailAlreadyTakenError.error_code,
-                id="email_uppercase_and_padded",
-            ),
-            pytest.param(
-                "phone_number",
-                lambda value: f"{value[:4]} {value[4:7]} {value[7:10]} {value[10:]}",
-                PhoneNumberAlreadyTakenError.error_code,
-                id="phone_number_with_spaces",
-            ),
-        ],
+        FORMATTED_DUPLICATE_CASES,
     )
     async def test_create_user_duplicate_with_formatting_difference_returns_409(
         self,
@@ -203,7 +303,7 @@ class TestDBConstraints:
         integration_client: AsyncClient,
         system_admin: User,
         duplicated_field: str,
-        to_formatted_variant,
+        to_formatted_variant: Callable[[str], str],
         expected_error_code: str,
     ) -> None:
         existing_user = await make_user(test_db_session)
@@ -223,6 +323,41 @@ class TestDBConstraints:
         assert response.json()["error_code"] == expected_error_code
 
 
+class TestFailureHandling:
+    async def test_create_user_unmapped_integrity_error_returns_500_and_persists_nothing(
+        self,
+        test_db_session: AsyncSession,
+        server_error_client: AsyncClient,
+        system_admin: User,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.setattr(
+            user_admin_service, "generate_token", _raise_unmapped_integrity_error
+        )
+
+        payload = make_create_user_payload()
+        headers = await make_auth_header(test_db_session, system_admin)
+
+        row_counts_before = [
+            await _count_rows(test_db_session, model) for model in CREATED_MODELS
+        ]
+
+        response = await server_error_client.post(
+            CREATE_USER_URL, headers=headers, json=payload.model_dump(mode="json")
+        )
+
+        row_counts_after = [
+            await _count_rows(test_db_session, model) for model in CREATED_MODELS
+        ]
+
+        assert response.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
+        assert response.json() == {
+            "error_code": INTERNAL_SERVER_ERROR_CODE,
+            "detail": "Internal server error",
+        }
+        assert row_counts_after == row_counts_before
+
+
 class TestRoleRestrictions:
     async def test_create_user_system_admin_role_returns_422_and_creates_nothing(
         self,
@@ -234,9 +369,9 @@ class TestRoleRestrictions:
         request_body["role"] = UserRole.SYSTEM_ADMIN.value
 
         headers = await make_auth_header(test_db_session, system_admin)
-        models = (User, UserActivation, Email)
+
         row_counts_before = [
-            await _count_rows(test_db_session, model) for model in models
+            await _count_rows(test_db_session, model) for model in CREATED_MODELS
         ]
 
         response = await integration_client.post(
@@ -244,8 +379,87 @@ class TestRoleRestrictions:
         )
 
         row_counts_after = [
-            await _count_rows(test_db_session, model) for model in models
+            await _count_rows(test_db_session, model) for model in CREATED_MODELS
         ]
 
+        error_fields = [error["field"] for error in response.json()["errors"]]
+
         assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+        assert response.json()["error_code"] == VALIDATION_ERROR_CODE
+        assert "body -> role" in error_fields
         assert row_counts_after == row_counts_before
+
+
+class TestRequiredFields:
+    @pytest.mark.parametrize("missing_field", REQUIRED_FIELDS, ids=REQUIRED_FIELDS)
+    async def test_create_user_missing_required_field_returns_422_and_creates_nothing(
+        self,
+        test_db_session: AsyncSession,
+        integration_client: AsyncClient,
+        system_admin: User,
+        missing_field: str,
+    ) -> None:
+        request_body = make_create_user_payload().model_dump(mode="json")
+
+        del request_body[missing_field]
+
+        headers = await make_auth_header(test_db_session, system_admin)
+
+        row_counts_before = [
+            await _count_rows(test_db_session, model) for model in CREATED_MODELS
+        ]
+
+        response = await integration_client.post(
+            CREATE_USER_URL, headers=headers, json=request_body
+        )
+
+        row_counts_after = [
+            await _count_rows(test_db_session, model) for model in CREATED_MODELS
+        ]
+
+        error_fields = [error["field"] for error in response.json()["errors"]]
+
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+        assert response.json()["error_code"] == VALIDATION_ERROR_CODE
+        assert f"body -> {missing_field}" in error_fields
+        assert row_counts_after == row_counts_before
+
+
+class TestRateLimit:
+    async def test_create_user_eighth_request_within_minute_returns_429(
+        self,
+        test_db_session: AsyncSession,
+        integration_client: AsyncClient,
+        system_admin: User,
+        limiter_on: None,
+    ) -> None:
+        headers = await make_auth_header(test_db_session, system_admin)
+
+        allowed_statuses = [
+            (await _post_new_user(integration_client, headers)).status_code
+            for _ in range(RATE_LIMIT_PER_MINUTE)
+        ]
+
+        limited_response = await _post_new_user(integration_client, headers)
+
+        assert allowed_statuses == [status.HTTP_201_CREATED] * RATE_LIMIT_PER_MINUTE
+        assert limited_response.status_code == status.HTTP_429_TOO_MANY_REQUESTS
+        assert limited_response.json()["error_code"] == RATE_LIMIT_EXCEEDED_ERROR_CODE
+
+    async def test_create_user_other_admin_after_limit_reached_returns_201(
+        self,
+        test_db_session: AsyncSession,
+        integration_client: AsyncClient,
+        system_admin: User,
+        limiter_on: None,
+    ) -> None:
+        other_admin = await make_user(test_db_session, role=UserRole.SYSTEM_ADMIN)
+        limited_headers = await make_auth_header(test_db_session, system_admin)
+        other_headers = await make_auth_header(test_db_session, other_admin)
+
+        for _ in range(RATE_LIMIT_PER_MINUTE + 1):
+            await _post_new_user(integration_client, limited_headers)
+
+        response = await _post_new_user(integration_client, other_headers)
+
+        assert response.status_code == status.HTTP_201_CREATED
