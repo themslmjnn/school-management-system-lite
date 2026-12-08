@@ -41,7 +41,6 @@ from school_management_system_lite.users.repositories import (
 )
 from school_management_system_lite.users.schemas import shared as user_schemas_shared
 from school_management_system_lite.users.utils import exceptions as user_exceptions
-from school_management_system_lite.users.utils.constants import STUDENT_ROLE
 from school_management_system_lite.users.utils.helpers import (
     get_integrity_error_constraint_name,
 )
@@ -60,15 +59,13 @@ async def get_my_profile(
     if cached_value is not None:
         return user_schemas_shared.UserSelfResponseDetailed.model_validate(cached_value)
 
-    user = await user_base_repository.get_by_id(
-        db_session, user_id, excluded_roles=STUDENT_ROLE
-    )
+    user = await user_base_repository.get_by_id(db_session, user_id)
     if user is None:
         raise user_exceptions.UserNotFoundError()
 
     response = user_schemas_shared.UserSelfResponseDetailed.model_validate(user)
 
-    await set_cache(redis_client, cache_key, response.model_dump(mode="json"), 900)
+    await set_cache(redis_client, cache_key, response.model_dump(mode="json"), ttl=900)
 
     return response
 

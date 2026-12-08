@@ -1,9 +1,6 @@
 from fastapi import APIRouter, Request, Response, status
 
-from school_management_system_lite.core.dependencies.auth import (
-    authenticated_user,
-    require_system_admin_and_staff,
-)
+from school_management_system_lite.core.dependencies.auth import authenticated_user
 from school_management_system_lite.core.dependencies.database import db_session_dep
 from school_management_system_lite.core.dependencies.redis import redis_client_dep
 from school_management_system_lite.core.limiter import get_user_identifier, limiter
@@ -18,13 +15,13 @@ router = APIRouter(tags=["Users Module - Shared"])
     response_model=user_schemas_shared.UserSelfResponseDetailed,
     status_code=status.HTTP_200_OK,
 )
-@limiter.limit("20/minute", key_func=get_user_identifier)
+@limiter.limit("10/minute", key_func=get_user_identifier)
 async def get_my_profile(
     request: Request,
     response: Response,
     db_session: db_session_dep,
     redis_client: redis_client_dep,
-    authenticated_user: require_system_admin_and_staff,
+    authenticated_user: authenticated_user,
 ):
     return await user_service_shared.get_my_profile(
         db_session, redis_client, authenticated_user.user_id
