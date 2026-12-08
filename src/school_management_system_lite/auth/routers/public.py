@@ -8,10 +8,11 @@ from school_management_system_lite.auth.schemas.public import (
     LoginResponse,
 )
 from school_management_system_lite.auth.services import public as auth_service_public
+from school_management_system_lite.core.config import Settings, get_settings
 from school_management_system_lite.core.dependencies.auth import db_session_dep
 from school_management_system_lite.core.limiter import limiter
 
-router = APIRouter(tags=["Auth Module"])
+router = APIRouter(tags=["Auth Module - Public"])
 
 
 @router.post(
@@ -23,12 +24,14 @@ async def login(
     response: Response,
     db_session: db_session_dep,
     form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
+    settings: Annotated[Settings, Depends(get_settings)],
 ):
     return await auth_service_public.login(
         db_session,
-        form_data=form_data,
+        form_data,
         ip_address=request.client.host if request.client else None,
         user_agent=request.headers.get("User-Agent"),
+        settings=settings,
     )
 
 

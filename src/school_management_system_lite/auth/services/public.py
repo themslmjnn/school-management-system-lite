@@ -26,7 +26,7 @@ from school_management_system_lite.auth.utils.security import (
     sha256,
     verify_password,
 )
-from school_management_system_lite.core.config import get_settings
+from school_management_system_lite.core.config import Settings
 from school_management_system_lite.core.email.service import send_email_in_background
 from school_management_system_lite.core.email.templates.account_activated_email import (
     send_account_activated_email,
@@ -45,14 +45,13 @@ async def login(
     form_data: OAuth2PasswordRequestForm,
     ip_address: str | None,
     user_agent: str | None,
+    settings: Settings,
 ) -> LoginResponse:
-    settings = get_settings()
-
     user = await user_base_repository.get_by_email(
         db_session, email=normalize_email(form_data.username)
     )
     if user is None:
-        await verify_password(form_data.password, hashed_password=None)
+        await verify_password(plain_password=form_data.password, hashed_password=None)
 
         logger.warning(
             "login_failed",
@@ -61,13 +60,15 @@ async def login(
 
         raise auth_exceptions.InvalidCredentialsError()
 
+    user_id = user.id
+
     if not await verify_password(form_data.password, user.password_hash):
         logger.warning(
             "login_failed",
             failure_reason="incorrect_password"
             if user.password_hash is not None
             else "user_password_is_not_set",
-            user_id=user.id,
+            user_id=user_id,
         )
 
         raise auth_exceptions.InvalidCredentialsError()
@@ -76,7 +77,7 @@ async def login(
         logger.warning(
             "login_failed",
             failure_reason="account_not_activated",
-            user_id=user.id,
+            user_id=user_id,
         )
 
         raise auth_exceptions.InvalidCredentialsError()
@@ -85,14 +86,14 @@ async def login(
         logger.warning(
             "login_failed",
             failure_reason="account_inactive",
-            user_id=user.id,
+            user_id=user_id,
         )
 
         raise auth_exceptions.InvalidCredentialsError()
 
-    user_session = await auth_session_repository.get_by_user_id(db_session, user.id)
+    user_session = await auth_session_repository.get_by_user_id(db_session, user_id)
     if user_session is None:
-        user_session = UserSession(user_id=user.id)
+        user_session = UserSession(user_id=user_id)
 
         db_session.add(user_session)
         await db_session.flush()
@@ -103,7 +104,7 @@ async def login(
     user_session.user_agent = normalize_user_agent(user_agent)
 
     access_token = auth_tokens.create_access_token(
-        user_id=user.id,
+        user_id=user_id,
         role=user.role,
         session_id=user_session.id,
         access_token_version=user_session.access_token_version,
@@ -114,7 +115,7 @@ async def login(
 
     logger.info(
         "user_logged_in",
-        user_id=user.id,
+        user_id=user_id,
         role=user.role,
         session_id=user_session.id,
     )
