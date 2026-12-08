@@ -10,7 +10,7 @@ from school_management_system_lite.core.dependencies.auth import (
 from school_management_system_lite.core.dependencies.database import db_session_dep
 from school_management_system_lite.core.limiter import get_user_identifier, limiter
 
-router = APIRouter(tags=["Auth Module"])
+router = APIRouter(tags=["Auth Module - Shared"])
 
 
 @router.post("/auth/logout", status_code=status.HTTP_204_NO_CONTENT)
