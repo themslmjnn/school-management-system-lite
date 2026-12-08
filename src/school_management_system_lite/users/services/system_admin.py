@@ -329,22 +329,11 @@ async def update_user_email(
         user_session = await auth_session_repository.get_by_user_id(db_session, user_id)
         if user_session is not None:
             user_session.access_token_version += 1
-            user_session.refresh_token_hash = None
-            user_session.refresh_token_expires_at = None
 
         subject, html_body = build_admin_email_override_email(
             user.email,
         )
 
-        db_session.add(
-            Email(
-                recipient_email=payload.email,
-                subject=subject,
-                html_body=html_body,
-                email_type=EmailType.ADMIN_USER_EMAIL_OVERRIDE,
-                triggered_by=actor_id,
-            )
-        )
         db_session.add(
             Email(
                 recipient_email=old_email,
@@ -376,8 +365,7 @@ async def update_user_email(
 
     await delete_cache(
         redis_client,
-        UsersCacheKeys.detailed_staff_response_key_admin(user_id),
-        UsersCacheKeys.detailed_student_response_key_admin(user_id),
+        UsersCacheKeys.detailed_response_key_admin(user_id),
         UsersCacheKeys.detailed_response_key_self(user_id),
     )
 
