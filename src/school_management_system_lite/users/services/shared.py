@@ -1,7 +1,6 @@
 from datetime import UTC, datetime, timedelta
 
 import structlog
-from httpx import AsyncClient
 from redis.asyncio import Redis
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -23,10 +22,7 @@ from school_management_system_lite.core.redis.wrappers import (
     get_cache,
     set_cache,
 )
-from school_management_system_lite.core.security import (
-    generate_token,
-    verify_token,
-)
+from school_management_system_lite.core.security import generate_token, sha256
 from school_management_system_lite.emails.enums import EmailType
 from school_management_system_lite.emails.models import Email
 from school_management_system_lite.users.models.email_change import UserEmailChange
@@ -35,9 +31,6 @@ from school_management_system_lite.users.repositories import (
 )
 from school_management_system_lite.users.repositories import (
     email_change as email_change_repository,
-)
-from school_management_system_lite.users.repositories import (
-    email_change as user_email_change_repository,
 )
 from school_management_system_lite.users.schemas import shared as user_schemas_shared
 from school_management_system_lite.users.utils import exceptions as user_exceptions
@@ -88,14 +81,13 @@ async def request_email_change(
     ):
         logger.warning(
             "email_change_request_denied",
-            denial_reason="email_is_already_taken",
             user_id=user_id,
+            denial_reason="email_is_already_taken",
         )
 
         raise user_exceptions.EmailAlreadyTakenError()
 
     raw_email_change_token, email_change_token_hash = generate_token()
-
     email_change_token_expires_at = datetime.now(UTC) + timedelta(
         minutes=get_settings().EMAIL_CHANGE_TOKEN_EXPIRES_MINUTES
     )
@@ -137,60 +129,49 @@ async def request_email_change(
 async def confirm_email_change(
     db_session: AsyncSession,
     redis_client: Redis | None,
-    resend_client: AsyncClient | None,
-    user_id: int,
     payload: user_schemas_shared.ConfirmEmailChange,
 ) -> None:
-    user = await user_base_repository.get_by_id(db_session, user_id)
-    if user is None:
-        raise user_exceptions.UserNotFoundError()
+    email_change_token_hash = sha256(payload.email_change_token)
 
-    email_change_row = await user_email_change_repository.get_by_user_id(
-        db_session, user_id
+    user = await email_change_repository.get_by_email_change_token_hash(
+        db_session, email_change_token_hash
     )
-    if (
-        email_change_row is None
-        or email_change_row.new_email is None
-        or email_change_row.email_change_token_hash is None
-    ):
-        raise user_exceptions.PendingEmailChangeNotFoundError()
 
-    if (
-        email_change_row.email_change_token_expires_at is None
-        or email_change_row.email_change_token_expires_at < datetime.now(UTC)
-    ):
+    if user is None or user.email_change is None:
         logger.warning(
-            "email_change_confirmation_denied",
-            denial_reason="expired_email_change_token",
-            user_id=user_id,
-        )
-
-        raise user_exceptions.EmailChangeTokenExpiredError()
-
-    if not verify_token(
-        payload.email_change_token, email_change_row.email_change_token_hash
-    ):
-        logger.warning(
-            "email_change_confirmation_denied",
-            denial_reason="invalid_email_change_token",
-            user_id=user_id,
+            "email_change_denied",
+            failure_reason="email_change_token_not_found",
         )
 
         raise user_exceptions.InvalidEmailChangeTokenError()
 
-    new_email = email_change_row.new_email
+    email_change = user.email_change
+    user_id = user.id
+
+    if (
+        email_change.email_change_token_expires_at is None
+        or email_change.email_change_token_expires_at < datetime.now(UTC)
+    ):
+        logger.warning(
+            "email_change_denied",
+            user_id=user_id,
+            denial_reason="expired_email_change_token",
+        )
+
+        raise user_exceptions.ExpiredEmailChangeTokenError()
+
+    new_email = user.email_change.new_email
 
     try:
         old_email = user.email
         user.email = new_email
 
-        await db_session.delete(email_change_row)
+        await db_session.delete(user.email_change)
 
-        user_session = await auth_session_repository.get_by_user_id(db_session, user_id)
+        user_session = await auth_session_repository.get_by_user_id(db_session, user.id)
 
-        user_session.access_token_version += 1
-        user_session.refresh_token_hash = None
-        user_session.refresh_token_expires_at = None
+        if user_session is not None:
+            user_session.access_token_version += 1
 
         await db_session.commit()
 
@@ -213,13 +194,12 @@ async def confirm_email_change(
 
     await delete_cache(
         redis_client,
-        UsersCacheKeys.detailed_staff_response_key_admin(user_id),
-        UsersCacheKeys.detailed_student_response_key_admin(user_id),
+        UsersCacheKeys.detailed_response_key_admin(user_id),
         UsersCacheKeys.detailed_response_key_self(user_id),
     )
 
     send_email_in_background(
-        send_email_changed_notification(resend_client, old_email, new_email),
+        send_email_changed_notification(old_email, new_email),
         email_type=EmailType.EMAIL_CHANGED_NOTIFICATION,
     )
 

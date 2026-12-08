@@ -23,12 +23,6 @@ class UserNotFoundError(AppException):
     error_code = "USER_NOT_FOUND"
 
 
-class PendingEmailChangeNotFoundError(AppException):
-    status_code = status.HTTP_404_NOT_FOUND
-    detail = "Pending email change not found"
-    error_code = "PENDING_EMAIL_CHANGE_NOT_FOUND"
-
-
 # HTTP409
 class PhoneNumberAlreadyTakenError(AppException):
     status_code = status.HTTP_409_CONFLICT

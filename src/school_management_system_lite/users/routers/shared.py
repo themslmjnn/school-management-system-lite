@@ -46,15 +46,9 @@ async def request_email_change(
     "/users/me/email-confirmation",
     status_code=status.HTTP_204_NO_CONTENT,
 )
-@limiter.limit("5/minute", key_func=get_user_identifier)
 async def confirm_email_change(
-    request: Request,
-    response: Response,
     db_session: db_session_dep,
     redis_client: redis_client_dep,
-    authenticated_user: authenticated_user,
     payload: user_schemas_shared.ConfirmEmailChange,
 ):
-    await user_service_shared.confirm_email_change(
-        db_session, redis_client, authenticated_user.user_id, payload
-    )
+    await user_service_shared.confirm_email_change(db_session, redis_client, payload)
