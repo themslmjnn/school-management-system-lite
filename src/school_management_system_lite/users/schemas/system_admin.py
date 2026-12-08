@@ -163,10 +163,10 @@ class UpdateUserEmailAdmin(BaseModel):
 
 
 class UserFiltersAdmin(BaseModel):
-    first_name: str | None = Field(min_length=3, max_length=10, default=None)
-    last_name: str | None = Field(min_length=3, max_length=10, default=None)
-    phone_number: str | None = Field(min_length=3, max_length=10, default=None)
-    email: str | None = Field(min_length=3, max_length=15, default=None)
+    first_name: str | None = Field(min_length=3, max_length=20, default=None)
+    last_name: str | None = Field(min_length=3, max_length=20, default=None)
+    phone_number: str | None = Field(min_length=3, max_length=20, default=None)
+    email: str | None = Field(min_length=3, max_length=20, default=None)
 
     @field_validator("first_name", "last_name", "email", mode="before")
     @classmethod
