@@ -87,7 +87,7 @@ async def get_staff(
     response_model=PaginatedResponse[user_admin_schemas.UserResponseAdminBase],
     status_code=status.HTTP_200_OK,
 )
-@limiter.limit("20/minute", key_func=get_user_identifier)
+@limiter.limit("15/minute", key_func=get_user_identifier)
 async def list_students(
     request: Request,
     response: Response,
@@ -124,7 +124,7 @@ async def get_student(
     "/admin/users/{user_id}/identity",
     status_code=status.HTTP_204_NO_CONTENT,
 )
-@limiter.limit("10/minute", key_func=get_user_identifier)
+@limiter.limit("7/minute", key_func=get_user_identifier)
 async def update_user_identity(
     request: Request,
     response: Response,

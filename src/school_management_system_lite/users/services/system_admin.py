@@ -239,7 +239,6 @@ async def get_student(
 async def update_user_identity(
     db_session: AsyncSession,
     redis_client: Redis | None,
-    resend_client: AsyncClient | None,
     actor_id: int,
     user_id: int,
     payload: user_admin_schemas.UpdateUserIdentityAdmin,
@@ -288,14 +287,13 @@ async def update_user_identity(
 
     await delete_cache(
         redis_client,
-        UsersCacheKeys.detailed_staff_response_key_admin(user_id),
-        UsersCacheKeys.detailed_student_response_key_admin(user_id),
+        UsersCacheKeys.detailed_response_key_admin(user_id),
         UsersCacheKeys.detailed_response_key_staff(user_id),
         UsersCacheKeys.detailed_response_key_self(user_id),
     )
 
     send_email_in_background(
-        send_admin_identity_override_email(resend_client, user_email),
+        send_admin_identity_override_email(user_email),
         email_type=EmailType.ADMIN_USER_IDENTITY_OVERRIDE,
     )
 
