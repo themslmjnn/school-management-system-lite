@@ -1,5 +1,4 @@
 import json
-from unittest.mock import AsyncMock
 
 import pytest
 from redis.asyncio import Redis
@@ -18,18 +17,28 @@ from school_management_system_lite.users.utils.exceptions import UserNotFoundErr
 from tests.factories import make_user
 
 UNKNOWN_USER_ID = 999999
+CACHE_TTL_SECONDS = 900
+CACHED_FIRST_NAME = "Cached-Firstname"
+
+STAFF_ROLES = [UserRole.DIRECTOR, UserRole.TEACHER]
+NON_STAFF_ROLES = [UserRole.SYSTEM_ADMIN, UserRole.STUDENT]
+STAFF_STATUSES = [
+    UserStatus.PENDING_ACTIVATION,
+    UserStatus.ACTIVE,
+    UserStatus.INACTIVE,
+]
 
 
 class TestSuccess:
     @pytest.mark.parametrize(
         "staff_status",
-        [UserStatus.PENDING_ACTIVATION, UserStatus.ACTIVE, UserStatus.INACTIVE],
-        ids=["pending_activation", "active", "inactive"],
+        STAFF_STATUSES,
+        ids=[staff_status.value for staff_status in STAFF_STATUSES],
     )
     @pytest.mark.parametrize(
         "role",
-        [UserRole.DIRECTOR, UserRole.TEACHER],
-        ids=["director", "teacher"],
+        STAFF_ROLES,
+        ids=[role.value for role in STAFF_ROLES],
     )
     async def test_get_staff_existing_staff_returns_staff_details(
         self,
@@ -52,18 +61,101 @@ class TestSuccess:
         assert response.phone_number == staff.phone_number
         assert response.email == staff.email
         assert response.created_at == staff.created_at
+        assert "password_hash" not in response.model_dump()
+
+
+class TestCaching:
+    async def test_get_staff_cache_miss_returns_database_data_and_caches_it(
+        self,
+        test_db_session: AsyncSession,
+        test_redis_client: Redis,
+        teacher: User,
+    ) -> None:
+        cache_key = UsersCacheKeys.staff_detailed_response_key_admin(teacher.id)
+
+        response = await user_admin_service.get_staff(
+            test_db_session, test_redis_client, teacher.id
+        )
+
+        cached_payload = await test_redis_client.get(cache_key)
+        cache_ttl = await test_redis_client.ttl(cache_key)
+
+        assert response.id == teacher.id
+        assert cached_payload is not None
+        assert json.loads(cached_payload) == response.model_dump(mode="json")
+        assert 0 < cache_ttl <= CACHE_TTL_SECONDS
+
+    async def test_get_staff_cache_hit_returns_cached_data_instead_of_database_data(
+        self,
+        test_db_session: AsyncSession,
+        test_redis_client: Redis,
+        teacher: User,
+    ) -> None:
+        cached_payload = user_admin_schemas.UserResponseAdminDetailed.model_validate(
+            teacher
+        ).model_dump(mode="json")
+        cached_payload["first_name"] = CACHED_FIRST_NAME
+
+        await test_redis_client.set(
+            UsersCacheKeys.staff_detailed_response_key_admin(teacher.id),
+            json.dumps(cached_payload),
+            ex=CACHE_TTL_SECONDS,
+        )
+
+        response = await user_admin_service.get_staff(
+            test_db_session, test_redis_client, teacher.id
+        )
+
+        assert response == user_admin_schemas.UserResponseAdminDetailed.model_validate(
+            cached_payload
+        )
+
+    async def test_get_staff_student_cached_under_student_key_raises_user_not_found(
+        self,
+        test_db_session: AsyncSession,
+        test_redis_client: Redis,
+        student: User,
+    ) -> None:
+        student_payload = user_admin_schemas.UserResponseAdminDetailed.model_validate(
+            student
+        ).model_dump(mode="json")
+
+        await test_redis_client.set(
+            UsersCacheKeys.student_detailed_response_key_admin(student.id),
+            json.dumps(student_payload),
+            ex=CACHE_TTL_SECONDS,
+        )
+
+        with pytest.raises(UserNotFoundError):
+            await user_admin_service.get_staff(
+                test_db_session, test_redis_client, student.id
+            )
+
+    async def test_get_staff_non_staff_target_writes_nothing_to_cache(
+        self,
+        test_db_session: AsyncSession,
+        test_redis_client: Redis,
+        student: User,
+    ) -> None:
+        cache_key = UsersCacheKeys.staff_detailed_response_key_admin(student.id)
+
+        with pytest.raises(UserNotFoundError):
+            await user_admin_service.get_staff(
+                test_db_session, test_redis_client, student.id
+            )
+
+        assert await test_redis_client.exists(cache_key) == 0
 
 
 class TestRolesScope:
     @pytest.mark.parametrize(
         "role",
-        [UserRole.SYSTEM_ADMIN, UserRole.STUDENT],
-        ids=["system_admin", "student"],
+        NON_STAFF_ROLES,
+        ids=[role.value for role in NON_STAFF_ROLES],
     )
     async def test_get_staff_non_staff_role_raises_user_not_found(
         self,
         test_db_session: AsyncSession,
-        mock_users_set_cache_admin: AsyncMock,
         role: UserRole,
     ) -> None:
         non_staff_user = await make_user(test_db_session, role=role)
@@ -71,97 +163,9 @@ class TestRolesScope:
         with pytest.raises(UserNotFoundError):
             await user_admin_service.get_staff(test_db_session, None, non_staff_user.id)
 
-        mock_users_set_cache_admin.assert_not_awaited()
-
     async def test_get_staff_unknown_id_raises_user_not_found(
         self,
         test_db_session: AsyncSession,
-        mock_users_set_cache_admin: AsyncMock,
     ) -> None:
         with pytest.raises(UserNotFoundError):
             await user_admin_service.get_staff(test_db_session, None, UNKNOWN_USER_ID)
-
-        mock_users_set_cache_admin.assert_not_awaited()
-
-
-class TestCaching:
-    async def test_get_staff_cache_miss_returns_database_data_and_caches_it(
-        self,
-        test_db_session: AsyncSession,
-        test_redis_client: Redis | None,
-        mock_users_get_cache_admin: AsyncMock,
-        mock_users_set_cache_admin: AsyncMock,
-        teacher: User,
-    ) -> None:
-        response = await user_admin_service.get_staff(
-            test_db_session, test_redis_client, teacher.id
-        )
-
-        expected_key = UsersCacheKeys.detailed_staff_response_key_admin(teacher.id)
-
-        assert response.id == teacher.id
-
-        mock_users_get_cache_admin.assert_awaited_once_with(
-            test_redis_client, expected_key
-        )
-        mock_users_set_cache_admin.assert_awaited_once_with(
-            test_redis_client,
-            expected_key,
-            response.model_dump(mode="json"),
-            900,
-        )
-
-    async def test_get_staff_cache_hit_returns_cached_data_without_database_lookup(
-        self,
-        test_db_session: AsyncSession,
-        test_redis_client: Redis | None,
-        mock_users_get_cache_admin: AsyncMock,
-        mock_users_set_cache_admin: AsyncMock,
-        mock_user_base_repository_get_by_id_admin: AsyncMock,
-        teacher: User,
-    ) -> None:
-        cached_response = user_admin_schemas.UserResponseAdminDetailed.model_validate(
-            teacher
-        )
-        mock_users_get_cache_admin.return_value = cached_response.model_dump(
-            mode="json"
-        )
-
-        response = await user_admin_service.get_staff(
-            test_db_session, test_redis_client, teacher.id
-        )
-
-        expected_key = UsersCacheKeys.detailed_staff_response_key_admin(teacher.id)
-
-        assert response == cached_response
-
-        mock_users_get_cache_admin.assert_awaited_once_with(
-            test_redis_client, expected_key
-        )
-        mock_user_base_repository_get_by_id_admin.assert_not_awaited()
-        mock_users_set_cache_admin.assert_not_awaited()
-
-    async def test_get_staff_entry_under_student_key_is_ignored(
-        self,
-        test_db_session: AsyncSession,
-        test_redis_client: Redis | None,
-        student: User,
-    ) -> None:
-        if test_redis_client is None:
-            pytest.skip("Redis is not available")
-
-        # Cached student data has no role, unlike the staff response.
-        cached_student = user_admin_schemas.UserResponseAdminDetailed.model_validate(
-            student
-        ).model_dump(mode="json", exclude={"role"})
-
-        await test_redis_client.set(
-            UsersCacheKeys.detailed_student_response_key_admin(student.id),
-            json.dumps(cached_student),
-            ex=900,
-        )
-
-        with pytest.raises(UserNotFoundError):
-            await user_admin_service.get_staff(
-                test_db_session, test_redis_client, student.id
-            )
