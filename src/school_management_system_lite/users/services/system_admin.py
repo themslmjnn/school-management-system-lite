@@ -286,7 +286,8 @@ async def update_user_identity(
 
     await delete_cache(
         redis_client,
-        UsersCacheKeys.detailed_response_key_admin(user_id),
+        UsersCacheKeys.student_detailed_response_key_admin(user_id),
+        UsersCacheKeys.staff_detailed_response_key_admin(user_id),
         UsersCacheKeys.detailed_response_key_staff(user_id),
         UsersCacheKeys.detailed_response_key_self(user_id),
     )
