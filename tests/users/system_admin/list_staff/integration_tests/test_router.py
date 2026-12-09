@@ -1,16 +1,26 @@
 from typing import Any
 
 import pytest
-from fastapi import status
+from fastapi import Response, status
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from school_management_system_lite.auth.utils.exceptions import InvalidAccessTokenError
+from school_management_system_lite.core.exceptions.exceptions import AccessDeniedError
 from school_management_system_lite.users.models.user import User
 from school_management_system_lite.users.utils.enums import UserRole
 from tests.factories import make_user
 from tests.helpers import make_auth_header
 
 STAFF_URL = "/admin/users/staff"
+RATE_LIMIT_PER_MINUTE = 15
+RATE_LIMIT_EXCEEDED_ERROR_CODE = "RATE_LIMIT_EXCEEDED"
+FILTER_FIELDS = ["first_name", "last_name", "phone_number", "email"]
+NON_ADMIN_ROLES = [UserRole.DIRECTOR, UserRole.TEACHER, UserRole.STUDENT]
+
+
+async def _get_staff(client: AsyncClient, headers: dict[str, str]) -> Response:
+    return await client.get(STAFF_URL, headers=headers)
 
 
 class TestSuccess:
@@ -90,6 +100,33 @@ class TestSuccess:
         assert response.json()["items"] == []
         assert response.json()["total"] == 0
         assert response.json()["has_more"] is False
+
+
+class TestAuth:
+    async def test_list_staff_without_access_token_raises_401(
+        self, integration_client: AsyncClient
+    ) -> None:
+        response = await integration_client.get(STAFF_URL)
+
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+        assert response.json()["error_code"] == InvalidAccessTokenError.error_code
+
+    @pytest.mark.parametrize(
+        "role", NON_ADMIN_ROLES, ids=[role.value for role in NON_ADMIN_ROLES]
+    )
+    async def test_list_staff_as_non_admin_raises_403(
+        self,
+        test_db_session: AsyncSession,
+        integration_client: AsyncClient,
+        role: UserRole,
+    ) -> None:
+        user = await make_user(test_db_session, role=role)
+        headers = await make_auth_header(test_db_session, user)
+
+        response = await integration_client.get(STAFF_URL, headers=headers)
+
+        assert response.status_code == status.HTTP_403_FORBIDDEN
+        assert response.json()["error_code"] == AccessDeniedError.error_code
 
 
 class TestQueryWiring:
@@ -220,12 +257,53 @@ class TestQueryWiring:
             item["first_name"] for item in response.json()["items"]
         ] == expected_first_names
 
+    async def test_list_staff_with_filters_sorting_and_pagination_combined_returns_slice(
+        self,
+        test_db_session: AsyncSession,
+        integration_client: AsyncClient,
+        system_admin: User,
+    ) -> None:
+        for first_name in ("Umarali", "Umarbek", "Umarjon"):
+            await make_user(
+                test_db_session,
+                role=UserRole.TEACHER,
+                first_name=first_name,
+                last_name="Mirzoev",
+            )
+        await make_user(
+            test_db_session,
+            role=UserRole.TEACHER,
+            first_name="Shavkat",
+            last_name="Mirzoev",
+        )
+        headers = await make_auth_header(test_db_session, system_admin)
+
+        response = await integration_client.get(
+            STAFF_URL,
+            params={
+                "first_name": "umar",
+                "last_name": "mirzo",
+                "sort_by": "first_name",
+                "order": "desc",
+                "skip": 1,
+                "limit": 1,
+            },
+            headers=headers,
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+
+        response_data = response.json()
+
+        assert [item["first_name"] for item in response_data["items"]] == ["Umarbek"]
+        assert response_data["total"] == 3
+        assert response_data["skip"] == 1
+        assert response_data["limit"] == 1
+        assert response_data["has_more"] is True
+
 
 class TestValidation:
-    @pytest.mark.parametrize(
-        "filter_field",
-        ["first_name", "last_name", "phone_number", "email"],
-    )
+    @pytest.mark.parametrize("filter_field", FILTER_FIELDS, ids=FILTER_FIELDS)
     async def test_list_staff_with_whitespace_only_filter_raises_422(
         self,
         test_db_session: AsyncSession,
@@ -252,13 +330,13 @@ class TestValidation:
             pytest.param({"limit": 0}, id="limit_below_min"),
             pytest.param({"limit": 101}, id="limit_above_max"),
             pytest.param({"first_name": "ab"}, id="first_name_too_short"),
-            pytest.param({"first_name": "a" * 11}, id="first_name_too_long"),
             pytest.param({"last_name": "ab"}, id="last_name_too_short"),
-            pytest.param({"last_name": "a" * 11}, id="last_name_too_long"),
             pytest.param({"phone_number": "12"}, id="phone_number_too_short"),
-            pytest.param({"phone_number": "1" * 11}, id="phone_number_too_long"),
             pytest.param({"email": "ab"}, id="email_too_short"),
-            pytest.param({"email": "a" * 16}, id="email_too_long"),
+            pytest.param({"first_name": "a" * 21}, id="first_name_too_long"),
+            pytest.param({"last_name": "a" * 21}, id="last_name_too_long"),
+            pytest.param({"phone_number": "1" * 21}, id="phone_number_too_long"),
+            pytest.param({"email": "a" * 21}, id="email_too_long"),
         ],
     )
     async def test_list_staff_with_invalid_query_params_raises_422(
@@ -303,29 +381,64 @@ class TestValidation:
         for key, value in params.items():
             assert response.json()[key] == value
 
-
-class TestAuth:
-    async def test_list_staff_without_access_token_raises_401(
-        self, integration_client: AsyncClient
-    ) -> None:
-        response = await integration_client.get(STAFF_URL)
-
-        assert response.status_code == status.HTTP_401_UNAUTHORIZED
-
     @pytest.mark.parametrize(
-        "role",
-        [UserRole.DIRECTOR, UserRole.TEACHER, UserRole.STUDENT],
-        ids=["director", "teacher", "student"],
+        "filter_value",
+        ["a" * 3, "a" * 20],
+        ids=["min_length", "max_length"],
     )
-    async def test_list_staff_as_non_admin_raises_403(
+    @pytest.mark.parametrize("filter_field", FILTER_FIELDS, ids=FILTER_FIELDS)
+    async def test_list_staff_with_boundary_filter_length_returns_200(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
-        role: UserRole,
+        system_admin: User,
+        filter_field: str,
+        filter_value: str,
     ) -> None:
-        user = await make_user(test_db_session, role=role)
-        headers = await make_auth_header(test_db_session, user)
+        headers = await make_auth_header(test_db_session, system_admin)
 
-        response = await integration_client.get(STAFF_URL, headers=headers)
+        response = await integration_client.get(
+            STAFF_URL, params={filter_field: filter_value}, headers=headers
+        )
 
-        assert response.status_code == status.HTTP_403_FORBIDDEN
+        assert response.status_code == status.HTTP_200_OK
+
+
+class TestRateLimiting:
+    async def test_list_staff_sixteenth_request_within_minute_returns_429(
+        self,
+        test_db_session: AsyncSession,
+        integration_client: AsyncClient,
+        system_admin: User,
+        limiter_on: None,
+    ) -> None:
+        headers = await make_auth_header(test_db_session, system_admin)
+
+        allowed_statuses = [
+            (await _get_staff(integration_client, headers)).status_code
+            for _ in range(RATE_LIMIT_PER_MINUTE)
+        ]
+
+        limited_response = await _get_staff(integration_client, headers)
+
+        assert allowed_statuses == [status.HTTP_200_OK] * RATE_LIMIT_PER_MINUTE
+        assert limited_response.status_code == status.HTTP_429_TOO_MANY_REQUESTS
+        assert limited_response.json()["error_code"] == RATE_LIMIT_EXCEEDED_ERROR_CODE
+
+    async def test_list_staff_other_admin_after_limit_reached_returns_200(
+        self,
+        test_db_session: AsyncSession,
+        integration_client: AsyncClient,
+        system_admin: User,
+        limiter_on: None,
+    ) -> None:
+        other_admin = await make_user(test_db_session, role=UserRole.SYSTEM_ADMIN)
+        limited_headers = await make_auth_header(test_db_session, system_admin)
+        other_headers = await make_auth_header(test_db_session, other_admin)
+
+        for _ in range(RATE_LIMIT_PER_MINUTE + 1):
+            await _get_staff(integration_client, limited_headers)
+
+        response = await _get_staff(integration_client, other_headers)
+
+        assert response.status_code == status.HTTP_200_OK
