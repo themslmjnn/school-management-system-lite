@@ -1,6 +1,6 @@
 from collections.abc import Sequence
 
-from sqlalchemy import Select, func, select
+from sqlalchemy import Select, String, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.core.enums import OrderBy
@@ -67,6 +67,9 @@ def apply_sorting(base_query: Select, sort_by: UserSortField, order: OrderBy) ->
         sort_by = UserSortField.CREATED_AT
 
     sort_column = getattr(User, sort_by)
+
+    if sort_by == UserSortField.STATUS:
+        sort_column = cast(sort_column, String)
 
     if order == OrderBy.DESC:
         return base_query.order_by(sort_column.desc(), User.id.desc())
