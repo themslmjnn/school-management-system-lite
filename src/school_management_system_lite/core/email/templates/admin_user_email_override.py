@@ -1,6 +1,4 @@
-from httpx import AsyncClient
-
-from school_management_system_lite.core.email.service import send_email
+import html
 
 
 def build_admin_email_override_email(new_email: str) -> tuple[str, str]:
@@ -89,7 +87,7 @@ def build_admin_email_override_email(new_email: str) -> tuple[str, str]:
                                 color: #1f2937;
                             "
                         >
-                            {new_email}
+                            {html.escape(new_email)}
                         </p>
                     </div>
 
@@ -124,24 +122,6 @@ def build_admin_email_override_email(new_email: str) -> tuple[str, str]:
             </div>
         </body>
         </html>
-    """
+    """  # noqa: F821
 
     return subject, html_body
-
-
-async def send_admin_email_override_email(
-    *,
-    resend_email: AsyncClient | None,
-    to_email: str,
-    new_email: str,
-) -> None:
-    subject, html_body = build_admin_email_override_email(
-        new_email,
-    )
-
-    await send_email(
-        resend_email,
-        subject,
-        to_email,
-        html_body,
-    )
