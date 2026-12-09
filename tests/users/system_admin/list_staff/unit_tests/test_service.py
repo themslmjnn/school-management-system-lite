@@ -6,11 +6,15 @@ from school_management_system_lite.users.schemas.system_admin import UserFilters
 from school_management_system_lite.users.services import (
     system_admin as user_admin_service,
 )
-from school_management_system_lite.users.utils.enums import UserRole, UserSortField
+from school_management_system_lite.users.utils.enums import (
+    UserRole,
+    UserSortField,
+    UserStatus,
+)
 from tests.factories import make_user
 
 
-class TestResponseShape:
+class TestSuccess:
     async def test_list_staff_returns_paginated_response_with_staff(
         self, test_db_session: AsyncSession
     ) -> None:
@@ -44,6 +48,7 @@ class TestHasMore:
             pytest.param(0, 10, False, id="limit_above_total"),
             pytest.param(1, 1, True, id="skip_plus_limit_below_total"),
             pytest.param(2, 1, False, id="skip_plus_limit_equals_total"),
+            pytest.param(5, 1, False, id="skip_beyond_total"),
         ],
     )
     async def test_list_staff_sets_has_more_from_skip_limit_and_total(
@@ -93,3 +98,34 @@ class TestRolesScope:
         assert ids == {director.id, teacher.id}
         assert system_admin.id not in ids
         assert student.id not in ids
+
+    async def test_list_staff_includes_staff_of_every_listable_status(
+        self, test_db_session: AsyncSession
+    ) -> None:
+        active_teacher = await make_user(
+            test_db_session, role=UserRole.TEACHER, status=UserStatus.ACTIVE
+        )
+        inactive_teacher = await make_user(
+            test_db_session, role=UserRole.TEACHER, status=UserStatus.INACTIVE
+        )
+        pending_director = await make_user(
+            test_db_session,
+            role=UserRole.DIRECTOR,
+            status=UserStatus.PENDING_ACTIVATION,
+        )
+
+        response = await user_admin_service.list_staff(
+            test_db_session,
+            skip=0,
+            limit=10,
+            filters=UserFiltersAdmin(),
+            sort_by=UserSortField.CREATED_AT,
+            order=OrderBy.DESC,
+        )
+
+        assert {item.id for item in response.items} == {
+            active_teacher.id,
+            inactive_teacher.id,
+            pending_director.id,
+        }
+        assert response.total == 3
