@@ -16,13 +16,13 @@ async def get_by_id(
     db_session: AsyncSession,
     user_id: int,
     excluded_roles: frozenset[UserRole] | None = None,
-    allowed_roles: frozenset | None = None,
+    allowed_roles: frozenset[UserRole] | None = None,
 ) -> User | None:
     stmt = select(User).where(User.id == user_id)
 
-    if excluded_roles:
+    if excluded_roles is not None:
         stmt = stmt.where(User.role.not_in(excluded_roles))
-    if allowed_roles:
+    if allowed_roles is not None:
         stmt = stmt.where(User.role.in_(allowed_roles))
 
     result = await db_session.execute(stmt)
@@ -105,9 +105,9 @@ async def list_users(
 ) -> tuple[Sequence[User], int]:
     stmt = select(User).where(User.role != UserRole.SYSTEM_ADMIN)
 
-    if excluded_roles:
+    if excluded_roles is not None:
         stmt = stmt.where(User.role.not_in(excluded_roles))
-    if allowed_roles:
+    if allowed_roles is not None:
         stmt = stmt.where(User.role.in_(allowed_roles))
 
     stmt = apply_filters(stmt, filters)
