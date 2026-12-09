@@ -147,6 +147,7 @@ class TestFilters:
         [
             pytest.param("a_c", "Xa_cx", "Xabcx", id="underscore"),
             pytest.param("a%c", "Xa%cx", "Xabcx", id="percent"),
+            pytest.param("a/c", "Xa/cx", "Xabcx", id="slash"),
         ],
     )
     async def test_list_users_with_wildcard_filter_matches_characters_literally(
@@ -199,13 +200,18 @@ class TestSorting:
                 (1, 2, 0),
                 id="last_name",
             ),
-            # Status sorts by the declaration order of the UserStatus enum
-            # (ACTIVE < EXPELLED < WITHDRAWN), not alphabetically.
             pytest.param(
                 UserSortField.STATUS,
                 "status",
-                [UserStatus.WITHDRAWN, UserStatus.ACTIVE, UserStatus.EXPELLED],
-                (1, 2, 0),
+                [
+                    UserStatus.WITHDRAWN,
+                    UserStatus.ACTIVE,
+                    UserStatus.PENDING_ACTIVATION,
+                    UserStatus.GRADUATED,
+                    UserStatus.INACTIVE,
+                    UserStatus.EXPELLED,
+                ],
+                (1, 5, 3, 4, 2, 0),
                 id="status",
             ),
         ],
@@ -314,6 +320,32 @@ class TestRolesScope:
         assert teacher.id not in ids
         assert total == 2
 
+    async def test_list_users_with_empty_allowed_roles_returns_empty_page(
+        self, test_db_session: AsyncSession
+    ) -> None:
+        await make_user(test_db_session, role=UserRole.DIRECTOR)
+        await make_user(test_db_session, role=UserRole.TEACHER)
+
+        users, total = await user_base_repository.list_users(
+            test_db_session, filters=UserFiltersAdmin(), allowed_roles=frozenset()
+        )
+
+        assert list(users) == []
+        assert total == 0
+
+    async def test_list_users_with_empty_excluded_roles_excludes_no_one(
+        self, test_db_session: AsyncSession
+    ) -> None:
+        director = await make_user(test_db_session, role=UserRole.DIRECTOR)
+        teacher = await make_user(test_db_session, role=UserRole.TEACHER)
+
+        users, total = await user_base_repository.list_users(
+            test_db_session, filters=UserFiltersAdmin(), excluded_roles=frozenset()
+        )
+
+        assert {user.id for user in users} == {director.id, teacher.id}
+        assert total == 2
+
 
 class TestPagination:
     async def test_list_users_with_skip_and_limit_returns_requested_slice(
@@ -349,3 +381,24 @@ class TestPagination:
 
         assert list(users) == []
         assert total == 2
+
+    async def test_list_users_with_last_page_smaller_than_limit_returns_remainder(
+        self, test_db_session: AsyncSession
+    ) -> None:
+        await make_user(test_db_session, role=UserRole.DIRECTOR, first_name="Aziz")
+        await make_user(test_db_session, role=UserRole.TEACHER, first_name="Behruz")
+        last_user = await make_user(
+            test_db_session, role=UserRole.TEACHER, first_name="Shavkat"
+        )
+
+        users, total = await user_base_repository.list_users(
+            test_db_session,
+            filters=UserFiltersAdmin(),
+            sort_by=UserSortField.FIRST_NAME,
+            order=OrderBy.ASC,
+            skip=2,
+            limit=2,
+        )
+
+        assert total == 3
+        assert [user.id for user in users] == [last_user.id]
