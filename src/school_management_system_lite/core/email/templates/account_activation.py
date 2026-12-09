@@ -1,3 +1,5 @@
+import html
+
 from school_management_system_lite.core.config import Settings
 
 
@@ -82,7 +84,7 @@ def build_account_activation_email(
                             margin-bottom: 24px;
                         "
                     >
-                        {email}
+                        {html.escape(email)}
                     </div>
 
                     <p style="line-height: 1.6; margin: 0 0 16px;">
