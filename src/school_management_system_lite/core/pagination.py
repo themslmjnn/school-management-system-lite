@@ -1,7 +1,7 @@
 from typing import Annotated
 
-from fastapi import Depends, Query
-from pydantic import BaseModel
+from fastapi import Query
+from pydantic import BaseModel, Field
 
 
 class PaginatedResponse[T](BaseModel):
@@ -13,8 +13,8 @@ class PaginatedResponse[T](BaseModel):
 
 
 class PaginationParams(BaseModel):
-    skip: int = Query(ge=0, le=1_000, default=0)
-    limit: int = Query(ge=1, le=100, default=10)
+    skip: int = Field(ge=0, le=1_000, default=0)
+    limit: int = Field(ge=1, le=100, default=10)
 
 
-pagination_dependency = Annotated[PaginationParams, Depends(PaginationParams)]
+pagination_dependency = Annotated[PaginationParams, Query()]
