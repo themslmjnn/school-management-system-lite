@@ -84,7 +84,7 @@ async def get_staff(
 
 @router.get(
     "/admin/users/students",
-    response_model=PaginatedResponse[user_admin_schemas.UserResponseAdminBase],
+    response_model=PaginatedResponse[user_admin_schemas.StudentResponseAdminBase],
     status_code=status.HTTP_200_OK,
 )
 @limiter.limit("15/minute", key_func=get_user_identifier)

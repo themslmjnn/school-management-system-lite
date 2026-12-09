@@ -24,6 +24,15 @@ class UserResponseAdminBase(BaseModel):
     role: UserRole
     status: UserStatus
 
+class StudentResponseAdminBase(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    first_name: str
+    last_name: str
+    middle_name: str | None
+    status: UserStatus
+
 
 class UserResponseAdminDetailed(UserResponseAdminBase):
     date_of_birth: date
