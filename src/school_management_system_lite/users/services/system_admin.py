@@ -214,9 +214,11 @@ async def list_students(
 
 
 async def get_student(
-    db_session: AsyncSession, redis_client: Redis | None, user_id: int
+    db_session: AsyncSession,
+    redis_client: Redis | None,
+    user_id: int,
 ) -> user_admin_schemas.UserResponseAdminDetailed:
-    cache_key = UsersCacheKeys.detailed_response_key_admin(user_id)
+    cache_key = UsersCacheKeys.student_detailed_response_key_admin(user_id)
 
     cached_value = await get_cache(redis_client, cache_key)
     if cached_value is not None:
