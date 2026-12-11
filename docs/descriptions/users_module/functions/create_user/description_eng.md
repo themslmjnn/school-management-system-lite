@@ -41,7 +41,7 @@ All of this happens together. If any part fails, nothing is saved, so there are 
 
 ## Email delivery
 
-The email isn't sent at the moment the admin creates the user. It waits in a queue, and a background process sends it shortly afterward. System admins can see the status of sent and failed emails and retry failed ones. If the new user never receives the email, an admin can also send a new activation email from their account.
+The email isn't sent at the moment the admin creates the user. It waits in a queue, and a background process sends it shortly afterward. System admins can see the status of sent and failed emails and retry failed ones. If the new user never receives the email, an admin can also send a new activation email from his own account.
 
 ## When it doesn't work
 
