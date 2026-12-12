@@ -23,7 +23,7 @@ Only system admins. Teachers, directors, students, and anyone not logged in are 
 
 The list never includes students. It also never includes system admins, so an admin can't see their own account or other admins' accounts here.
 
-## Inpute
+## Input
 
 All of this is optional. Without any of it, the admin gets the first 10 staff members, newest first.
 
