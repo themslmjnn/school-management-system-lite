@@ -1,4 +1,4 @@
-# Create User / Создание пользователя
+# Create user / Создать пользователя
 
 **Choose a language / Выберите язык:**
 
@@ -9,7 +9,7 @@
 
 <a id="english"></a>
 
-# Create User (English)
+# Create user (English)
 
 [Switch to Russian / Перейти на русский](#russian)
 
@@ -23,7 +23,7 @@ Only system admins. Teachers, directors, students, and anyone not logged in are 
 
 System admin accounts can't be created this way. This function only creates students, teachers, and directors.
 
-## What the admin provides
+## Input
 
 | Information | Required? |
 |---|---|
@@ -42,7 +42,7 @@ The system checks this information before saving anything:
 - The date of birth must be reasonable for the chosen role. Students and staff have different age requirements.
 - Emails and phone numbers are tidied up automatically (extra spaces and capital letters don't matter).
 
-## What happens when it works
+## Success flow
 
 1. The new user is saved with the status **Pending activation**. They have no password and can't log in yet.
 2. The system records which admin created the account.
@@ -56,7 +56,7 @@ All of this happens together. If any part fails, nothing is saved, so there are 
 
 The email isn't sent at the moment the admin creates the user. It waits in a queue, and a background process sends it shortly afterward. System admins can see the status of sent and failed emails and retry failed ones. If the new user never receives the email, an admin can also send a new activation email from their account.
 
-## When it doesn't work
+## Failure cases
 
 | Situation | Result |
 |---|---|
@@ -76,7 +76,7 @@ In every refused case, no user, activation record, or email is created.
 - A new account always starts as "Pending activation," whatever the role.
 - Each admin is limited to 7 requests per minute. Every request counts, including ones that end in an error. The limit is per admin, so one admin reaching it doesn't block the others.
 
-## Known limitations
+## Limitations and trade-offs
 
 - **Activation link visible in the queued email.** The activation link is stored inside the queued email. Anyone who can view that email's content in the system could use the link to activate the account before its owner does. This was a deliberate design decision for the learning project, because the email must contain the link, and it is accepted as a limitation.
 - **The program cannot create system admins through the API or scripts.** The system has no built-in ability to create a system admin account, whether through the API or through any script. This function only creates students, teachers, and directors, and there is currently no other way to create a system admin.
@@ -87,21 +87,21 @@ In every refused case, no user, activation record, or email is created.
 
 <a id="russian"></a>
 
-# Создание пользователя (Русский)
+# Создать пользователя (Русский)
 
 [Switch to English / Перейти на английский](#english)
 
-## Что делает эта функция
+## Что делает
 
 Позволяет **системному администратору** зарегистрировать нового человека в школьной системе. Это может быть ученик, учитель или директор. Пока человек не активирует аккаунт и не задаст собственный пароль, пользоваться аккаунтом он не может.
 
-## Кто может ею пользоваться
+## Кто может использовать
 
 Только системные администраторы. Учителям, директорам, ученикам и тем, кто не вошёл в систему, будет отказано.
 
 Аккаунты системных администраторов таким способом создать нельзя. Функция создаёт только учеников, учителей и директоров.
 
-## Что вводит администратор
+## Входные данные
 
 | Информация | Обязательно? |
 |---|---|
@@ -120,7 +120,7 @@ In every refused case, no user, activation record, or email is created.
 - Дата рождения должна соответствовать выбранной роли. Для учеников и сотрудников действуют разные требования к возрасту.
 - Электронная почта и номер телефона приводятся в порядок автоматически (лишние пробелы и заглавные буквы не имеют значения).
 
-## Что происходит при успешном создании
+## Успешный сценарий
 
 1. Новый пользователь сохраняется со статусом **«Ожидает активации»**. Пароля у него нет, войти в систему он пока не может.
 2. Система запоминает, какой администратор создал аккаунт.
@@ -134,7 +134,7 @@ In every refused case, no user, activation record, or email is created.
 
 Письмо отправляется не в тот момент, когда администратор создаёт пользователя. Оно ждёт в очереди, а фоновый процесс отправляет его чуть позже. Системные администраторы могут смотреть статус отправленных и неудавшихся писем и повторно отправлять неудавшиеся. Если новый пользователь так и не получил письмо, администратор также может отправить новое письмо с активацией из аккаунта этого пользователя.
 
-## Когда создание не удаётся
+## Ошибки
 
 | Ситуация | Результат |
 |---|---|
@@ -154,7 +154,7 @@ In every refused case, no user, activation record, or email is created.
 - Новый аккаунт всегда начинается со статуса «Ожидает активации», независимо от роли.
 - Каждый администратор ограничен 7 запросами в минуту. Считается каждый запрос, в том числе завершившийся ошибкой. Ограничение действует для каждого администратора отдельно, поэтому достижение лимита одним администратором не блокирует остальных.
 
-## Известные ограничения
+## Ограничения
 
 - **Ссылка активации видна в письме из очереди.** Ссылка активации хранится внутри письма, стоящего в очереди. Тот, кто может просматривать содержимое этого письма в системе, может воспользоваться ссылкой и активировать аккаунт раньше его владельца. Это осознанное проектное решение для учебного проекта, потому что письмо обязательно должно содержать ссылку. Это принято как ограничение.
 - **Программа не умеет создавать системных администраторов через API или скрипты.** В системе нет встроенной возможности создать аккаунт системного администратора, ни через API, ни через какие-либо скрипты. Эта функция создаёт только учеников, учителей и директоров, и сейчас нет другого способа создать системного администратора.
