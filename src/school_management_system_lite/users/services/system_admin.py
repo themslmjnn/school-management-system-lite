@@ -387,7 +387,7 @@ async def deactivate_user_account(
     user_id: int,
 ) -> None:
     user = await user_base_repository.get_by_id(
-        db_session, user_id, excluded_roles=SYSTEM_ADMIN_ROLE
+        db_session, user_id=user_id, excluded_roles=SYSTEM_ADMIN_ROLE, lock_row=True
     )
     if user is None:
         raise user_exceptions.UserNotFoundError()

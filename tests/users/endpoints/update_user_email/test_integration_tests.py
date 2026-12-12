@@ -6,9 +6,6 @@ from httpx import AsyncClient
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from school_management_system_lite.auth.repositories import (
-    session as auth_session_repository,
-)
 from school_management_system_lite.auth.utils.exceptions import (
     InvalidAccessTokenError,
 )
