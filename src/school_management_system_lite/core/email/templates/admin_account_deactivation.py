@@ -108,16 +108,3 @@ def build_admin_account_deactivation_email() -> tuple[str, str]:
     """
 
     return subject, html_body
-
-
-async def send_admin_account_deactivation_email(
-    resend_client: AsyncClient | None, to_email: str
-) -> None:
-    subject, html_body = build_admin_account_deactivation_email()
-
-    await send_email(
-        resend_client,
-        subject,
-        to_email,
-        html_body,
-    )
