@@ -71,7 +71,7 @@ async def list_staff_members(
     status_code=status.HTTP_200_OK,
 )
 @limiter.limit("10/minute", key_func=get_user_identifier)
-async def get_staff(
+async def get_staff_member(
     request: Request,
     response: Response,
     db_session: db_session_dep,
@@ -79,7 +79,7 @@ async def get_staff(
     _authenticated_user: require_system_admin,
     user_id: Annotated[int, Path(ge=1, le=2147483647)],
 ):
-    return await user_admin_service.get_staff(db_session, redis_client, user_id)
+    return await user_admin_service.get_staff_member(db_session, redis_client, user_id)
 
 
 @router.get(

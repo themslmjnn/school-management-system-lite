@@ -164,7 +164,7 @@ async def list_staff_members(
     )
 
 
-async def get_staff(
+async def get_staff_member(
     db_session: AsyncSession, redis_client: Redis | None, user_id: int
 ) -> user_admin_schemas.UserResponseAdminDetailed:
     cache_key = UsersCacheKeys.staff_detailed_response_key_admin(user_id)
