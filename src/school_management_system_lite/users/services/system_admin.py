@@ -328,9 +328,9 @@ async def update_user_email(
 
         user.email = payload.email
 
-        user_session = await auth_session_repository.get_by_user_id(db_session, user_id)
-        if user_session is not None:
-            user_session.access_token_version += 1
+        await auth_session_repository.increment_access_token_version(
+            db_session, user_id
+        )
 
         subject, html_body = build_admin_email_override_email(
             user.email,
