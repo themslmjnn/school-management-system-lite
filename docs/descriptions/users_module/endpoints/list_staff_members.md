@@ -1,4 +1,103 @@
-# Список сотрудников (List Staff)
+# List staff members / Перечислить сотрудников
+
+**Choose a language / Выберите язык:**
+
+- [English](#english)
+- [Русский](#russian)
+
+---
+
+<a id="english"></a>
+
+# List staff members (English)
+
+[Switch to Russian / Перейти на русский](#russian)
+
+## What it does
+
+Lets a **system admin** view a page of the school's staff: all **directors and teachers**. The list can be filtered by name, phone number, or email, and sorted. It only reads data and changes nothing.
+
+## Who can use it
+
+Only system admins. Teachers, directors, students, and anyone not logged in are refused.
+
+The list never includes students. It also never includes system admins, so an admin can't see their own account or other admins' accounts here.
+
+## Inpute
+
+All of this is optional. Without any of it, the admin gets the first 10 staff members, newest first.
+
+| Information | What it does |
+|---|---|
+| First name | Shows only staff whose first name contains this text |
+| Last name | Shows only staff whose last name contains this text |
+| Phone number | Shows only staff whose phone number contains this text |
+| Email address | Shows only staff whose email contains this text |
+| Sort by | Created date (default), first name, last name, or status |
+| Order | Ascending or descending (default: descending) |
+| Skip | How many results to skip, from 0 to 1,000 (default 0) |
+| Limit | How many results to return, from 1 to 100 (default 10) |
+
+The system checks this information before searching:
+
+- Each text filter must be 3 to 20 characters long. A filter made only of spaces is refused.
+- Capital letters don't matter. Extra spaces in names and email are collapsed, and spaces in a phone number are removed.
+- Filters match any part of the value, not only the beginning. Characters like `%`, `_` and `/` are treated as ordinary characters, not as wildcards.
+- When several filters are given, a person must match **all** of them.
+- Staff with the same sort value are always ordered by their internal ID, in the same direction as the chosen order, so the order is stable between requests.
+- Sorting by status is alphabetical by the status name.
+
+## Success flow
+
+A page of results with these details for each person:
+
+- ID
+- First name, last name, and middle name
+- Role (director or teacher)
+- Status
+
+The page also reports:
+
+- the total number of matching staff
+- the skip and limit that were used
+- whether more results exist after this page
+
+Email, phone number, address, and password details are never included. Staff are listed whatever their status: active, inactive, or pending activation.
+
+If nobody matches, the admin gets an empty list with a total of 0. This is not an error.
+
+## Failure cases
+
+| Situation | Result |
+|---|---|
+| Not logged in, or the login has expired or is invalid | Refused (access denied) |
+| Logged in, but not as a system admin | Refused (not allowed) |
+| A filter is too short, too long, or only spaces; the sort field or order is not one of the allowed values; skip or limit is outside its range | Refused, with a message saying which parameter is wrong |
+| The admin has sent too many requests too quickly (more than 15 in one minute) | Refused, and they must wait before trying again |
+| An unexpected system problem | A general error. No technical details are shown to the user |
+
+## Rules to be aware of
+
+- Only directors and teachers are listed, and system admins and students are always excluded.
+- No status filtering is applied, so inactive and pending-activation staff appear in the list.
+- Each admin is limited to 15 requests per minute. The limit is per admin, so one admin reaching it doesn't block the others.
+- This function has no side effects. It sends no emails and changes no data.
+
+## Limitations and trade-offs
+
+- **Paging depth is capped.** Skip can't exceed 1,000 and limit can't exceed 100, so paging reaches at most the first 1,100 results of a search. This is intentional for the project's small data size. To find a person beyond that, narrow the search with filters. On the last reachable page, "more results" can show as true even though the next page can't be requested.
+- **The email filter can't be checked in the results.** Admins can filter by email, but the list doesn't show emails. To see a person's email, open their full profile.
+- **System admins are not visible.** This list can't be used to view any system admin account.
+
+[Back to top / Наверх](#list-staff-members--перечислить-сотрудников)
+
+---
+
+<a id="russian"></a>
+
+# Перечислить сотрудников (Русский)
+
+[Switch to English / Перейти на английский](#english)
 
 ## Что делает
 
@@ -10,7 +109,7 @@
 
 В списке никогда не бывает учеников. Системных администраторов в нём тоже нет, поэтому администратор не видит здесь ни свой аккаунт, ни аккаунты других администраторов.
 
-## Что может указать администратор
+## Входные данные
 
 Всё перечисленное необязательно. Если ничего не указано, администратор получит первых 10 сотрудников, сначала самых новых.
 
@@ -34,7 +133,7 @@
 - Сотрудники с одинаковым значением сортировки всегда упорядочены по внутреннему ID в том же направлении, что и выбранный порядок, поэтому порядок остаётся стабильным между запросами.
 - Сортировка по статусу выполняется по алфавиту, по названию статуса.
 
-## Что получает администратор
+## Успешный сценарий
 
 Страницу результатов, где для каждого человека указано:
 
@@ -53,7 +152,7 @@ Email, номер телефона, адрес и данные о пароле �
 
 Если никто не подошёл, администратор получит пустой список с общим количеством 0. Это не ошибка.
 
-## Когда не работает
+## Ошибки
 
 | Ситуация | Результат |
 |---|---|
@@ -63,15 +162,17 @@ Email, номер телефона, адрес и данные о пароле �
 | Администратор отправил слишком много запросов слишком быстро (больше 15 в минуту) | Отказ, нужно подождать перед новой попыткой |
 | Непредвиденная системная ошибка | Общая ошибка. Технические подробности пользователю не показываются |
 
-## Правила, о которых нужно знать
+## Правила, о которых стоит знать
 
 - В списке только директора и учителя. Системные администраторы и ученики всегда исключены.
 - Фильтрация по статусу не применяется, поэтому в списке есть неактивные сотрудники и сотрудники, ожидающие активации.
 - Каждый администратор ограничен 15 запросами в минуту. Лимит действует на каждого администратора отдельно, поэтому исчерпание лимита одним администратором не блокирует остальных.
 - У функции нет побочных эффектов. Она не отправляет письма и не изменяет данные.
 
-## Известные ограничения
+## Ограничения
 
 - **Глубина просмотра ограничена.** Skip не может превышать 1 000, а limit не может превышать 100, поэтому листание доходит максимум до первых 1 100 результатов поиска. Это сделано намеренно, учитывая небольшой объём данных проекта. Чтобы найти человека за этим пределом, нужно сузить поиск фильтрами. На последней доступной странице признак «есть ещё результаты» может быть истинным, хотя следующую страницу запросить нельзя.
 - **Фильтр по email нельзя проверить по результатам.** Администратор может фильтровать по email, но в списке email не показывается. Чтобы увидеть email человека, нужно открыть его полный профиль.
 - **Системные администраторы не видны.** Через этот список нельзя просмотреть аккаунт ни одного системного администратора.
+
+[Back to top / Наверх](#list-staff-members--перечислить-сотрудников)
