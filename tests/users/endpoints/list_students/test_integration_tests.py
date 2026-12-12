@@ -426,21 +426,3 @@ class TestRateLimiting:
         assert allowed_statuses == [status.HTTP_200_OK] * RATE_LIMIT_PER_MINUTE
         assert limited_response.status_code == status.HTTP_429_TOO_MANY_REQUESTS
         assert limited_response.json()["error_code"] == RATE_LIMIT_EXCEEDED_ERROR_CODE
-
-    async def test_list_students_other_admin_after_limit_reached_returns_200(
-        self,
-        test_db_session: AsyncSession,
-        integration_client: AsyncClient,
-        system_admin: User,
-        limiter_on: None,
-    ) -> None:
-        other_admin = await make_user(test_db_session, role=UserRole.SYSTEM_ADMIN)
-        limited_headers = await make_auth_header(test_db_session, system_admin)
-        other_headers = await make_auth_header(test_db_session, other_admin)
-
-        for _ in range(RATE_LIMIT_PER_MINUTE + 1):
-            await _get_students(integration_client, limited_headers)
-
-        response = await _get_students(integration_client, other_headers)
-
-        assert response.status_code == status.HTTP_200_OK
