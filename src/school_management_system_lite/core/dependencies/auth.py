@@ -56,7 +56,7 @@ async def authenticate_user(
             detail="Session not found or has been revoked"
         )
 
-    user = await user_base_repository.get_by_id(db_session, user_id)
+    user = await user_base_repository.get_by_id(db_session, user_id=user_id)
     if user is None:
         raise auth_exceptions.InvalidAccessTokenError()
 

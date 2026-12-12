@@ -174,7 +174,7 @@ async def get_staff_member(
         return user_admin_schemas.UserResponseAdminDetailed.model_validate(cached_value)
 
     staff = await user_base_repository.get_by_id(
-        db_session, user_id, allowed_roles=STAFF_ROLES
+        db_session, user_id=user_id, allowed_roles=STAFF_ROLES
     )
     if staff is None:
         raise user_exceptions.UserNotFoundError()
@@ -225,7 +225,7 @@ async def get_student(
         return user_admin_schemas.UserResponseAdminDetailed.model_validate(cached_value)
 
     student = await user_base_repository.get_by_id(
-        db_session, user_id, allowed_roles=STUDENT_ROLE
+        db_session, user_id=user_id, allowed_roles=STUDENT_ROLE
     )
     if student is None:
         raise user_exceptions.UserNotFoundError()
@@ -245,7 +245,7 @@ async def update_user_identity(
     payload: user_admin_schemas.UpdateUserIdentityAdmin,
 ) -> None:
     user = await user_base_repository.get_by_id(
-        db_session, user_id, excluded_roles=SYSTEM_ADMIN_ROLE
+        db_session, user_id=user_id, excluded_roles=SYSTEM_ADMIN_ROLE
     )
     if user is None:
         raise user_exceptions.UserNotFoundError()
@@ -315,7 +315,7 @@ async def update_user_email(
     payload: user_admin_schemas.UpdateUserEmailAdmin,
 ) -> None:
     user = await user_base_repository.get_by_id(
-        db_session, user_id, excluded_roles=SYSTEM_ADMIN_ROLE
+        db_session, user_id=user_id, excluded_roles=SYSTEM_ADMIN_ROLE
     )
     if user is None:
         raise user_exceptions.UserNotFoundError()
@@ -451,7 +451,7 @@ async def reactivate_user_account(
     user_id: int,
 ) -> None:
     user = await user_base_repository.get_by_id(
-        db_session, user_id, excluded_roles=SYSTEM_ADMIN_ROLE
+        db_session, user_id=user_id, excluded_roles=SYSTEM_ADMIN_ROLE, lock_row=True
     )
     if user is None:
         raise user_exceptions.UserNotFoundError()
