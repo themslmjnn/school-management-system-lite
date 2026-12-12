@@ -424,4 +424,3 @@ class TestRateLimiting:
         assert allowed_statuses == [status.HTTP_200_OK] * RATE_LIMIT_PER_MINUTE
         assert limited_response.status_code == status.HTTP_429_TOO_MANY_REQUESTS
         assert limited_response.json()["error_code"] == RATE_LIMIT_EXCEEDED_ERROR_CODE
-

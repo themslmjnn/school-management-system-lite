@@ -23,7 +23,7 @@ class TestSuccess:
         teacher = await make_user(test_db_session, role=UserRole.TEACHER)
         await make_user(test_db_session, role=UserRole.STUDENT)
 
-        response = await user_admin_service.list_staff(
+        response = await user_admin_service.list_staff_members(
             test_db_session,
             skip=0,
             limit=10,
@@ -62,7 +62,7 @@ class TestHasMore:
         await make_user(test_db_session, role=UserRole.TEACHER)
         await make_user(test_db_session, role=UserRole.TEACHER)
 
-        response = await user_admin_service.list_staff(
+        response = await user_admin_service.list_staff_members(
             test_db_session,
             skip=skip,
             limit=limit,
@@ -84,7 +84,7 @@ class TestRolesScope:
         teacher = await make_user(test_db_session, role=UserRole.TEACHER)
         student = await make_user(test_db_session, role=UserRole.STUDENT)
 
-        response = await user_admin_service.list_staff(
+        response = await user_admin_service.list_staff_members(
             test_db_session,
             skip=0,
             limit=10,
@@ -114,7 +114,7 @@ class TestRolesScope:
             status=UserStatus.PENDING_ACTIVATION,
         )
 
-        response = await user_admin_service.list_staff(
+        response = await user_admin_service.list_staff_members(
             test_db_session,
             skip=0,
             limit=10,
