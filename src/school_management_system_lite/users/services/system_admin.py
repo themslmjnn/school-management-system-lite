@@ -414,9 +414,7 @@ async def deactivate_user_account(
 
     user.status = UserStatus.INACTIVE
 
-    user_session = await auth_session_repository.get_by_user_id(db_session, user.id)
-    if user_session is not None:
-        user_session.access_token_version += 1
+    await auth_session_repository.increment_access_token_version(db_session, user_id)
 
     subject, html_body = build_admin_account_deactivation_email()
 
@@ -434,7 +432,8 @@ async def deactivate_user_account(
 
     await delete_cache(
         redis_client,
-        UsersCacheKeys.detailed_response_key_admin(user_id),
+        UsersCacheKeys.student_detailed_response_key_admin(user_id),
+        UsersCacheKeys.staff_detailed_response_key_admin(user_id),
         UsersCacheKeys.detailed_response_key_staff(user_id),
     )
 
