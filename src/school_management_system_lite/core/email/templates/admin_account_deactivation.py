@@ -1,8 +1,3 @@
-from httpx import AsyncClient
-
-from school_management_system_lite.core.email.service import send_email
-
-
 def build_admin_account_deactivation_email() -> tuple[str, str]:
     subject = "Your SMS Lite account has been deactivated"
 
