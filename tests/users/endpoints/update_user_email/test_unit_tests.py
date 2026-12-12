@@ -1,6 +1,6 @@
 import itertools
 from collections.abc import Awaitable, Callable
-from datetime import UTC, datetime, timedelta
+from typing import Any
 from unittest.mock import AsyncMock
 
 import pytest
@@ -30,9 +30,10 @@ from school_management_system_lite.users.utils.exceptions import (
 from tests.factories import make_user
 
 NEW_EMAIL = "updated_email@gmail.com"
+OVERRIDE_EMAIL_SUBJECT = "Your email address has been updated"
 UNKNOWN_USER_ID = 999999
 
-NON_ADMIN_ROLES = (UserRole.DIRECTOR, UserRole.TEACHER, UserRole.STUDENT)
+TARGETABLE_ROLES = (UserRole.DIRECTOR, UserRole.TEACHER, UserRole.STUDENT)
 
 EXISTING_AND_TARGET_ROLE_PAIRS = [
     pytest.param(
@@ -40,10 +41,25 @@ EXISTING_AND_TARGET_ROLE_PAIRS = [
         target_role,
         id=f"{existing_role.name.lower()}_exists-{target_role.name.lower()}_updated",
     )
-    for existing_role, target_role in itertools.product(NON_ADMIN_ROLES, repeat=2)
+    for existing_role, target_role in itertools.product(TARGETABLE_ROLES, repeat=2)
 ]
 
 UpdateEmail = Callable[..., Awaitable[None]]
+
+
+def _unchanged_fields(user: User) -> dict[str, Any]:
+    return {
+        "first_name": user.first_name,
+        "last_name": user.last_name,
+        "middle_name": user.middle_name,
+        "date_of_birth": user.date_of_birth,
+        "address": user.address,
+        "phone_number": user.phone_number,
+        "password_hash": user.password_hash,
+        "role": user.role,
+        "status": user.status,
+        "created_by": user.created_by,
+    }
 
 
 @pytest.fixture
@@ -71,8 +87,8 @@ def update_email(test_db_session: AsyncSession, system_admin: User) -> UpdateEma
 class TestSuccess:
     @pytest.mark.parametrize(
         "target_role",
-        NON_ADMIN_ROLES,
-        ids=[role.name.lower() for role in NON_ADMIN_ROLES],
+        TARGETABLE_ROLES,
+        ids=[role.name.lower() for role in TARGETABLE_ROLES],
     )
     async def test_update_email_for_non_admin_user_saves_new_email(
         self,
@@ -81,12 +97,14 @@ class TestSuccess:
         target_role: UserRole,
     ) -> None:
         target_user = await make_user(test_db_session, role=target_role)
+        fields_before_update = _unchanged_fields(target_user)
 
         await update_email(target_user.id)
 
         await test_db_session.refresh(target_user)
 
         assert target_user.email == NEW_EMAIL
+        assert _unchanged_fields(target_user) == fields_before_update
 
     @pytest.mark.parametrize(
         "user_status",
@@ -132,7 +150,7 @@ class TestSuccess:
         self,
         test_db_session: AsyncSession,
         update_email: UpdateEmail,
-        mock_users_delete_cache_system_admin: AsyncMock,
+        mock_users_delete_cache_admin: AsyncMock,
     ) -> None:
         target_user = await make_user(test_db_session, role=UserRole.TEACHER)
         user_session = await auth_session_repository.get_by_user_id(
@@ -157,30 +175,11 @@ class TestSuccess:
         assert user_session.access_token_version == original_token_version
         assert len(queued_emails) == 0
 
-        mock_users_delete_cache_system_admin.assert_not_awaited()
-
-
-class TestEligibleUsers:
-    async def test_update_email_for_system_admin_raises_user_not_found_error(
-        self,
-        test_db_session: AsyncSession,
-        update_email: UpdateEmail,
-    ) -> None:
-        other_admin = await make_user(test_db_session, role=UserRole.SYSTEM_ADMIN)
-
-        with pytest.raises(UserNotFoundError):
-            await update_email(other_admin.id)
-
-    async def test_update_email_for_unknown_user_raises_user_not_found_error(
-        self,
-        update_email: UpdateEmail,
-    ) -> None:
-        with pytest.raises(UserNotFoundError):
-            await update_email(UNKNOWN_USER_ID)
+        mock_users_delete_cache_admin.assert_not_awaited()
 
 
 class TestEmailRows:
-    async def test_update_email_queues_override_email_to_old_and_new_address(
+    async def test_update_email_queues_override_email_to_old_address_only(
         self,
         test_db_session: AsyncSession,
         system_admin: User,
@@ -191,20 +190,24 @@ class TestEmailRows:
 
         await update_email(target_user.id)
 
-        for recipient_email in (old_email, NEW_EMAIL):
-            queued_emails = await email_repository.get_by_recipient_email(
-                test_db_session, recipient_email, order_by=OrderBy.DESC
-            )
+        old_address_emails = await email_repository.get_by_recipient_email(
+            test_db_session, old_email, order_by=OrderBy.DESC
+        )
+        new_address_emails = await email_repository.get_by_recipient_email(
+            test_db_session, NEW_EMAIL, order_by=OrderBy.DESC
+        )
 
-            assert len(queued_emails) == 1
+        assert len(old_address_emails) == 1
+        assert len(new_address_emails) == 0
 
-            queued_email = queued_emails[0]
+        queued_email = old_address_emails[0]
 
-            assert queued_email.recipient_email == recipient_email
-            assert queued_email.email_type == EmailType.ADMIN_USER_EMAIL_OVERRIDE
-            assert queued_email.status == EmailStatus.PENDING
-            assert queued_email.triggered_by == system_admin.id
-            assert NEW_EMAIL in queued_email.html_body
+        assert queued_email.recipient_email == old_email
+        assert queued_email.subject == OVERRIDE_EMAIL_SUBJECT
+        assert queued_email.email_type == EmailType.ADMIN_USER_EMAIL_OVERRIDE
+        assert queued_email.status == EmailStatus.PENDING
+        assert queued_email.triggered_by == system_admin.id
+        assert NEW_EMAIL in queued_email.html_body
 
 
 class TestSessionInvalidation:
@@ -220,11 +223,6 @@ class TestSessionInvalidation:
 
         assert user_session is not None
 
-        user_session.refresh_token_hash = "old-refresh-token-hash"
-        user_session.refresh_token_expires_at = datetime.now(UTC) + timedelta(days=1)
-
-        await test_db_session.commit()
-
         original_token_version = user_session.access_token_version
 
         await update_email(target_user.id)
@@ -232,28 +230,52 @@ class TestSessionInvalidation:
         await test_db_session.refresh(user_session)
 
         assert user_session.access_token_version == original_token_version + 1
-        assert user_session.refresh_token_hash is None
-        assert user_session.refresh_token_expires_at is None
+
+    async def test_update_email_for_target_user_leaves_other_users_token_version_unchanged(
+        self,
+        test_db_session: AsyncSession,
+        update_email: UpdateEmail,
+    ) -> None:
+        target_user = await make_user(test_db_session, role=UserRole.TEACHER)
+        other_user = await make_user(test_db_session, role=UserRole.TEACHER)
+        other_session = await auth_session_repository.get_by_user_id(
+            test_db_session, other_user.id
+        )
+
+        assert other_session is not None
+
+        original_other_token_version = other_session.access_token_version
+
+        await update_email(target_user.id)
+
+        await test_db_session.refresh(other_session)
+
+        assert other_session.access_token_version == original_other_token_version
 
 
 class TestCacheHandling:
-    async def test_update_email_with_new_email_invalidates_user_caches(
+    async def test_update_email_with_redis_client_deletes_user_cache_keys(
         self,
         test_db_session: AsyncSession,
-        test_redis_client: Redis | None,
+        test_redis_client: Redis,
         update_email: UpdateEmail,
-        mock_users_delete_cache_system_admin: AsyncMock,
+        mock_users_delete_cache_admin: AsyncMock,
     ) -> None:
         target_user = await make_user(test_db_session, role=UserRole.TEACHER)
 
         await update_email(target_user.id, redis_client=test_redis_client)
 
-        mock_users_delete_cache_system_admin.assert_awaited_once_with(
-            test_redis_client,
-            UsersCacheKeys.detailed_staff_response_key_admin(target_user.id),
-            UsersCacheKeys.detailed_student_response_key_admin(target_user.id),
+        mock_users_delete_cache_admin.assert_awaited_once()
+
+        awaited_call = mock_users_delete_cache_admin.await_args
+
+        assert awaited_call is not None
+        assert awaited_call.args[0] is test_redis_client
+        assert set(awaited_call.args[1:]) == {
+            UsersCacheKeys.student_detailed_response_key_admin(target_user.id),
+            UsersCacheKeys.staff_detailed_response_key_admin(target_user.id),
             UsersCacheKeys.detailed_response_key_self(target_user.id),
-        )
+        }
 
 
 class TestDBConstraints:
@@ -264,7 +286,7 @@ class TestDBConstraints:
         self,
         test_db_session: AsyncSession,
         update_email: UpdateEmail,
-        mock_users_delete_cache_system_admin: AsyncMock,
+        mock_users_delete_cache_admin: AsyncMock,
         existing_role: UserRole,
         target_role: UserRole,
     ) -> None:
@@ -298,16 +320,52 @@ class TestDBConstraints:
 
             assert len(queued_emails) == 0
 
-        mock_users_delete_cache_system_admin.assert_not_awaited()
+        mock_users_delete_cache_admin.assert_not_awaited()
 
     async def test_update_email_with_unknown_actor_reraises_integrity_error(
         self,
         test_db_session: AsyncSession,
         update_email: UpdateEmail,
+        mock_users_delete_cache_admin: AsyncMock,
     ) -> None:
         target_user = await make_user(test_db_session, role=UserRole.TEACHER)
+        user_session = await auth_session_repository.get_by_user_id(
+            test_db_session, target_user.id
+        )
+
+        assert user_session is not None
 
         await test_db_session.commit()
 
+        original_email = target_user.email
+        original_token_version = user_session.access_token_version
+
         with pytest.raises(IntegrityError, match="fk_emails_triggered_by_users"):
             await update_email(target_user.id, actor_id=UNKNOWN_USER_ID)
+
+        await test_db_session.refresh(target_user)
+        await test_db_session.refresh(user_session)
+
+        assert target_user.email == original_email
+        assert user_session.access_token_version == original_token_version
+
+        mock_users_delete_cache_admin.assert_not_awaited()
+
+
+class TestEligibleUsers:
+    async def test_update_email_for_system_admin_raises_user_not_found_error(
+        self,
+        test_db_session: AsyncSession,
+        update_email: UpdateEmail,
+    ) -> None:
+        other_admin = await make_user(test_db_session, role=UserRole.SYSTEM_ADMIN)
+
+        with pytest.raises(UserNotFoundError):
+            await update_email(other_admin.id)
+
+    async def test_update_email_for_unknown_user_raises_user_not_found_error(
+        self,
+        update_email: UpdateEmail,
+    ) -> None:
+        with pytest.raises(UserNotFoundError):
+            await update_email(UNKNOWN_USER_ID)

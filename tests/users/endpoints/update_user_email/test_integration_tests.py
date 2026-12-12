@@ -6,20 +6,36 @@ from httpx import AsyncClient
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from school_management_system_lite.auth.repositories import (
+    session as auth_session_repository,
+)
+from school_management_system_lite.auth.utils.exceptions import (
+    InvalidAccessTokenError,
+)
 from school_management_system_lite.core.enums import OrderBy
+from school_management_system_lite.core.exceptions.exceptions import (
+    AccessDeniedError,
+)
 from school_management_system_lite.core.redis.cache_keys import UsersCacheKeys
 from school_management_system_lite.emails import repository as email_repository
+from school_management_system_lite.emails.enums import EmailStatus, EmailType
 from school_management_system_lite.users.models.user import User
 from school_management_system_lite.users.utils.enums import UserRole
+from school_management_system_lite.users.utils.exceptions import (
+    EmailAlreadyTakenError,
+    UserNotFoundError,
+)
 from tests.factories import make_user
 from tests.helpers import make_auth_header
 
 pytestmark = pytest.mark.usefixtures("test_redis_client")
 
 NEW_EMAIL = "updated_email@gmail.com"
+OVERRIDE_EMAIL_SUBJECT = "Your email address has been updated"
 UNKNOWN_USER_ID = 999999
 
 NON_ADMIN_ROLES = (UserRole.DIRECTOR, UserRole.TEACHER, UserRole.STUDENT)
+TARGETABLE_ROLES = (UserRole.DIRECTOR, UserRole.TEACHER, UserRole.STUDENT)
 
 EXISTING_AND_TARGET_ROLE_PAIRS = [
     pytest.param(
@@ -27,7 +43,7 @@ EXISTING_AND_TARGET_ROLE_PAIRS = [
         target_role,
         id=f"{existing_role.name.lower()}_exists-{target_role.name.lower()}_updated",
     )
-    for existing_role, target_role in itertools.product(NON_ADMIN_ROLES, repeat=2)
+    for existing_role, target_role in itertools.product(TARGETABLE_ROLES, repeat=2)
 ]
 
 
@@ -53,7 +69,9 @@ class TestSuccess:
 
         assert target_user.email == NEW_EMAIL
 
-    async def test_update_email_as_system_admin_records_admin_on_queued_emails(
+
+class TestEmailRows:
+    async def test_update_email_as_system_admin_queues_override_email_to_old_address_only(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
@@ -77,43 +95,21 @@ class TestSuccess:
         new_address_emails = await email_repository.get_by_recipient_email(
             test_db_session, NEW_EMAIL, order_by=OrderBy.DESC
         )
-        triggered_by_ids = [
-            queued_email.triggered_by
-            for queued_email in [*old_address_emails, *new_address_emails]
-        ]
 
-        assert triggered_by_ids == [system_admin.id, system_admin.id]
+        assert len(old_address_emails) == 1
+        assert len(new_address_emails) == 0
 
-    async def test_update_email_with_redis_available_deletes_user_cache_keys(
-        self,
-        test_db_session: AsyncSession,
-        test_redis_client: Redis | None,
-        integration_client: AsyncClient,
-        system_admin: User,
-    ) -> None:
-        if test_redis_client is None:
-            pytest.skip("Redis is not available")
+        queued_email = old_address_emails[0]
 
-        target_user = await make_user(test_db_session, role=UserRole.TEACHER)
-        admin_headers = await make_auth_header(test_db_session, system_admin)
-        cache_keys = (
-            UsersCacheKeys.detailed_staff_response_key_admin(target_user.id),
-            UsersCacheKeys.detailed_student_response_key_admin(target_user.id),
-            UsersCacheKeys.detailed_response_key_self(target_user.id),
-        )
+        assert queued_email.recipient_email == old_email
+        assert queued_email.subject == OVERRIDE_EMAIL_SUBJECT
+        assert queued_email.email_type == EmailType.ADMIN_USER_EMAIL_OVERRIDE
+        assert queued_email.status == EmailStatus.PENDING
+        assert queued_email.triggered_by == system_admin.id
+        assert NEW_EMAIL in queued_email.html_body
 
-        for cache_key in cache_keys:
-            await test_redis_client.set(cache_key, "cached-response")
 
-        response = await integration_client.patch(
-            f"/admin/users/{target_user.id}/email",
-            headers=admin_headers,
-            json={"email": NEW_EMAIL},
-        )
-
-        assert response.status_code == status.HTTP_204_NO_CONTENT
-        assert await test_redis_client.exists(*cache_keys) == 0
-
+class TestSessionInvalidation:
     async def test_update_email_with_target_old_access_token_returns_401(
         self,
         test_db_session: AsyncSession,
@@ -143,6 +139,39 @@ class TestSuccess:
         )
 
         assert response_after_update.status_code == status.HTTP_401_UNAUTHORIZED
+        assert (
+            response_after_update.json()["error_code"]
+            == InvalidAccessTokenError.error_code
+        )
+
+
+class TestCacheHandling:
+    async def test_update_email_with_redis_client_deletes_user_cache_keys(
+        self,
+        test_db_session: AsyncSession,
+        test_redis_client: Redis,
+        integration_client: AsyncClient,
+        system_admin: User,
+    ) -> None:
+        target_user = await make_user(test_db_session, role=UserRole.TEACHER)
+        admin_headers = await make_auth_header(test_db_session, system_admin)
+        cache_keys = (
+            UsersCacheKeys.student_detailed_response_key_admin(target_user.id),
+            UsersCacheKeys.staff_detailed_response_key_admin(target_user.id),
+            UsersCacheKeys.detailed_response_key_self(target_user.id),
+        )
+
+        for cache_key in cache_keys:
+            await test_redis_client.set(cache_key, "cached-response")
+
+        response = await integration_client.patch(
+            f"/admin/users/{target_user.id}/email",
+            headers=admin_headers,
+            json={"email": NEW_EMAIL},
+        )
+
+        assert response.status_code == status.HTTP_204_NO_CONTENT
+        assert await test_redis_client.exists(*cache_keys) == 0
 
 
 class TestAuth:
@@ -155,6 +184,7 @@ class TestAuth:
         )
 
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
+        assert response.json()["error_code"] == InvalidAccessTokenError.error_code
 
     @pytest.mark.parametrize(
         "caller_role",
@@ -177,6 +207,65 @@ class TestAuth:
         )
 
         assert response.status_code == status.HTTP_403_FORBIDDEN
+        assert response.json()["error_code"] == AccessDeniedError.error_code
+
+
+class TestDBConstraints:
+    @pytest.mark.parametrize(
+        ["existing_role", "target_role"], EXISTING_AND_TARGET_ROLE_PAIRS
+    )
+    async def test_update_email_with_taken_email_returns_409(
+        self,
+        test_db_session: AsyncSession,
+        integration_client: AsyncClient,
+        system_admin: User,
+        existing_role: UserRole,
+        target_role: UserRole,
+    ) -> None:
+        existing_user = await make_user(test_db_session, role=existing_role)
+        target_user = await make_user(test_db_session, role=target_role)
+        admin_headers = await make_auth_header(test_db_session, system_admin)
+
+        await test_db_session.commit()
+
+        original_email = target_user.email
+
+        response = await integration_client.patch(
+            f"/admin/users/{target_user.id}/email",
+            headers=admin_headers,
+            json={"email": existing_user.email},
+        )
+
+        assert response.status_code == status.HTTP_409_CONFLICT
+        assert response.json()["error_code"] == EmailAlreadyTakenError.error_code
+
+        await test_db_session.refresh(target_user)
+
+        assert target_user.email == original_email
+
+
+class TestFailureHandling:
+    async def test_update_email_without_redis_returns_204_and_saves_email(
+        self,
+        test_db_session: AsyncSession,
+        integration_client: AsyncClient,
+        system_admin: User,
+        no_redis: None,
+    ) -> None:
+        target_user = await make_user(test_db_session, role=UserRole.TEACHER)
+        admin_headers = await make_auth_header(test_db_session, system_admin)
+
+        response = await integration_client.patch(
+            f"/admin/users/{target_user.id}/email",
+            headers=admin_headers,
+            json={"email": NEW_EMAIL},
+        )
+
+        assert response.status_code == status.HTTP_204_NO_CONTENT
+
+        await test_db_session.refresh(target_user)
+
+        assert target_user.email == NEW_EMAIL
 
 
 class TestEligibleUsers:
@@ -196,6 +285,7 @@ class TestEligibleUsers:
         )
 
         assert response.status_code == status.HTTP_404_NOT_FOUND
+        assert response.json()["error_code"] == UserNotFoundError.error_code
 
     async def test_update_email_for_unknown_user_returns_404(
         self,
@@ -212,6 +302,7 @@ class TestEligibleUsers:
         )
 
         assert response.status_code == status.HTTP_404_NOT_FOUND
+        assert response.json()["error_code"] == UserNotFoundError.error_code
 
 
 class TestPathValidation:
@@ -242,36 +333,3 @@ class TestPathValidation:
         assert response_body["error_code"] == "VALIDATION_ERROR"
         assert response_body["detail"] == "Request validation failed"
         assert response_body["errors"][0]["field"] == "path -> user_id"
-
-
-class TestDBConstraints:
-    @pytest.mark.parametrize(
-        ["existing_role", "target_role"], EXISTING_AND_TARGET_ROLE_PAIRS
-    )
-    async def test_update_email_with_taken_email_returns_409(
-        self,
-        test_db_session: AsyncSession,
-        integration_client: AsyncClient,
-        system_admin: User,
-        existing_role: UserRole,
-        target_role: UserRole,
-    ) -> None:
-        existing_user = await make_user(test_db_session, role=existing_role)
-        target_user = await make_user(test_db_session, role=target_role)
-        admin_headers = await make_auth_header(test_db_session, system_admin)
-
-        await test_db_session.commit()
-
-        original_email = target_user.email
-
-        response = await integration_client.patch(
-            f"/admin/users/{target_user.id}/email",
-            headers=admin_headers,
-            json={"email": existing_user.email},
-        )
-
-        assert response.status_code == status.HTTP_409_CONFLICT
-
-        await test_db_session.refresh(target_user)
-
-        assert target_user.email == original_email
