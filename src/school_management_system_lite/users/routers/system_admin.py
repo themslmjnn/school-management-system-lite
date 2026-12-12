@@ -50,7 +50,7 @@ async def create_user(
     status_code=status.HTTP_200_OK,
 )
 @limiter.limit("15/minute", key_func=get_user_identifier)
-async def list_staff(
+async def list_staff_members(
     request: Request,
     response: Response,
     db_session: db_session_dep,
@@ -60,7 +60,7 @@ async def list_staff(
     sort_by: UserSortField = UserSortField.CREATED_AT,
     order: OrderBy = OrderBy.DESC,
 ):
-    return await user_admin_service.list_staff(
+    return await user_admin_service.list_staff_members(
         db_session, pagination.skip, pagination.limit, filters, sort_by, order
     )
 

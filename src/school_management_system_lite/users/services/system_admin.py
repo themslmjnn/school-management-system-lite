@@ -137,7 +137,7 @@ async def create_user(
     return user
 
 
-async def list_staff(
+async def list_staff_members(
     db_session: AsyncSession,
     skip: int,
     limit: int,
