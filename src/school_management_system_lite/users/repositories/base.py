@@ -14,9 +14,11 @@ from school_management_system_lite.users.utils.enums import UserRole, UserSortFi
 
 async def get_by_id(
     db_session: AsyncSession,
+    *,
     user_id: int,
     excluded_roles: frozenset[UserRole] | None = None,
     allowed_roles: frozenset[UserRole] | None = None,
+    lock_row: bool = False,
 ) -> User | None:
     stmt = select(User).where(User.id == user_id)
 
@@ -24,6 +26,9 @@ async def get_by_id(
         stmt = stmt.where(User.role.not_in(excluded_roles))
     if allowed_roles is not None:
         stmt = stmt.where(User.role.in_(allowed_roles))
+
+    if lock_row:
+        stmt = stmt.with_for_update()
 
     result = await db_session.execute(stmt)
 
