@@ -48,7 +48,7 @@ class TestSuccess:
     ) -> None:
         staff = await make_user(test_db_session, role=role, status=staff_status)
 
-        response = await user_admin_service.get_staff(test_db_session, None, staff.id)
+        response = await user_admin_service.get_staff_member(test_db_session, None, staff.id)
 
         assert response.id == staff.id
         assert response.first_name == staff.first_name
@@ -73,7 +73,7 @@ class TestCaching:
     ) -> None:
         cache_key = UsersCacheKeys.staff_detailed_response_key_admin(teacher.id)
 
-        response = await user_admin_service.get_staff(
+        response = await user_admin_service.get_staff_member(
             test_db_session, test_redis_client, teacher.id
         )
 
@@ -102,7 +102,7 @@ class TestCaching:
             ex=CACHE_TTL_SECONDS,
         )
 
-        response = await user_admin_service.get_staff(
+        response = await user_admin_service.get_staff_member(
             test_db_session, test_redis_client, teacher.id
         )
 
@@ -127,7 +127,7 @@ class TestCaching:
         )
 
         with pytest.raises(UserNotFoundError):
-            await user_admin_service.get_staff(
+            await user_admin_service.get_staff_member(
                 test_db_session, test_redis_client, student.id
             )
 
@@ -140,7 +140,7 @@ class TestCaching:
         cache_key = UsersCacheKeys.staff_detailed_response_key_admin(student.id)
 
         with pytest.raises(UserNotFoundError):
-            await user_admin_service.get_staff(
+            await user_admin_service.get_staff_member(
                 test_db_session, test_redis_client, student.id
             )
 
@@ -161,11 +161,11 @@ class TestRolesScope:
         non_staff_user = await make_user(test_db_session, role=role)
 
         with pytest.raises(UserNotFoundError):
-            await user_admin_service.get_staff(test_db_session, None, non_staff_user.id)
+            await user_admin_service.get_staff_member(test_db_session, None, non_staff_user.id)
 
     async def test_get_staff_unknown_id_raises_user_not_found(
         self,
         test_db_session: AsyncSession,
     ) -> None:
         with pytest.raises(UserNotFoundError):
-            await user_admin_service.get_staff(test_db_session, None, UNKNOWN_USER_ID)
+            await user_admin_service.get_staff_member(test_db_session, None, UNKNOWN_USER_ID)
