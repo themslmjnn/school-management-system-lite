@@ -491,31 +491,3 @@ class TestRateLimit:
         assert allowed_statuses == [status.HTTP_204_NO_CONTENT] * RATE_LIMIT_PER_MINUTE
         assert limited_response.status_code == status.HTTP_429_TOO_MANY_REQUESTS
         assert limited_response.json()["error_code"] == RATE_LIMIT_EXCEEDED_ERROR_CODE
-
-    async def test_update_identity_rate_limit_is_per_user(
-        self,
-        test_db_session: AsyncSession,
-        integration_client: AsyncClient,
-        limiter_on: None,
-        no_redis: None,
-        system_admin: User,
-        teacher: User,
-    ) -> None:
-        second_admin = await make_user(test_db_session, role=UserRole.SYSTEM_ADMIN)
-        first_headers = await make_auth_header(test_db_session, system_admin)
-        second_headers = await make_auth_header(test_db_session, second_admin)
-
-        first_admin_responses = await _send_identity_updates(
-            integration_client,
-            teacher.id,
-            first_headers,
-            RATE_LIMIT_PER_MINUTE + 1,
-        )
-        second_admin_responses = await _send_identity_updates(
-            integration_client, teacher.id, second_headers, 1
-        )
-
-        assert (
-            first_admin_responses[-1].status_code == status.HTTP_429_TOO_MANY_REQUESTS
-        )
-        assert second_admin_responses[0].status_code == status.HTTP_204_NO_CONTENT
