@@ -52,7 +52,7 @@ async def get_my_profile(
     if cached_value is not None:
         return user_schemas_shared.UserSelfResponseDetailed.model_validate(cached_value)
 
-    user = await user_base_repository.get_by_id(db_session, user_id)
+    user = await user_base_repository.get_by_id(db_session, user_id=user_id)
     if user is None:
         raise user_exceptions.UserNotFoundError()
 
