@@ -145,13 +145,13 @@ class TestSuccess:
         assert response.status_code == status.HTTP_201_CREATED
 
         created_user = await user_base_repository.get_by_id(
-            test_db_session, response.json()["id"]
+            test_db_session, user_id=response.json()["id"]
         )
 
         assert created_user is not None
         assert created_user.created_by == system_admin.id
 
-    async def test_create_user_without_optional_fields_returns_201_with_null_values(
+    async def test_create_user_payload_without_optional_fields_returns_201_with_null_values(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
@@ -177,7 +177,7 @@ class TestSuccess:
 
 
 class TestAuth:
-    async def test_create_user_without_token_returns_401_and_creates_nothing(
+    async def test_create_user_without_access_token_returns_401_and_creates_nothing(
         self, test_db_session: AsyncSession, integration_client: AsyncClient
     ) -> None:
         payload = make_create_user_payload()
@@ -198,7 +198,7 @@ class TestAuth:
         assert response.json()["error_code"] == InvalidAccessTokenError.error_code
         assert row_counts_after == row_counts_before
 
-    async def test_create_user_with_malformed_token_returns_401_and_creates_nothing(
+    async def test_create_user_malformed_access_token_returns_401_and_creates_nothing(
         self, test_db_session: AsyncSession, integration_client: AsyncClient
     ) -> None:
         payload = make_create_user_payload()
@@ -223,7 +223,7 @@ class TestAuth:
     @pytest.mark.parametrize(
         "role", NON_ADMIN_ROLES, ids=[role.name.lower() for role in NON_ADMIN_ROLES]
     )
-    async def test_create_user_non_admin_role_returns_403_and_creates_nothing(
+    async def test_create_user_non_system_admin_role_returns_403_and_creates_nothing(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
@@ -297,7 +297,7 @@ class TestDBConstraints:
         ["duplicated_field", "to_formatted_variant", "expected_error_code"],
         FORMATTED_DUPLICATE_CASES,
     )
-    async def test_create_user_duplicate_with_formatting_difference_returns_409(
+    async def test_create_user_duplicate_value_with_formatting_difference_returns_409(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
@@ -359,7 +359,7 @@ class TestFailureHandling:
 
 
 class TestRoleRestrictions:
-    async def test_create_user_system_admin_role_returns_422_and_creates_nothing(
+    async def test_create_user_payload_system_admin_role_returns_422_and_creates_nothing(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,

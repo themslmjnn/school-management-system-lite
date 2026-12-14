@@ -87,7 +87,7 @@ class TestSuccess:
         assert created_user.created_at is not None
         assert created_user.updated_at is not None
 
-    async def test_create_user_without_optional_fields_persists_them_as_none(
+    async def test_create_user_payload_without_optional_fields_persists_them_as_none(
         self, test_db_session: AsyncSession, system_admin: User
     ) -> None:
         payload = make_create_user_payload(middle_name=None, address=None)
@@ -128,7 +128,7 @@ class TestUserActivationRow:
             <= time_after_call + expiry_window
         )
 
-    async def test_create_user_valid_payload_email_link_token_matches_stored_hash(
+    async def test_create_user_activation_token_in_email_matches_stored_hash(
         self, test_db_session: AsyncSession, system_admin: User
     ) -> None:
         payload = make_create_user_payload()
