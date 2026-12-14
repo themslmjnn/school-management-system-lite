@@ -1,3 +1,5 @@
+<a id="top"></a>
+
 # Update user identity / Изменение персональных данных пользователя
 
 **Choose a language / Выберите язык:**
@@ -15,7 +17,7 @@
 
 ## What it does
 
-Lets a **system admin** correct a person's personal details: name, phone number, and home address. Only the details the admin sends are changed. Everything else stays as it was. The person is notified by email that an administrator changed their details.
+Lets a **system admin** update a person's personal details: name, phone number, and home address. Only the details the admin sends are changed. Everything else stays as it was. The person is notified by email that an administrator changed their details.
 
 ## Who can use it
 
@@ -68,8 +70,8 @@ This email is a simple "fire and forget" notification. It is not placed in the e
 
 | Situation | Result |
 |---|---|
-| Not logged in, or the login has expired or is invalid | Refused (access denied) |
-| Logged in, but not as a system admin | Refused (not allowed) |
+| Not logged in, or the login has expired or is invalid | Refused (unauthorised) |
+| Logged in, but not as a system admin | Refused (access denied) |
 | The user doesn't exist, or is a system admin | Refused (user not found) |
 | A value is badly formatted, a field that can't be cleared is sent as empty, or an unknown field (such as email or role) is sent | Refused, with a message saying which field is wrong |
 | The user ID in the address is not a whole number from 1 to 2147483647 | Refused, with a message about the ID |
@@ -92,7 +94,7 @@ In every refused case, nothing is changed and no email is sent.
 - **Simultaneous edits.** If two admins change the same field of the same user at the same moment, the last save wins. Changes to different fields don't overwrite each other.
 - **System admin accounts can't be edited** with this function.
 
-[Back to top / Наверх](#update-user-identiy--изменение-персональных-данных-пользователя-пользователя)
+[Back to top / Наверх](#top)
 
 ---
 
@@ -181,4 +183,4 @@ In every refused case, nothing is changed and no email is sent.
 - **Одновременное редактирование.** Если два администратора одновременно меняют одно и то же поле одного пользователя, сохранится последнее изменение. Изменения разных полей друг друга не затирают.
 - **Аккаунты системных администраторов** этой функцией изменить нельзя.
 
-[Back to top / Наверх](#update-user-identiy--изменение-персональных-данных-пользователя-пользователя)
+[Back to top / Наверх](#top)
