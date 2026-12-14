@@ -29,6 +29,7 @@ pytestmark = pytest.mark.usefixtures("test_redis_client")
 
 NEW_EMAIL = "updated_email@gmail.com"
 OVERRIDE_EMAIL_SUBJECT = "Your email address has been updated"
+
 UNKNOWN_USER_ID = 999999
 
 NON_ADMIN_ROLES = (UserRole.DIRECTOR, UserRole.TEACHER, UserRole.STUDENT)
@@ -172,7 +173,7 @@ class TestCacheHandling:
 
 
 class TestAuth:
-    async def test_update_email_without_token_returns_401(
+    async def test_update_email_without_access_token_returns_401(
         self, integration_client: AsyncClient
     ) -> None:
         response = await integration_client.patch(

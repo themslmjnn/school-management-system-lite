@@ -31,6 +31,7 @@ from tests.factories import make_user
 
 NEW_EMAIL = "updated_email@gmail.com"
 OVERRIDE_EMAIL_SUBJECT = "Your email address has been updated"
+
 UNKNOWN_USER_ID = 999999
 
 TARGETABLE_ROLES = (UserRole.DIRECTOR, UserRole.TEACHER, UserRole.STUDENT)
@@ -211,7 +212,7 @@ class TestEmailRows:
 
 
 class TestSessionInvalidation:
-    async def test_update_email_for_user_with_session_invalidates_tokens(
+    async def test_update_email_for_user_with_session_invalidates_access_token(
         self,
         test_db_session: AsyncSession,
         update_email: UpdateEmail,
@@ -231,7 +232,7 @@ class TestSessionInvalidation:
 
         assert user_session.access_token_version == original_token_version + 1
 
-    async def test_update_email_for_target_user_leaves_other_users_token_version_unchanged(
+    async def test_update_email_for_target_user_leaves_other_users_access_token_version_unchanged(
         self,
         test_db_session: AsyncSession,
         update_email: UpdateEmail,
@@ -322,6 +323,8 @@ class TestDBConstraints:
 
         mock_users_delete_cache_admin.assert_not_awaited()
 
+
+class TestFailureHandling:
     async def test_update_email_with_unknown_actor_reraises_integrity_error(
         self,
         test_db_session: AsyncSession,
