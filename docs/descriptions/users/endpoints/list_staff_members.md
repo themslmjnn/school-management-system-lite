@@ -74,7 +74,7 @@ If nobody matches, the admin gets an empty list with a total of 0. This is not a
 |---|---|
 | Not logged in, or the login has expired or is invalid | Refused (unauthorised) |
 | Logged in, but not as a system admin | Refused (access denied) |
-| A filter is too short/too long or only spaces; the sort field or order is not one of the allowed values; skip or limit is outside its range | Refused, with a message saying which parameter is wrong |
+| A filter is too short/long or only spaces; the sort field or order is not one of the allowed values; skip or limit is outside its range | Refused, with a message saying which parameter is wrong |
 | The admin has sent too many requests too quickly (more than 15 in one minute) | Refused, and they must wait before trying again |
 | An unexpected system problem | A general error. No technical details are shown to the user |
 
@@ -121,7 +121,7 @@ If nobody matches, the admin gets an empty list with a total of 0. This is not a
 | Номер телефона | Показывает только сотрудников, у которых номер телефона содержит этот текст |
 | Email | Показывает только сотрудников, у которых email содержит этот текст |
 | Сортировка (sort by) | Сортирует по дате создания (по умолчанию), имени, фамилии или статусу |
-| Порядок (order) | Сортирует по возрастанию или убыванию (по умолчанию)
+| Порядок (order) | Сортирует по возрастанию или убыванию (по умолчанию) |
 | Пропустить (skip) | Сколько результатов пропустить, от 0 до 1 000 (по умолчанию 0) |
 | Количество (limit) | Сколько результатов вернуть, от 1 до 100 (по умолчанию 10) |
 
