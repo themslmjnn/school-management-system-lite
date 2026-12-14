@@ -122,6 +122,6 @@ def build_admin_email_override_email(new_email: str) -> tuple[str, str]:
             </div>
         </body>
         </html>
-    """  # noqa: F821
+    """
 
     return subject, html_body

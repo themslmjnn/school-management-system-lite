@@ -69,7 +69,7 @@ def _make_failing_redis_client() -> AsyncMock:
 
 class TestSuccess:
     @pytest.mark.parametrize(("role", "target_status"), ELIGIBLE_USERS)
-    async def test_deactivate_account_of_eligible_user_sets_status_inactive(
+    async def test_deactivate_user_account_of_eligible_user_sets_status_inactive(
         self,
         test_db_session: AsyncSession,
         system_admin: User,
@@ -91,7 +91,7 @@ class TestSuccess:
 
 
 class TestEmailRow:
-    async def test_deactivate_account_of_active_user_queues_deactivation_email(
+    async def test_deactivate_user_account_of_active_user_queues_deactivation_email(
         self,
         test_db_session: AsyncSession,
         system_admin: User,
@@ -122,7 +122,7 @@ class TestEmailRow:
 
 
 class TestSessionInvalidation:
-    async def test_deactivate_account_of_active_user_increments_token_version(
+    async def test_deactivate_user_account_of_active_user_increments_token_version(
         self,
         test_db_session: AsyncSession,
         system_admin: User,
@@ -143,7 +143,7 @@ class TestSessionInvalidation:
 
 
 class TestCacheHandling:
-    async def test_deactivate_account_of_active_user_deletes_admin_and_staff_keys(
+    async def test_deactivate_user_account_of_active_user_deletes_admin_and_staff_keys(
         self,
         test_db_session: AsyncSession,
         test_redis_client: Redis,
@@ -160,7 +160,7 @@ class TestCacheHandling:
 
         assert await test_redis_client.exists(*cache_keys) == 0
 
-    async def test_deactivate_account_of_active_user_keeps_self_and_other_user_keys(
+    async def test_deactivate_user_account_of_active_user_keeps_self_and_other_user_keys(
         self,
         test_db_session: AsyncSession,
         test_redis_client: Redis,
@@ -185,7 +185,7 @@ class TestCacheHandling:
     @pytest.mark.parametrize(
         ("target_status", "expected_exception"), INELIGIBLE_STATUSES
     )
-    async def test_deactivate_account_of_ineligible_user_keeps_cache_keys(
+    async def test_deactivate_user_account_of_ineligible_user_keeps_cache_keys(
         self,
         test_db_session: AsyncSession,
         test_redis_client: Redis,
@@ -207,7 +207,7 @@ class TestCacheHandling:
 
 
 class TestFailureHandling:
-    async def test_deactivate_account_with_failed_commit_keeps_cache_keys(
+    async def test_deactivate_user_account_with_failed_commit_keeps_cache_keys(
         self,
         test_db_session: AsyncSession,
         test_redis_client: Redis,
@@ -230,7 +230,7 @@ class TestFailureHandling:
 
         assert await test_redis_client.exists(*cache_keys) == len(cache_keys)
 
-    async def test_deactivate_account_with_failing_redis_persists_status(
+    async def test_deactivate_user_account_with_failing_redis_persists_status(
         self,
         test_db_session: AsyncSession,
         system_admin: User,
@@ -249,7 +249,7 @@ class TestFailureHandling:
 
 
 class TestEligibleUsers:
-    async def test_deactivate_account_of_own_admin_raises_not_found(
+    async def test_deactivate_user_account_of_own_admin_raises_not_found(
         self,
         test_db_session: AsyncSession,
         system_admin: User,
@@ -268,7 +268,7 @@ class TestEligibleUsers:
         assert system_admin.status == UserStatus.ACTIVE
         assert len(queued_emails) == 0
 
-    async def test_deactivate_account_of_another_admin_raises_not_found(
+    async def test_deactivate_user_account_of_another_admin_raises_not_found(
         self,
         test_db_session: AsyncSession,
         system_admin: User,
@@ -289,7 +289,7 @@ class TestEligibleUsers:
         assert other_admin.status == UserStatus.ACTIVE
         assert len(queued_emails) == 0
 
-    async def test_deactivate_account_of_unknown_user_raises_not_found(
+    async def test_deactivate_user_account_of_unknown_user_raises_not_found(
         self,
         test_db_session: AsyncSession,
         system_admin: User,
@@ -304,7 +304,7 @@ class TestEligibleStatuses:
     @pytest.mark.parametrize(
         ("target_status", "expected_exception"), INELIGIBLE_STATUSES
     )
-    async def test_deactivate_account_of_ineligible_user_raises_and_changes_nothing(
+    async def test_deactivate_user_account_of_ineligible_user_raises_and_changes_nothing(
         self,
         test_db_session: AsyncSession,
         system_admin: User,
