@@ -1,3 +1,5 @@
+<a id="top"></a>
+
 # Get student / Получить ученика
 
 **Choose a language / Выберите язык:**
@@ -10,6 +12,8 @@
 <a id="english"></a>
 
 # Get student (English)
+
+[Switch to Russian / Перейти на русский](#russian)
 
 ## What it does
 
@@ -38,7 +42,7 @@ Only the student's ID, which is part of the address of the request. It must be a
 | Email address | |
 | Date and time the account was created | |
 
-The response never includes a password or any password data.
+The response never includes a password or any login credentials.
 
 The student can have **any** status: pending activation, active, inactive, expelled, withdrawn, or graduated. This function does not hide students based on their status.
 
@@ -56,11 +60,11 @@ If the cache is unavailable, the system quietly reads from the database instead.
 
 | Situation | Result |
 |---|---|
-| Not logged in, or the login has expired or is invalid | Refused (access denied) |
-| Logged in, but not as a system admin | Refused (not allowed) |
+| Not logged in, or the login has expired or is invalid | Refused (unauthorised) |
+| Logged in, but not as a system admin | Refused (access denied) |
 | The ID is not a whole number from 1 to 2,147,483,647 | Refused, with a message saying the ID is invalid |
-| No user has this ID | Refused (user not found) |
-| A user with this ID exists, but is not a student (admin, director, or teacher) | Refused (user not found) |
+| No user has this ID | Refused (a custom error is returned) |
+| A user with this ID exists, but is not a student (admin, director, or teacher) | Refused (a custom error is returned) |
 | The admin has sent too many requests too quickly (more than 10 in one minute) | Refused, and they must wait before trying again |
 | An unexpected system problem | A general error, with no technical details shown to the user |
 
@@ -75,9 +79,8 @@ A non-student user and a missing user give exactly the same answer. This functio
 ## Limitations and trade-offs
 
 - **Data can be up to 15 minutes old if it was changed outside the system's own functions.** The saved copy is deleted when data is changed through the system, but a direct edit in the database does not delete it. In that case the admin could see old data until the copy expires.
-- **Profile only.** The response does not include the student's group, subject enrollments, or the admin who created the account. Those are available through other functions.
 
-[Back to top / Наверх](#get-student--получить-ученика)
+[Back to top / Наверх](#top)
 
 ---
 
@@ -151,6 +154,5 @@ A non-student user and a missing user give exactly the same answer. This functio
 ## Ограничения
 
 - **Данные могут устареть на срок до 15 минут, если их изменили в обход функций системы.** Сохранённая копия удаляется при изменении данных через систему, но при правке прямо в базе данных она не удаляется. Тогда администратор может видеть старые данные, пока копия не истечёт.
-- **Только профиль.** В ответе нет группы ученика, записей на предметы и сведений о том, какой администратор создал аккаунт. Это можно получить другими функциями.
 
-[Back to top / Наверх](#get-student--получить-ученика)
+[Back to top / Наверх](#top)
