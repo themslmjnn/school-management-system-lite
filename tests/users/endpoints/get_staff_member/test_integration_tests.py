@@ -16,9 +16,11 @@ from tests.helpers import make_auth_header
 
 UNKNOWN_USER_ID = 999999
 MAX_USER_ID = 2147483647
+
 CHANGED_FIRST_NAME = "Changed-Firstname"
 
 VALIDATION_ERROR_CODE = "VALIDATION_ERROR"
+
 RATE_LIMIT_EXCEEDED_ERROR_CODE = "RATE_LIMIT_EXCEEDED"
 RATE_LIMIT_PER_MINUTE = 10
 
@@ -33,7 +35,7 @@ class TestSuccess:
         STAFF_ROLES,
         ids=[role.value for role in STAFF_ROLES],
     )
-    async def test_get_staff_existing_staff_returns_200_with_details(
+    async def test_get_staff_member_existing_staff_returns_200_with_details(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
@@ -69,7 +71,7 @@ class TestSuccess:
 
 
 class TestCaching:
-    async def test_get_staff_repeated_request_returns_cached_response(
+    async def test_get_staff_member_repeated_request_returns_cached_response(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
@@ -95,7 +97,7 @@ class TestCaching:
 
 
 class TestAuth:
-    async def test_get_staff_without_token_returns_401(
+    async def test_get_staff_member_without_access_token_returns_401(
         self, integration_client: AsyncClient
     ) -> None:
         response = await integration_client.get(f"/admin/users/staff/{UNKNOWN_USER_ID}")
@@ -111,7 +113,7 @@ class TestAuth:
         NON_ADMIN_ROLES,
         ids=[role.value for role in NON_ADMIN_ROLES],
     )
-    async def test_get_staff_non_admin_caller_returns_403(
+    async def test_get_staff_member_non_admin_caller_returns_403(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
@@ -134,7 +136,7 @@ class TestRolesScope:
         NON_STAFF_ROLES,
         ids=[role.value for role in NON_STAFF_ROLES],
     )
-    async def test_get_staff_non_staff_target_returns_404(
+    async def test_get_staff_member_non_staff_target_returns_404(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
@@ -157,7 +159,7 @@ class TestRolesScope:
         [UNKNOWN_USER_ID, MAX_USER_ID],
         ids=["unknown_id", "upper_id_limit"],
     )
-    async def test_get_staff_unknown_id_returns_404(
+    async def test_get_staff_member_unknown_id_returns_404(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
@@ -181,7 +183,7 @@ class TestPathValidation:
         ["0", "-1", str(MAX_USER_ID + 1), "abc"],
         ids=["zero", "negative", "above_upper_limit", "not_an_integer"],
     )
-    async def test_get_staff_invalid_user_id_returns_422(
+    async def test_get_staff_member_invalid_user_id_returns_422(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
@@ -199,7 +201,7 @@ class TestPathValidation:
 
 
 class TestRateLimit:
-    async def test_get_staff_eleventh_request_within_minute_returns_429(
+    async def test_get_staff_member_eleventh_request_within_minute_returns_429(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,

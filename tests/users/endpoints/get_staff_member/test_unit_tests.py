@@ -17,11 +17,13 @@ from school_management_system_lite.users.utils.exceptions import UserNotFoundErr
 from tests.factories import make_user
 
 UNKNOWN_USER_ID = 999999
+
 CACHE_TTL_SECONDS = 900
 CACHED_FIRST_NAME = "Cached-Firstname"
 
 STAFF_ROLES = [UserRole.DIRECTOR, UserRole.TEACHER]
 NON_STAFF_ROLES = [UserRole.SYSTEM_ADMIN, UserRole.STUDENT]
+
 STAFF_STATUSES = [
     UserStatus.PENDING_ACTIVATION,
     UserStatus.ACTIVE,
@@ -40,7 +42,7 @@ class TestSuccess:
         STAFF_ROLES,
         ids=[role.value for role in STAFF_ROLES],
     )
-    async def test_get_staff_existing_staff_returns_staff_details(
+    async def test_get_staff_member_existing_staff_returns_staff_details(
         self,
         test_db_session: AsyncSession,
         role: UserRole,
@@ -67,7 +69,7 @@ class TestSuccess:
 
 
 class TestCaching:
-    async def test_get_staff_cache_miss_returns_database_data_and_caches_it(
+    async def test_get_staff_member_cache_miss_returns_database_data_and_caches_it(
         self,
         test_db_session: AsyncSession,
         test_redis_client: Redis,
@@ -87,7 +89,7 @@ class TestCaching:
         assert json.loads(cached_payload) == response.model_dump(mode="json")
         assert 0 < cache_ttl <= CACHE_TTL_SECONDS
 
-    async def test_get_staff_cache_hit_returns_cached_data_instead_of_database_data(
+    async def test_get_staff_member_cache_hit_returns_cached_data_instead_of_database_data(
         self,
         test_db_session: AsyncSession,
         test_redis_client: Redis,
@@ -112,7 +114,7 @@ class TestCaching:
             cached_payload
         )
 
-    async def test_get_staff_student_cached_under_student_key_raises_user_not_found(
+    async def test_get_staff_member_student_cached_under_student_key_raises_user_not_found(
         self,
         test_db_session: AsyncSession,
         test_redis_client: Redis,
@@ -133,7 +135,7 @@ class TestCaching:
                 test_db_session, test_redis_client, student.id
             )
 
-    async def test_get_staff_non_staff_target_writes_nothing_to_cache(
+    async def test_get_staff_member_non_staff_target_writes_nothing_to_cache(
         self,
         test_db_session: AsyncSession,
         test_redis_client: Redis,
@@ -155,7 +157,7 @@ class TestRolesScope:
         NON_STAFF_ROLES,
         ids=[role.value for role in NON_STAFF_ROLES],
     )
-    async def test_get_staff_non_staff_role_raises_user_not_found(
+    async def test_get_staff_member_non_staff_role_raises_user_not_found(
         self,
         test_db_session: AsyncSession,
         role: UserRole,
@@ -167,7 +169,7 @@ class TestRolesScope:
                 test_db_session, None, non_staff_user.id
             )
 
-    async def test_get_staff_unknown_id_raises_user_not_found(
+    async def test_get_staff_member_unknown_id_raises_user_not_found(
         self,
         test_db_session: AsyncSession,
     ) -> None:
