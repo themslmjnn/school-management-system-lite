@@ -1,3 +1,5 @@
+<a id="top"></a>
+
 # List students / Перечислить учеников
 
 **Choose a language / Выберите язык:**
@@ -33,8 +35,8 @@ All of this is optional. Without any of it, the admin gets the first 10 students
 | Last name | Shows only students whose last name contains this text |
 | Phone number | Shows only students whose phone number contains this text |
 | Email address | Shows only students whose email contains this text |
-| Sort by | Created date (default), first name, last name, or status |
-| Order | Ascending or descending (default: descending) |
+| Sort by | Sorts by created date (default), first name, last name, or status |
+| Order | Orders by ascending or descending (default) |
 | Skip | How many results to skip, from 0 to 1,000 (default 0) |
 | Limit | How many results to return, from 1 to 100 (default 10) |
 
@@ -47,7 +49,7 @@ The system checks this information before searching:
 - Students with the same sort value are always ordered by their internal ID, in the same direction as the chosen order, so the order is stable between requests.
 - Sorting by status is alphabetical by the status name, not by the order of a student's life at school.
 
-## Success flow
+## Outcome
 
 A page of results with these details for each student:
 
@@ -69,9 +71,9 @@ If nobody matches, the admin gets an empty list with a total of 0. This is not a
 
 | Situation | Result |
 |---|---|
-| Not logged in, or the login has expired or is invalid | Refused (access denied) |
-| Logged in, but not as a system admin | Refused (not allowed) |
-| A filter is too short, too long, or only spaces; the sort field or order is not one of the allowed values; skip or limit is outside its range | Refused, with a message saying which parameter is wrong |
+| Not logged in, or the login has expired or is invalid | Refused (unauthorised) |
+| Logged in, but not as a system admin | Refused (access denied) |
+| A filter is too short/long, or only spaces; the sort field or order is not one of the allowed values; skip or limit is outside its range | Refused, with a message saying which parameter is wrong |
 | The admin has sent too many requests too quickly (more than 15 in one minute) | Refused, and they must wait before trying again |
 | An unexpected system problem | A general error. No technical details are shown to the user |
 
@@ -86,9 +88,9 @@ If nobody matches, the admin gets an empty list with a total of 0. This is not a
 
 - **Paging depth is capped.** Skip can't exceed 1,000 and limit can't exceed 100, so paging reaches at most the first 1,100 results of a search. This is intentional for the project's small data size. To find a student beyond that, narrow the search with filters. On the last reachable page, "more results" can show as true even though the next page can't be requested.
 - **Short names can't be searched.** A text filter needs at least 3 characters, so a student whose whole name has only 2 letters can't be found by that name alone. This is intentional, to prevent overly broad searches. Use another filter, or search by part of another field.
-- **The email filter can't be checked in the results.** Admins can filter by email, but the list doesn't show emails. To see a student's email, open their full profile.
+- **The email/phone number filter can't be checked in the results.** Admins can filter by email/phone number, but the list doesn't show emails/phone numbers. To see a student's email/phone number, open their full profile.
 
-[Back to top / Наверх](#list-students--перечислить-учеников)
+[Back to top / Наверх](#top)
 
 ---
 
@@ -118,8 +120,8 @@ If nobody matches, the admin gets an empty list with a total of 0. This is not a
 | Фамилия | Оставляет только учеников, в фамилии которых встречается этот текст |
 | Номер телефона | Оставляет только учеников, в номере которых встречается этот текст |
 | Email | Оставляет только учеников, в email которых встречается этот текст |
-| Сортировка по | Дате создания (по умолчанию), имени, фамилии или статусу |
-| Порядок | По возрастанию или по убыванию (по умолчанию по убыванию) |
+| Сортировка (sort by) | Сортирует по дате создания (по умолчанию), имени, фамилии или статусу |
+| Порядок (order) | Сортирует по возрастанию или убыванию (по умолчанию) |
 | Skip | Сколько результатов пропустить: от 0 до 1 000 (по умолчанию 0) |
 | Limit | Сколько результатов вернуть: от 1 до 100 (по умолчанию 10) |
 
@@ -132,7 +134,7 @@ If nobody matches, the admin gets an empty list with a total of 0. This is not a
 - Ученики с одинаковым значением сортировки упорядочиваются по внутреннему ID в том же направлении, что и выбранный порядок, поэтому результат не «прыгает» между запросами.
 - Сортировка по статусу идёт по алфавиту, по названию статуса, а не по очерёдности этапов обучения.
 
-## Успешный сценарий
+## Выходные данные
 
 Страницу результатов. Для каждого ученика в ней указаны:
 
@@ -155,8 +157,8 @@ Email, телефон, адрес, дата рождения, роль и дан
 | Ситуация | Результат |
 |---|---|
 | Пользователь не вошёл в систему, либо срок входа истёк или токен недействителен | Отказ (доступ запрещён) |
-| Пользователь вошёл, но не как системный администратор | Отказ (недостаточно прав) |
-| Фильтр слишком короткий, слишком длинный или состоит из одних пробелов; поле или порядок сортировки не из разрешённых; skip или limit вне допустимого диапазона | Отказ с сообщением, какой параметр указан неверно |
+| Пользователь вошёл, но не как системный администратор | Отказ (нет разрешения) |
+| Фильтр слишком короткий/длинный или состоит из одних пробелов; поле или порядок сортировки не из разрешённых; skip или limit вне допустимого диапазона | Отказ с сообщением, какой параметр указан неверно |
 | Администратор отправил слишком много запросов за короткое время (больше 15 в минуту) | Отказ, нужно подождать перед повторной попыткой |
 | Непредвиденная ошибка системы | Общая ошибка без технических подробностей |
 
@@ -171,6 +173,6 @@ Email, телефон, адрес, дата рождения, роль и дан
 
 - **Глубина листания ограничена.** Skip не больше 1 000, limit не больше 100, поэтому через список можно дойти максимум до первых 1 100 результатов поиска. Это сделано намеренно: данных в проекте немного. Чтобы найти ученика дальше этой границы, сузьте поиск фильтрами. На последней доступной странице признак «есть ещё результаты» может быть истинным, хотя запросить следующую страницу уже нельзя.
 - **Очень короткие имена найти по имени нельзя.** Текстовый фильтр принимает не меньше 3 символов, поэтому ученика, чьё имя или фамилия состоит из 2 букв, этим фильтром не найти. Так задумано, чтобы поиск не выдавал слишком много случайных совпадений. В таком случае используйте другой фильтр.
-- **Фильтр по email нельзя проверить по выдаче.** Фильтровать по email можно, но в списке email не показывается. Чтобы увидеть email ученика, нужно открыть его полный профиль.
+- **Фильтр по email/номер телефона нельзя проверить по выдаче.** Фильтровать по email/номер телефона можно, но в списке email/номер телефона не показывается. Чтобы увидеть email/номер телефона ученика, нужно открыть его полный профиль.
 
-[Back to top / Наверх](#list-students--перечислить-учеников)
+[Back to top / Наверх](#top)
