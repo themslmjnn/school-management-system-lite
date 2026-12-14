@@ -88,7 +88,7 @@ If nobody matches, the admin gets an empty list with a total of 0. This is not a
 ## Limitations and trade-offs
 
 - **Paging depth is capped.** Skip can't exceed 1,000 and limit can't exceed 100, so paging reaches at most the first 1,100 results of a search. This is intentional for the project's small data size. To find a person beyond that, narrow the search with filters. On the last reachable page, "more results" can show as true even though the next page can't be requested.
-- **The email filter can't be checked in the results.** Admins can filter by email, but the list doesn't show emails. To see a person's email, open their full profile.
+- **The email/phone number filter can't be checked in the results.** Admins can filter by email/phone number, but the list doesn't show emails/phone numbers. To see a person's email/phone number, open their full profile.
 
 [Back to top / Наверх](#top)
 
@@ -173,6 +173,6 @@ Email, номер телефона, адрес и данные о пароле �
 ## Ограничения
 
 - **Глубина просмотра ограничена.** Skip не может превышать 1 000, а limit не может превышать 100, поэтому листание доходит максимум до первых 1 100 результатов поиска. Это сделано намеренно, учитывая небольшой объём данных проекта. Чтобы найти человека за этим пределом, нужно сузить поиск фильтрами. На последней доступной странице признак «есть ещё результаты» может быть истинным, хотя следующую страницу запросить нельзя.
-- **Фильтр по email нельзя проверить по результатам.** Администратор может фильтровать по email, но в списке email не показывается. Чтобы увидеть email человека, нужно открыть его полный профиль.
+- **Фильтр по email/номер телефона нельзя проверить по результатам.** Администратор может фильтровать по email/номер телефона, но в списке email/номер телефона не показывается. Чтобы увидеть email/номер телефона человека, нужно открыть его полный профиль.
 
 [Back to top / Наверх](#top)
