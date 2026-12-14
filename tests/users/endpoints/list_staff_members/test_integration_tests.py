@@ -13,9 +13,12 @@ from tests.factories import make_user
 from tests.helpers import make_auth_header
 
 STAFF_URL = "/admin/users/staff"
+
 RATE_LIMIT_PER_MINUTE = 15
 RATE_LIMIT_EXCEEDED_ERROR_CODE = "RATE_LIMIT_EXCEEDED"
+
 FILTER_FIELDS = ["first_name", "last_name", "phone_number", "email"]
+
 NON_ADMIN_ROLES = [UserRole.DIRECTOR, UserRole.TEACHER, UserRole.STUDENT]
 
 
@@ -114,7 +117,7 @@ class TestAuth:
     @pytest.mark.parametrize(
         "role", NON_ADMIN_ROLES, ids=[role.value for role in NON_ADMIN_ROLES]
     )
-    async def test_list_staff_as_non_admin_raises_403(
+    async def test_list_staff_non_system_admin_role_raises_403(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
