@@ -16,9 +16,11 @@ from tests.helpers import make_auth_header
 
 UNKNOWN_USER_ID = 999999
 MAX_USER_ID = 2147483647
+
 CHANGED_FIRST_NAME = "Changed-Firstname"
 
 VALIDATION_ERROR_CODE = "VALIDATION_ERROR"
+
 RATE_LIMIT_EXCEEDED_ERROR_CODE = "RATE_LIMIT_EXCEEDED"
 RATE_LIMIT_PER_MINUTE = 10
 
@@ -88,7 +90,7 @@ class TestCaching:
 
 
 class TestAuth:
-    async def test_get_student_without_token_returns_401(
+    async def test_get_student_without_access_token_returns_401(
         self, integration_client: AsyncClient
     ) -> None:
         response = await integration_client.get(

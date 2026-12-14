@@ -17,10 +17,12 @@ from school_management_system_lite.users.utils.exceptions import UserNotFoundErr
 from tests.factories import make_user
 
 UNKNOWN_USER_ID = 999999
+
 CACHE_TTL_SECONDS = 900
 CACHED_FIRST_NAME = "Cached-Firstname"
 
 NON_STUDENT_ROLES = [UserRole.SYSTEM_ADMIN, UserRole.DIRECTOR, UserRole.TEACHER]
+
 STUDENT_STATUSES = [
     UserStatus.PENDING_ACTIVATION,
     UserStatus.ACTIVE,
