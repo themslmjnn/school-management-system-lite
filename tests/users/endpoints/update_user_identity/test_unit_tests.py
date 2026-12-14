@@ -23,6 +23,7 @@ from school_management_system_lite.users.utils.exceptions import (
 from tests.factories import make_user
 
 UNKNOWN_USER_ID = 999999
+
 UPDATED_FIRST_NAME = "Updated-Firstname"
 
 IDENTITY_FIELDS = (

@@ -25,10 +25,12 @@ pytestmark = pytest.mark.usefixtures("mock_send_admin_identity_override_email")
 
 UNKNOWN_USER_ID = 999999
 MAX_USER_ID = 2147483647
+
 UPDATED_FIRST_NAME = "Updated-Firstname"
 
 VALIDATION_ERROR_CODE = "VALIDATION_ERROR"
 INTERNAL_SERVER_ERROR_CODE = "INTERNAL_SERVER_ERROR"
+
 RATE_LIMIT_EXCEEDED_ERROR_CODE = "RATE_LIMIT_EXCEEDED"
 RATE_LIMIT_PER_MINUTE = 7
 
@@ -240,7 +242,7 @@ class TestCacheHandling:
 
 
 class TestAuth:
-    async def test_update_identity_without_token_returns_401(
+    async def test_update_identity_without_access_token_returns_401(
         self, integration_client: AsyncClient
     ) -> None:
         response = await integration_client.patch(
@@ -259,7 +261,7 @@ class TestAuth:
         NON_ADMIN_ROLES,
         ids=[role.value for role in NON_ADMIN_ROLES],
     )
-    async def test_update_identity_by_non_admin_returns_403(
+    async def test_update_identity_non_system_admin_role_returns_403(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
