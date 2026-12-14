@@ -1,3 +1,5 @@
+<a id="top"></a>
+
 # List staff members / Перечислить сотрудников
 
 **Choose a language / Выберите язык:**
@@ -33,8 +35,8 @@ All of this is optional. Without any of it, the admin gets the first 10 staff me
 | Last name | Shows only staff whose last name contains this text |
 | Phone number | Shows only staff whose phone number contains this text |
 | Email address | Shows only staff whose email contains this text |
-| Sort by | Created date (default), first name, last name, or status |
-| Order | Ascending or descending (default: descending) |
+| Sort by | Sorts by created date (default), first name, last name, or status |
+| Order | Orders by ascending or descending (default) |
 | Skip | How many results to skip, from 0 to 1,000 (default 0) |
 | Limit | How many results to return, from 1 to 100 (default 10) |
 
@@ -47,7 +49,7 @@ The system checks this information before searching:
 - Staff with the same sort value are always ordered by their internal ID, in the same direction as the chosen order, so the order is stable between requests.
 - Sorting by status is alphabetical by the status name.
 
-## Success flow
+## Output
 
 A page of results with these details for each person:
 
@@ -70,9 +72,9 @@ If nobody matches, the admin gets an empty list with a total of 0. This is not a
 
 | Situation | Result |
 |---|---|
-| Not logged in, or the login has expired or is invalid | Refused (access denied) |
-| Logged in, but not as a system admin | Refused (not allowed) |
-| A filter is too short, too long, or only spaces; the sort field or order is not one of the allowed values; skip or limit is outside its range | Refused, with a message saying which parameter is wrong |
+| Not logged in, or the login has expired or is invalid | Refused (unauthorised) |
+| Logged in, but not as a system admin | Refused (access denied) |
+| A filter is too short/too long or only spaces; the sort field or order is not one of the allowed values; skip or limit is outside its range | Refused, with a message saying which parameter is wrong |
 | The admin has sent too many requests too quickly (more than 15 in one minute) | Refused, and they must wait before trying again |
 | An unexpected system problem | A general error. No technical details are shown to the user |
 
@@ -87,9 +89,8 @@ If nobody matches, the admin gets an empty list with a total of 0. This is not a
 
 - **Paging depth is capped.** Skip can't exceed 1,000 and limit can't exceed 100, so paging reaches at most the first 1,100 results of a search. This is intentional for the project's small data size. To find a person beyond that, narrow the search with filters. On the last reachable page, "more results" can show as true even though the next page can't be requested.
 - **The email filter can't be checked in the results.** Admins can filter by email, but the list doesn't show emails. To see a person's email, open their full profile.
-- **System admins are not visible.** This list can't be used to view any system admin account.
 
-[Back to top / Наверх](#list-staff-members--перечислить-сотрудников)
+[Back to top / Наверх](#top)
 
 ---
 
@@ -119,8 +120,8 @@ If nobody matches, the admin gets an empty list with a total of 0. This is not a
 | Фамилия | Показывает только сотрудников, у которых фамилия содержит этот текст |
 | Номер телефона | Показывает только сотрудников, у которых номер телефона содержит этот текст |
 | Email | Показывает только сотрудников, у которых email содержит этот текст |
-| Сортировать по | Дате создания (по умолчанию), имени, фамилии или статусу |
-| Порядок | По возрастанию или по убыванию (по умолчанию: по убыванию) |
+| Сортировка (sort by) | Сортирует по дате создания (по умолчанию), имени, фамилии или статусу |
+| Порядок (order) | Сортирует по возрастанию или убыванию (по умолчанию)
 | Пропустить (skip) | Сколько результатов пропустить, от 0 до 1 000 (по умолчанию 0) |
 | Количество (limit) | Сколько результатов вернуть, от 1 до 100 (по умолчанию 10) |
 
@@ -133,7 +134,7 @@ If nobody matches, the admin gets an empty list with a total of 0. This is not a
 - Сотрудники с одинаковым значением сортировки всегда упорядочены по внутреннему ID в том же направлении, что и выбранный порядок, поэтому порядок остаётся стабильным между запросами.
 - Сортировка по статусу выполняется по алфавиту, по названию статуса.
 
-## Успешный сценарий
+## Выходные данные
 
 Страницу результатов, где для каждого человека указано:
 
@@ -158,7 +159,7 @@ Email, номер телефона, адрес и данные о пароле �
 |---|---|
 | Пользователь не вошёл в систему, либо вход истёк или недействителен | Отказ (доступ запрещён) |
 | Пользователь вошёл, но не как системный администратор | Отказ (нет разрешения) |
-| Фильтр слишком короткий, слишком длинный или состоит только из пробелов; поле или порядок сортировки не из допустимых; skip или limit вне допустимого диапазона | Отказ с сообщением о том, какой параметр неверен |
+| Фильтр слишком короткий/длинный или состоит только из пробелов; поле или порядок сортировки не из допустимых; skip или limit вне допустимого диапазона | Отказ с сообщением о том, какой параметр неверен |
 | Администратор отправил слишком много запросов слишком быстро (больше 15 в минуту) | Отказ, нужно подождать перед новой попыткой |
 | Непредвиденная системная ошибка | Общая ошибка. Технические подробности пользователю не показываются |
 
@@ -173,6 +174,5 @@ Email, номер телефона, адрес и данные о пароле �
 
 - **Глубина просмотра ограничена.** Skip не может превышать 1 000, а limit не может превышать 100, поэтому листание доходит максимум до первых 1 100 результатов поиска. Это сделано намеренно, учитывая небольшой объём данных проекта. Чтобы найти человека за этим пределом, нужно сузить поиск фильтрами. На последней доступной странице признак «есть ещё результаты» может быть истинным, хотя следующую страницу запросить нельзя.
 - **Фильтр по email нельзя проверить по результатам.** Администратор может фильтровать по email, но в списке email не показывается. Чтобы увидеть email человека, нужно открыть его полный профиль.
-- **Системные администраторы не видны.** Через этот список нельзя просмотреть аккаунт ни одного системного администратора.
 
-[Back to top / Наверх](#list-staff-members--перечислить-сотрудников)
+[Back to top / Наверх](#top)
