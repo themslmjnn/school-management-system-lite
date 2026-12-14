@@ -1,3 +1,5 @@
+<a id="top"></a>
+
 # Get staff member / Получить сотрудника
 
 **Choose a language / Выберите язык:**
@@ -71,12 +73,11 @@ A person who isn't found is never saved in the cache.
 
 | Situation | Result |
 |---|---|
-| Not logged in, or the login has expired or is invalid | Refused (access denied) |
-| The caller's own account is inactive | Refused (account inactive) |
-| Logged in, but not as a system admin | Refused (not allowed) |
+| Not logged in, or the login has expired or is invalid | Refused (unauthorised) |
+| Logged in, but not as a system admin | Refused (access denied) |
 | The user ID is not a whole number, or is outside 1 to 2,147,483,647 | Refused, with a message saying the ID is invalid |
-| No user has this ID | Refused (user not found) |
-| The user exists but is a system admin or a student | Refused (user not found), the same as an unknown ID |
+| No user has this ID | Refused (a custom error is returned) |
+| The user exists but is a system admin or a student | Refused (a custom error is returned), the same as an unknown ID |
 | The admin has sent too many requests too quickly (more than 10 in one minute, including requests that end in "user not found") | Refused, and they must wait before trying again |
 | An unexpected system problem | A general error, and no technical details are shown to the user |
 
@@ -91,9 +92,8 @@ Nothing is changed in any case. This function only reads data.
 ## Limitations and trade-offs
 
 - **Cached details can be out of date for up to 15 minutes.** Every change to a user tries to remove that user's saved copy. If Redis can't be reached at that moment, the copy is not removed and nothing reports it. Once Redis is back, this function may return the old details until the saved copy expires. The database always holds the correct data, and this was accepted as a limitation for the learning project.
-- **No way to tell "not staff" from "doesn't exist".** The admin gets the same "user not found" answer for both. To see a student, the admin must use the student view.
 
-[Back to top / Наверх](#get-staff-member--получить-сотрудника)
+[Back to top / Наверх](#top)
 
 ---
 
@@ -124,9 +124,9 @@ Nothing is changed in any case. This function only reads data.
 | Информация |
 |---|
 | ID |
-| Имя (First name) |
-| Фамилия (Last name) |
-| Отчество (Middle name), пусто, если не указано |
+| Имя |
+| Фамилия |
+| Отчество, пусто, если не указано |
 | Роль (director или teacher) |
 | Статус аккаунта |
 | Дата рождения |
@@ -153,7 +153,7 @@ Nothing is changed in any case. This function only reads data.
 
 - Сохранённая копия хранится **15 минут**.
 - Redis не обязателен. Если он выключен или недоступен, функция всё равно работает и берёт данные из базы.
-- Для сотрудников и учеников используются **разные записи кэша**, поэтому эта функция никогда не вернёт сохранённые данные ученика.
+- Для сотрудников и учеников используются **разные записи (ключи) кэша**, поэтому эта функция никогда не вернёт сохранённые данные ученика.
 - Любое изменение пользователя удаляет его сохранённую копию, поэтому администратор обычно видит актуальные данные (см. ограничение ниже).
 
 ## Ошибки
@@ -161,11 +161,10 @@ Nothing is changed in any case. This function only reads data.
 | Ситуация | Результат |
 |---|---|
 | Пользователь не вошёл в систему, либо вход истёк или недействителен | Отказ (доступ запрещён) |
-| Аккаунт самого вызывающего неактивен | Отказ (аккаунт неактивен) |
 | Пользователь вошёл, но не как системный администратор | Отказ (действие не разрешено) |
 | ID не является целым числом или выходит за пределы от 1 до 2 147 483 647 | Отказ с сообщением, что ID указан неверно |
-| Пользователя с таким ID нет | Отказ (пользователь не найден) |
-| Пользователь существует, но он системный администратор или ученик | Отказ (пользователь не найден), так же как и для неизвестного ID |
+| Пользователя с таким ID нет | Отказ (возвращается соответствующая ошибка) |
+| Пользователь существует, но он системный администратор или ученик | Отказ (возвращается соответствующая ошибка), так же как и для неизвестного ID |
 | Администратор отправил слишком много запросов за короткое время (более 10 за одну минуту, включая запросы, завершившиеся ответом «пользователь не найден») | Отказ, нужно подождать перед новой попыткой |
 | Неожиданная системная проблема | Общая ошибка, технические подробности пользователю не показываются |
 
@@ -180,6 +179,5 @@ Nothing is changed in any case. This function only reads data.
 ## Ограничения
 
 - **Данные из кэша могут быть устаревшими до 15 минут.** При любом изменении пользователя система пытается удалить его сохранённую копию. Если в этот момент Redis недоступен, копия не удаляется, и об этом никто не узнаёт. Когда Redis снова заработает, функция может возвращать старые данные, пока срок хранения копии не истечёт. В базе данных всегда лежат верные данные. Это принято как ограничение учебного проекта.
-- **Нельзя отличить «не сотрудник» от «не существует».** В обоих случаях администратор получает один и тот же ответ «пользователь не найден». Чтобы посмотреть ученика, нужно использовать функцию просмотра ученика.
 
-[Back to top / Наверх](#get-staff-member--получить-сотрудника)
+[Back to top / Наверх](#top)
