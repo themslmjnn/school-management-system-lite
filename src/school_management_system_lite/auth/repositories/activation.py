@@ -1,4 +1,7 @@
+from datetime import UTC, datetime
+
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import contains_eager
 
@@ -37,3 +40,27 @@ async def get_by_activation_token_hash(
     result = await db_session.execute(stmt)
 
     return result.scalar_one_or_none()
+
+
+async def insert_or_upsert_activation_row(
+    db_session: AsyncSession,
+    user_id: int,
+    activation_token_hash: str,
+    activation_token_expires_at,
+) -> None:
+    stmt = insert(UserActivation).values(
+        user_id=user_id,
+        activation_token_hash=activation_token_hash,
+        activation_token_expires_at=activation_token_expires_at,
+    )
+
+    stmt = stmt.on_conflict_do_update(
+        index_elements=[UserActivation.user_id],
+        set_={
+            "activation_token_hash": activation_token_hash,
+            "activation_token_expires_at": activation_token_expires_at,
+            "updated_at": datetime.now(UTC),
+        },
+    )
+
+    await db_session.execute(stmt)
