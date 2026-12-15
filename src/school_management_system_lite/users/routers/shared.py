@@ -1,5 +1,8 @@
-from fastapi import APIRouter, Request, Response, status
+from typing import Annotated
 
+from fastapi import APIRouter, Depends, Request, Response, status
+
+from school_management_system_lite.core.config import Settings, get_settings
 from school_management_system_lite.core.dependencies.auth import authenticated_user
 from school_management_system_lite.core.dependencies.database import db_session_dep
 from school_management_system_lite.core.dependencies.redis import redis_client_dep
@@ -36,9 +39,10 @@ async def request_email_change(
     db_session: db_session_dep,
     authenticated_user: authenticated_user,
     payload: user_schemas_shared.UpdateMyEmail,
+    settings: Annotated[Settings, Depends(get_settings)],
 ):
     await user_service_shared.request_email_change(
-        db_session, authenticated_user.user_id, payload
+        db_session, authenticated_user.user_id, payload, settings
     )
 
 
