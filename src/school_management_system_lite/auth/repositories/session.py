@@ -1,4 +1,5 @@
-from sqlalchemy import insert, select, update
+from sqlalchemy import select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.auth.models.session import UserSession

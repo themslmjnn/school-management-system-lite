@@ -4,7 +4,6 @@ import structlog
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from school_management_system_lite.auth.models.session import UserSession
 from school_management_system_lite.auth.repositories import (
     activation as auth_activation_repository,
 )
