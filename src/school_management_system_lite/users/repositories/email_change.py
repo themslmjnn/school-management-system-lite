@@ -17,9 +17,9 @@ async def get_by_user_id(
 
 
 async def get_by_email_change_token_hash(
-    db_session: AsyncSession, email_change_token_hash: str
+    db_session: AsyncSession, email_change_token_hash: str, lock_row: bool = False
 ) -> User | None:
-    query = (
+    stmt = (
         select(User)
         .join(
             UserEmailChange,
@@ -31,6 +31,9 @@ async def get_by_email_change_token_hash(
         )
     )
 
-    result = await db_session.execute(query)
+    if lock_row:
+        stmt = stmt.with_for_update()
+
+    result = await db_session.execute(stmt)
 
     return result.scalar_one_or_none()
