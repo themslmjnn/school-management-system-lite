@@ -5,6 +5,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 
 from school_management_system_lite.auth.schemas.public import (
     ActivateAccount,
+    ForgotPassword,
     LoginResponse,
 )
 from school_management_system_lite.auth.services import public as auth_service_public
@@ -47,3 +48,18 @@ async def activate_account(
     payload: ActivateAccount,
 ):
     return await auth_service_public.activate_account(db_session, payload)
+
+
+@router.post(
+    "/auth/forgot-password",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+@limiter.limit("5/minute")
+async def forgot_password(
+    request: Request,
+    response: Response,
+    db_session: db_session_dep,
+    payload: ForgotPassword,
+    settings: Annotated[Settings, Depends(get_settings)],
+):
+    await auth_service_public.forgot_password(db_session, payload, settings)
