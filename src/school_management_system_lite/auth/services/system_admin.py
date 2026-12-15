@@ -59,14 +59,16 @@ async def create_password_reset_request(
         minutes=settings.PASSWORD_RESET_TOKEN_EXPIRES_MINUTES
     )
 
-    await auth_password_reset_repository.create_or_update_password_reset_row(
+    await auth_password_reset_repository.insert_or_upsert_password_reset_row(
         db_session=db_session,
         user_id=user_id,
         password_reset_token_hash=password_reset_token_hash,
         password_reset_token_expires_at=password_reset_token_expires_at,
     )
 
-    subject, html_body = build_admin_password_reset_email(raw_password_reset_token)
+    subject, html_body = build_admin_password_reset_email(
+        raw_password_reset_token, settings
+    )
 
     db_session.add(
         Email(
