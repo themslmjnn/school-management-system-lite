@@ -122,9 +122,26 @@ async def request_email_change(
         )
     )
 
-    await db_session.commit()
+    try:
+        await db_session.commit()
 
-    logger.info("email_change_requested_successfully", user_id=user_id)
+        logger.info("email_change_requested_successfully", user_id=user_id)
+
+    except IntegrityError as exc:
+        await db_session.rollback()
+
+        constraint_name = get_integrity_error_constraint_name(exc)
+
+        logger.warning(
+            "email_change_request_denied",
+            user_id=user_id,
+            denial_reason="integrity_error",
+            constraint_name=constraint_name,
+        )
+
+        user_exceptions.handle_email_change_integrity_error(constraint_name)
+
+        raise
 
 
 async def confirm_email_change(
