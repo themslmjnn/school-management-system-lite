@@ -73,32 +73,21 @@ async def login(
 
         raise auth_exceptions.InvalidCredentialsError()
 
-    if user.status == UserStatus.PENDING_ACTIVATION:
+    if user.status in (UserStatus.PENDING_ACTIVATION, UserStatus.INACTIVE):
         logger.warning(
             "login_failed",
-            failure_reason="account_not_activated",
+            failure_reason=f"user_account_{user.status}",
             user_id=user_id,
         )
 
         raise auth_exceptions.InvalidCredentialsError()
 
-    if user.status == UserStatus.INACTIVE:
-        logger.warning(
-            "login_failed",
-            failure_reason="account_inactive",
+    user_session = (
+        await auth_session_repository.create_or_increment_access_token_version(
+            db_session,
             user_id=user_id,
         )
-
-        raise auth_exceptions.InvalidCredentialsError()
-
-    user_session = await auth_session_repository.get_by_user_id(db_session, user_id)
-    if user_session is None:
-        user_session = UserSession(user_id=user_id)
-
-        db_session.add(user_session)
-        await db_session.flush()
-    else:
-        user_session.access_token_version += 1
+    )
 
     user_session.ip_address = ip_address
     user_session.user_agent = normalize_user_agent(user_agent)
