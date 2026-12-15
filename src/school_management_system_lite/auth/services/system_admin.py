@@ -4,14 +4,13 @@ import structlog
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.auth.models.activation import UserActivation
-from school_management_system_lite.auth.models.password_reset import UserPasswordReset
 from school_management_system_lite.auth.repositories import (
     activation as auth_activation_repository,
 )
 from school_management_system_lite.auth.repositories import (
     password_reset as auth_password_reset_repository,
 )
-from school_management_system_lite.core.config import get_settings
+from school_management_system_lite.core.config import Settings, get_settings
 from school_management_system_lite.core.email.templates.account_activation import (
     build_account_activation_email,
 )
@@ -35,11 +34,10 @@ async def create_password_reset_request(
     db_session: AsyncSession,
     actor_id: int,
     user_id: int,
+    settings: Settings,
 ) -> None:
-    settings = get_settings()
-
     user = await user_base_repository.get_by_id(
-        db_session, user_id, excluded_roles=SYSTEM_ADMIN_ROLE
+        db_session, user_id=user_id, excluded_roles=SYSTEM_ADMIN_ROLE
     )
     if user is None:
         raise user_exceptions.UserNotFoundError()
@@ -47,8 +45,8 @@ async def create_password_reset_request(
     if user.status == UserStatus.PENDING_ACTIVATION:
         logger.warning(
             "password_reset_request_denied",
-            denial_reason="cannot_create_password_reset_request_for_pending_activation_users",
             user_id=user_id,
+            denial_reason="cannot_create_password_reset_request_for_pending_activation_users",
             requested_by=actor_id,
         )
 
@@ -57,26 +55,16 @@ async def create_password_reset_request(
         )
 
     raw_password_reset_token, password_reset_token_hash = generate_token()
-
     password_reset_token_expires_at = datetime.now(UTC) + timedelta(
         minutes=settings.PASSWORD_RESET_TOKEN_EXPIRES_MINUTES
     )
 
-    password_reset = await auth_password_reset_repository.get_by_user_id(
-        db_session,
-        user_id,
+    await auth_password_reset_repository.create_or_update_password_reset_row(
+        db_session=db_session,
+        user_id=user_id,
+        password_reset_token_hash=password_reset_token_hash,
+        password_reset_token_expires_at=password_reset_token_expires_at,
     )
-    if password_reset is None:
-        db_session.add(
-            UserPasswordReset(
-                user_id=user_id,
-                password_reset_token_hash=password_reset_token_hash,
-                password_reset_token_expires_at=password_reset_token_expires_at,
-            )
-        )
-    else:
-        password_reset.password_reset_token_hash = password_reset_token_hash
-        password_reset.password_reset_token_expires_at = password_reset_token_expires_at
 
     subject, html_body = build_admin_password_reset_email(raw_password_reset_token)
 
