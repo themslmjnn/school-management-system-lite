@@ -164,7 +164,7 @@ async def confirm_email_change(
 
         raise user_exceptions.InvalidEmailChangeTokenError()
 
-    if user.status != UserStatus.ACTIVE:
+    if user.status in (UserStatus.INACTIVE, UserStatus.PENDING_ACTIVATION):
         logger.warning(
             "email_change_confirmation_failed",
             failure_reason=f"user_status_is_{user.status}",
@@ -174,6 +174,15 @@ async def confirm_email_change(
 
     email_change = cast(UserEmailChange, user.email_change)
     user_id = user.id
+
+    if email_change.email_change_token_expires_at < datetime.now(UTC):
+        logger.warning(
+            "email_change_confirmation_failed",
+            user_id=user_id,
+            failure_reason="expired_email_change_token",
+        )
+
+        raise user_exceptions.ExpiredEmailChangeTokenError()
 
     new_email = email_change.new_email
 
