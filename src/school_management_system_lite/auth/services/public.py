@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import structlog
 from fastapi.security import OAuth2PasswordRequestForm
@@ -8,10 +8,14 @@ from school_management_system_lite.auth.repositories import (
     activation as auth_activation_repository,
 )
 from school_management_system_lite.auth.repositories import (
+    password_reset as auth_password_reset_repository,
+)
+from school_management_system_lite.auth.repositories import (
     session as auth_session_repository,
 )
 from school_management_system_lite.auth.schemas.public import (
     ActivateAccount,
+    ForgotPassword,
     LoginResponse,
 )
 from school_management_system_lite.auth.utils import exceptions as auth_exceptions
@@ -30,7 +34,12 @@ from school_management_system_lite.core.email.service import send_email_in_backg
 from school_management_system_lite.core.email.templates.account_activated_email import (
     send_account_activated_email,
 )
+from school_management_system_lite.core.email.templates.forgot_password_email import (
+    build_forgot_password_email,
+)
+from school_management_system_lite.core.security import generate_token
 from school_management_system_lite.emails.enums import EmailType
+from school_management_system_lite.emails.models import Email
 from school_management_system_lite.users.repositories import (
     base as user_base_repository,
 )
@@ -166,4 +175,59 @@ async def activate_account(
         "account_activated",
         user_id=user_id,
         role=user.role,
+    )
+
+
+async def forgot_password(
+    db_session: AsyncSession, payload: ForgotPassword, settings: Settings
+) -> None:
+    user = await user_base_repository.get_by_email(db_session, payload.email)
+    if user is None:
+        logger.warning(
+            "password_reset_request_failed",
+            failure_reason="user_not_found",
+        )
+
+        return
+
+    user_id = user.id
+
+    if user.status == UserStatus.PENDING_ACTIVATION:
+        logger.warning(
+            "password_reset_request_denied",
+            user_id=user_id,
+            denial_reason="cannot_create_password_reset_request_for_pending_activation_users",
+        )
+
+        return
+
+    raw_password_reset_token, password_reset_token_hash = generate_token()
+    password_reset_token_expires_at = datetime.now(UTC) + timedelta(
+        minutes=settings.PASSWORD_RESET_TOKEN_EXPIRES_MINUTES
+    )
+
+    await auth_password_reset_repository.insert_or_upsert_password_reset_row(
+        db_session=db_session,
+        user_id=user_id,
+        password_reset_token_hash=password_reset_token_hash,
+        password_reset_token_expires_at=password_reset_token_expires_at,
+    )
+
+    subject, html_body = build_forgot_password_email(raw_password_reset_token, settings)
+
+    db_session.add(
+        Email(
+            recipient_email=user.email,
+            subject=subject,
+            html_body=html_body,
+            email_type=EmailType.FORGOT_PASSWORD_REQUEST,
+            triggered_by=user_id,
+        )
+    )
+
+    await db_session.commit()
+
+    logger.info(
+        "password_reset_requested",
+        credentials_id=user,
     )

@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from school_management_system_lite.auth.utils.validators import validate_password
 
@@ -24,3 +24,9 @@ class ActivateAccount(BaseModel):
             raise ValueError("Passwords do not match")
 
         return self
+
+
+class ForgotPassword(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: str
