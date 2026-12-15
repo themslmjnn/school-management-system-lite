@@ -1,3 +1,5 @@
+from datetime import UTC, datetime
+
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,7 +17,7 @@ async def get_by_user_id(
     return result.scalar_one_or_none()
 
 
-async def create_or_update_password_reset_row(
+async def insert_or_upsert_password_reset_row(
     db_session: AsyncSession,
     user_id: int,
     password_reset_token_hash: str,
@@ -32,6 +34,7 @@ async def create_or_update_password_reset_row(
         set_={
             "password_reset_token_hash": password_reset_token_hash,
             "password_reset_token_expires_at": password_reset_token_expires_at,
+            "updated_at": datetime.now(UTC),
         },
     )
 
