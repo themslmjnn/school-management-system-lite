@@ -1,4 +1,4 @@
-from sqlalchemy import select, update
+from sqlalchemy import insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.auth.models.session import UserSession
@@ -30,3 +30,24 @@ async def increment_access_token_version(
     )
 
     await db_session.execute(stmt)
+
+
+async def create_or_increment_access_token_version(
+    db_session: AsyncSession,
+    user_id: int,
+) -> UserSession:
+    stmt = insert(UserSession).values(
+        user_id=user_id,
+        access_token_version=1,
+    )
+
+    stmt = stmt.on_conflict_do_update(
+        index_elements=[UserSession.user_id],
+        set_={
+            "access_token_version": (UserSession.access_token_version + 1),
+        },
+    ).returning(UserSession)
+
+    result = await db_session.execute(stmt)
+
+    return result.scalar_one()
