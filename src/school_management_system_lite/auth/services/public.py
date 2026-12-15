@@ -118,20 +118,23 @@ async def activate_account(
     activation_token_hash = sha256(payload.activation_token)
 
     user = await auth_activation_repository.get_by_activation_token_hash(
-        db_session, activation_token_hash
+        db_session, activation_token_hash, lock_row=True
     )
-    if user is None or user.activation is None:
+    if user is None:
         logger.warning(
-            "activation_failed",
+            "account_activation_failed",
             failure_reason="activation_token_not_found",
         )
 
         raise auth_exceptions.InvalidActivationTokenError()
 
+    user_id = user.id
+    user_email = user.email
+
     if datetime.now(UTC) > user.activation.activation_token_expires_at:
         logger.warning(
-            "activation_failed",
-            user_id=user.id,
+            "account_activation_failed",
+            user_id=user_id,
             failure_reason="activation_token_expired",
         )
 
@@ -139,24 +142,15 @@ async def activate_account(
 
     if user.status != UserStatus.PENDING_ACTIVATION:
         logger.warning(
-            "activation_failed",
-            user_id=user.id,
+            "account_activation_failed",
+            user_id=user_id,
             status=user.status,
             failure_reason="wrong_user_status",
         )
 
         raise auth_exceptions.UserNotPendingActivationError()
 
-    claimed = await auth_session_repository.claim_activation_token(db_session, user.id)
-
-    if not claimed:
-        logger.warning(
-            "activation_failed",
-            user_id=user.id,
-            failure_reason="concurrent_claim",
-        )
-
-        raise auth_exceptions.InvalidActivationTokenError()
+    await db_session.delete(user.activation)
 
     user.password_hash = await hash_password(payload.new_password)
     user.status = UserStatus.ACTIVE
@@ -164,12 +158,12 @@ async def activate_account(
     await db_session.commit()
 
     send_email_in_background(
-        send_account_activated_email(to_email=user.email),
+        send_account_activated_email(to_email=user_email),
         email_type=EmailType.ACCOUNT_ACTIVATED,
     )
 
     logger.info(
         "account_activated",
-        user_id=user.id,
+        user_id=user_id,
         role=user.role,
     )

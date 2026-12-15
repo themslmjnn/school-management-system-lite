@@ -15,11 +15,11 @@ class ActivateAccount(BaseModel):
 
     @field_validator("new_password")
     @classmethod
-    def _validate_password_strength(cls, v: str) -> str:
-        return validate_password(v)
+    def _validate_password_strength(cls, new_password: str) -> str:
+        return validate_password(new_password)
 
     @model_validator(mode="after")
-    def _validate_passwords_match(self) -> "ActivateAccount":
+    def _validate_passwords_match(self) -> "ActivateAccount":  # noqa: UP037
         if self.new_password != self.confirm_password:
             raise ValueError("Passwords do not match")
 
