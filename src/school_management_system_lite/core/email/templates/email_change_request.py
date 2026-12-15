@@ -1,14 +1,15 @@
-from httpx import AsyncClient
+import html
 
-from school_management_system_lite.core.config import get_settings
-from school_management_system_lite.core.email.service import send_email
+from school_management_system_lite.core.config import Settings
 
 
 def build_email_change_email(
-    new_email: str, raw_email_change_token: str
+    new_email: str,
+    raw_email_change_token: str,
+    settings: Settings,
 ) -> tuple[str, str]:
     email_change_page_link = (
-        f"{get_settings().APP_URL}/me/email-confirmation?token={raw_email_change_token}"
+        f"{settings.APP_URL}/me/email-confirmation?token={raw_email_change_token}"
     )
 
     subject = "Confirm your new SMS Lite email address"
@@ -63,7 +64,7 @@ def build_email_change_email(
 
                     <p style="line-height: 1.6; margin: 0 0 16px;">
                         You requested to change your email address to
-                        <strong>{new_email}</strong>.
+                        <strong>{html.escape(new_email)}</strong>.
                         Confirm your new address using the button below.
                     </p>
 
@@ -102,7 +103,7 @@ def build_email_change_email(
                         >
                             This confirmation link will expire in
                             <strong>
-                                {get_settings().EMAIL_CHANGE_TOKEN_EXPIRES_MINUTES}
+                                {settings.EMAIL_CHANGE_TOKEN_EXPIRES_MINUTES}
                                 minutes
                             </strong>.
                         </p>
@@ -137,23 +138,3 @@ def build_email_change_email(
     """
 
     return subject, html_body
-
-
-async def send_email_change_email(
-    *,
-    resend_client: AsyncClient | None,
-    to_email: str,
-    new_email: str,
-    raw_email_change_token: str,
-) -> None:
-    subject, html_body = build_email_change_email(
-        new_email,
-        raw_email_change_token,
-    )
-
-    await send_email(
-        resend_client,
-        subject,
-        to_email,
-        html_body,
-    )
