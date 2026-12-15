@@ -1,12 +1,9 @@
-from httpx import AsyncClient
-
-from school_management_system_lite.core.config import get_settings
-from school_management_system_lite.core.email.service import send_email
-
-settings = get_settings()
+from school_management_system_lite.core.config import Settings
 
 
-def build_admin_password_reset_email(raw_password_reset_token: str) -> tuple[str, str]:
+def build_admin_password_reset_email(
+    raw_password_reset_token: str, settings: Settings
+) -> tuple[str, str]:
     reset_password_link = (
         f"{settings.APP_URL}/reset-password?token={raw_password_reset_token}"
     )
@@ -139,16 +136,3 @@ def build_admin_password_reset_email(raw_password_reset_token: str) -> tuple[str
     """
 
     return subject, html_body
-
-
-async def send_admin_password_reset_token(
-    resend_client: AsyncClient, to_email: str, raw_reset_password_token: str
-) -> None:
-    subject, html_body = build_admin_password_reset_email(raw_reset_password_token)
-
-    await send_email(
-        resend_client,
-        subject,
-        to_email,
-        html_body,
-    )
