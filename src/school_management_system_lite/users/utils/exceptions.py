@@ -81,3 +81,8 @@ def handle_phone_number_integrity_error(constraint_name: str | None) -> None:
 def handle_email_integrity_error(constraint_name: str | None) -> None:
     if "uq_users_email" == constraint_name:
         raise EmailAlreadyTakenError()
+
+
+def handle_email_change_integrity_error(constraint_name: str | None) -> None:
+    if constraint_name == "uq_user_email_changes_user_id":
+        raise EmailChangeRequestInProgressError()
