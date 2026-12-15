@@ -69,7 +69,7 @@ async def request_email_change(
     payload: user_schemas_shared.UpdateMyEmail,
     settings: Settings,
 ) -> None:
-    user = await user_base_repository.get_by_id(db_session, user_id)
+    user = await user_base_repository.get_by_id(db_session, user_id=user_id)
     if user is None:
         raise user_exceptions.UserNotFoundError()
 
