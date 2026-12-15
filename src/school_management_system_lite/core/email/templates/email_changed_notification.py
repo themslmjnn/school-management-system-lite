@@ -1,3 +1,5 @@
+import html
+
 from school_management_system_lite.core.email.service import send_email
 
 
@@ -88,7 +90,7 @@ async def send_email_changed_notification(old_email: str, new_email: str) -> Non
                                         color: #374151;
                                     "
                                 >
-                                    {old_email}
+                                    {html.escape(old_email)}
                                 </td>
                             </tr>
 
@@ -109,7 +111,7 @@ async def send_email_changed_notification(old_email: str, new_email: str) -> Non
                                         color: #374151;
                                     "
                                 >
-                                    {new_email}
+                                    {html.escape(new_email)}
                                 </td>
                             </tr>
                         </table>
