@@ -186,10 +186,9 @@ async def confirm_email_change(
 
         await db_session.delete(user.email_change)
 
-        user_session = await auth_session_repository.get_by_user_id(db_session, user.id)
-
-        if user_session is not None:
-            user_session.access_token_version += 1
+        await auth_session_repository.increment_access_token_version(
+            db_session, user_id
+        )
 
         await db_session.commit()
 
