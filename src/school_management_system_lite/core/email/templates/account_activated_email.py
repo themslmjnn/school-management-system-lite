@@ -1,11 +1,7 @@
-from httpx import AsyncClient
-
 from school_management_system_lite.core.email.service import send_email
 
 
-async def send_account_activated_email(
-    resend_client: AsyncClient | None, to_email: str
-) -> None:
+async def send_account_activated_email(to_email: str) -> None:
     subject = "Your SMS Lite account has been activated"
 
     html_body = """
@@ -92,7 +88,6 @@ async def send_account_activated_email(
     """
 
     await send_email(
-        resend_client,
         subject,
         to_email,
         html_body,
