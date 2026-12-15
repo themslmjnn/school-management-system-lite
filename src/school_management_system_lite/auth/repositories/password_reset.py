@@ -1,4 +1,5 @@
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.auth.models.password_reset import UserPasswordReset
@@ -12,3 +13,26 @@ async def get_by_user_id(
     result = await db_session.execute(stmt)
 
     return result.scalar_one_or_none()
+
+
+async def create_or_update_password_reset_row(
+    db_session: AsyncSession,
+    user_id: int,
+    password_reset_token_hash: str,
+    password_reset_token_expires_at,
+) -> None:
+    stmt = insert(UserPasswordReset).values(
+        user_id=user_id,
+        password_reset_token_hash=password_reset_token_hash,
+        password_reset_token_expires_at=password_reset_token_expires_at,
+    )
+
+    stmt = stmt.on_conflict_do_update(
+        index_elements=[UserPasswordReset.user_id],
+        set_={
+            "password_reset_token_hash": password_reset_token_hash,
+            "password_reset_token_expires_at": password_reset_token_expires_at,
+        },
+    )
+
+    await db_session.execute(stmt)
