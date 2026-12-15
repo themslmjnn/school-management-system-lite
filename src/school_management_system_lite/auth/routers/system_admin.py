@@ -40,7 +40,8 @@ async def resend_activation_email(
     db_session: db_session_dep,
     authenticated_user: require_system_admin,
     user_id: Annotated[int, Path(ge=1, le=2147483647)],
+    settings: Annotated[Settings, Depends(get_settings)],
 ):
     await auth_service_admin.resend_activation_email(
-        db_session, authenticated_user.user_id, user_id
+        db_session, authenticated_user.user_id, user_id, settings
     )

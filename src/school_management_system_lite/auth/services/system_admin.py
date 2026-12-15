@@ -3,14 +3,13 @@ from datetime import UTC, datetime, timedelta
 import structlog
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from school_management_system_lite.auth.models.activation import UserActivation
 from school_management_system_lite.auth.repositories import (
     activation as auth_activation_repository,
 )
 from school_management_system_lite.auth.repositories import (
     password_reset as auth_password_reset_repository,
 )
-from school_management_system_lite.core.config import Settings, get_settings
+from school_management_system_lite.core.config import Settings
 from school_management_system_lite.core.email.templates.account_activation import (
     build_account_activation_email,
 )
@@ -93,11 +92,10 @@ async def resend_activation_email(
     db_session: AsyncSession,
     actor_id: int,
     user_id: int,
+    settings: Settings,
 ) -> None:
-    settings = get_settings()
-
     user = await user_base_repository.get_by_id(
-        db_session, user_id, excluded_roles=SYSTEM_ADMIN_ROLE
+        db_session, user_id=user_id, excluded_roles=SYSTEM_ADMIN_ROLE
     )
     if user is None:
         raise user_exceptions.UserNotFoundError()
@@ -105,31 +103,24 @@ async def resend_activation_email(
     if user.status != UserStatus.PENDING_ACTIVATION:
         logger.warning(
             "resend_activation_email_denied",
+            user_id=user_id,
             denial_reason="cannot_resend_activation_email_to_non_pending_activation_user",
-            user_id=user.id,
             requested_by=actor_id,
         )
 
         raise user_exceptions.ResendActivationEmailDenied()
 
     raw_activation_token, activation_token_hash = generate_token()
-
     activation_token_expires_at = datetime.now(UTC) + timedelta(
         hours=settings.ACTIVATION_TOKEN_EXPIRES_HOURS
     )
 
-    activation = await auth_activation_repository.get_by_user_id(db_session, user_id)
-    if activation is None:
-        db_session.add(
-            UserActivation(
-                user_id=user.id,
-                activation_token_hash=activation_token_hash,
-                activation_token_expires_at=activation_token_expires_at,
-            )
-        )
-    else:
-        activation.activation_token_hash = activation_token_hash
-        activation.activation_token_expires_at = activation_token_expires_at
+    await auth_activation_repository.insert_or_upsert_activation_row(
+        db_session=db_session,
+        user_id=user.id,
+        activation_token_hash=activation_token_hash,
+        activation_token_expires_at=activation_token_expires_at,
+    )
 
     subject, html_body = build_account_activation_email(
         user.email, raw_activation_token
