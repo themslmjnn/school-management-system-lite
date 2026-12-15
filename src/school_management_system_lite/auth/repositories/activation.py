@@ -1,6 +1,6 @@
-from sqlalchemy import delete, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import joinedload
+from sqlalchemy.orm import contains_eager
 
 from school_management_system_lite.auth.models.activation import UserActivation
 from school_management_system_lite.users.models.user import User
@@ -17,9 +17,9 @@ async def get_by_user_id(
 
 
 async def get_by_activation_token_hash(
-    db_session: AsyncSession, activation_token_hash: str
+    db_session: AsyncSession, activation_token_hash: str, *, lock_row: bool = False
 ) -> User | None:
-    query = (
+    stmt = (
         select(User)
         .join(
             UserActivation,
@@ -27,29 +27,13 @@ async def get_by_activation_token_hash(
         )
         .where(UserActivation.activation_token_hash == activation_token_hash)
         .options(
-            joinedload(User.activation),
+            contains_eager(User.activation),
         )
     )
 
-    result = await db_session.execute(query)
+    if lock_row:
+        stmt = stmt.with_for_update(of=UserActivation)
+
+    result = await db_session.execute(stmt)
 
     return result.scalar_one_or_none()
-
-
-async def claim_activation_token(db_session: AsyncSession, user_id: int) -> bool:
-    """
-    Atomically delete the UserActivation row using DELETE ... RETURNING.
-    Returns True if the row was claimed, False if another request got there first.
-    """
-
-    query = (
-        delete(UserActivation)
-        .where(UserActivation.user_id == user_id)
-        .returning(UserActivation.id)
-    )
-
-    result = await db_session.execute(query)
-
-    await db_session.flush()
-
-    return result.scalar_one_or_none() is not None
