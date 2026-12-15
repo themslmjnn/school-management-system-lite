@@ -34,6 +34,7 @@ from school_management_system_lite.users.repositories import (
 )
 from school_management_system_lite.users.schemas import shared as user_schemas_shared
 from school_management_system_lite.users.utils import exceptions as user_exceptions
+from school_management_system_lite.users.utils.enums import UserStatus
 from school_management_system_lite.users.utils.helpers import (
     get_integrity_error_constraint_name,
 )
@@ -152,13 +153,21 @@ async def confirm_email_change(
     email_change_token_hash = sha256(payload.email_change_token)
 
     user = await email_change_repository.get_by_email_change_token_hash(
-        db_session, email_change_token_hash
+        db_session, email_change_token_hash, lock_row=True
     )
 
-    if user is None or user.email_change is None:
+    if user is None:
         logger.warning(
-            "email_change_denied",
+            "email_change_confirmation_failed",
             failure_reason="email_change_token_not_found",
+        )
+
+        raise user_exceptions.InvalidEmailChangeTokenError()
+
+    if user.status != UserStatus.ACTIVE:
+        logger.warning(
+            "email_change_confirmation_failed",
+            failure_reason=f"user_status_is_{user.status}",
         )
 
         raise user_exceptions.InvalidEmailChangeTokenError()
@@ -171,9 +180,9 @@ async def confirm_email_change(
         or email_change.email_change_token_expires_at < datetime.now(UTC)
     ):
         logger.warning(
-            "email_change_denied",
+            "email_change_confirmation_failed",
             user_id=user_id,
-            denial_reason="expired_email_change_token",
+            failure_reason="expired_email_change_token",
         )
 
         raise user_exceptions.ExpiredEmailChangeTokenError()
