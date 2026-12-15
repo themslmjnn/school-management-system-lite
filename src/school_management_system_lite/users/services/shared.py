@@ -145,6 +145,11 @@ async def request_email_change(
         raise
 
 
+from typing import cast
+
+from school_management_system_lite.users.models.email_change import UserEmailChange
+
+
 async def confirm_email_change(
     db_session: AsyncSession,
     redis_client: Redis | None,
@@ -172,7 +177,7 @@ async def confirm_email_change(
 
         raise user_exceptions.InvalidEmailChangeTokenError()
 
-    email_change = user.email_change
+    email_change = cast(UserEmailChange, user.email_change)
     user_id = user.id
 
     if (
@@ -187,13 +192,13 @@ async def confirm_email_change(
 
         raise user_exceptions.ExpiredEmailChangeTokenError()
 
-    new_email = user.email_change.new_email
+    new_email = email_change.new_email
 
     try:
         old_email = user.email
         user.email = new_email
 
-        await db_session.delete(user.email_change)
+        await db_session.delete(email_change)
 
         await auth_session_repository.increment_access_token_version(
             db_session, user_id
