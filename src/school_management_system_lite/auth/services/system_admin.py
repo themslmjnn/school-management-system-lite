@@ -123,7 +123,7 @@ async def resend_activation_email(
     )
 
     subject, html_body = build_account_activation_email(
-        user.email, raw_activation_token
+        user.email, raw_activation_token, settings
     )
 
     db_session.add(
