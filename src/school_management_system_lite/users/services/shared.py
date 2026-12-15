@@ -200,9 +200,9 @@ async def confirm_email_change(
 
         logger.error(
             "email_change_confirmation_failed",
+            user_id=user_id,
             failure_reason="integrity_error",
             constraint_name=constraint_name,
-            user_id=user_id,
             method="self_service",
         )
 
@@ -212,7 +212,8 @@ async def confirm_email_change(
 
     await delete_cache(
         redis_client,
-        UsersCacheKeys.detailed_response_key_admin(user_id),
+        UsersCacheKeys.student_detailed_response_key_admin(user_id),
+        UsersCacheKeys.staff_detailed_response_key_admin(user_id),
         UsersCacheKeys.detailed_response_key_self(user_id),
     )
 
