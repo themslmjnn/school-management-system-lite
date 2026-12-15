@@ -1,4 +1,5 @@
 from datetime import UTC, datetime, timedelta
+from typing import cast
 
 import structlog
 from redis.asyncio import Redis
@@ -145,11 +146,6 @@ async def request_email_change(
         raise
 
 
-from typing import cast
-
-from school_management_system_lite.users.models.email_change import UserEmailChange
-
-
 async def confirm_email_change(
     db_session: AsyncSession,
     redis_client: Redis | None,
@@ -160,7 +156,6 @@ async def confirm_email_change(
     user = await email_change_repository.get_by_email_change_token_hash(
         db_session, email_change_token_hash, lock_row=True
     )
-
     if user is None:
         logger.warning(
             "email_change_confirmation_failed",
@@ -179,18 +174,6 @@ async def confirm_email_change(
 
     email_change = cast(UserEmailChange, user.email_change)
     user_id = user.id
-
-    if (
-        email_change.email_change_token_expires_at is None
-        or email_change.email_change_token_expires_at < datetime.now(UTC)
-    ):
-        logger.warning(
-            "email_change_confirmation_failed",
-            user_id=user_id,
-            failure_reason="expired_email_change_token",
-        )
-
-        raise user_exceptions.ExpiredEmailChangeTokenError()
 
     new_email = email_change.new_email
 
