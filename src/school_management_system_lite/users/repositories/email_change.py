@@ -16,8 +16,14 @@ async def get_by_user_id(
     return result.scalar_one_or_none()
 
 
+from sqlalchemy.orm import contains_eager
+
+
 async def get_by_email_change_token_hash(
-    db_session: AsyncSession, email_change_token_hash: str, lock_row: bool = False
+    db_session: AsyncSession,
+    email_change_token_hash: str,
+    *,
+    lock_row: bool = False,
 ) -> User | None:
     stmt = (
         select(User)
@@ -27,7 +33,7 @@ async def get_by_email_change_token_hash(
         )
         .where(UserEmailChange.email_change_token_hash == email_change_token_hash)
         .options(
-            joinedload(User.email_change),
+            contains_eager(User.email_change),
         )
     )
 
