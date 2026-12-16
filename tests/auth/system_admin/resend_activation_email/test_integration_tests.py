@@ -4,7 +4,7 @@ from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.emails import repository as email_repository
-from school_management_system_lite.emails.enums import EmailStatus, EmailType
+from school_management_system_lite.emails.utils.enums import EmailStatus, EmailType
 from school_management_system_lite.users.models.user import User
 from school_management_system_lite.users.utils.enums import UserRole, UserStatus
 from tests.factories import make_user

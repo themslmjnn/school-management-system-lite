@@ -14,7 +14,7 @@ from school_management_system_lite.core.enums import OrderBy
 from school_management_system_lite.core.exceptions.exceptions import AccessDeniedError
 from school_management_system_lite.core.redis.cache_keys import UsersCacheKeys
 from school_management_system_lite.emails import repository as email_repository
-from school_management_system_lite.emails.enums import EmailType
+from school_management_system_lite.emails.utils.enums import EmailType
 from school_management_system_lite.users.models.user import User
 from school_management_system_lite.users.utils.enums import UserRole, UserStatus
 from school_management_system_lite.users.utils.exceptions import (
