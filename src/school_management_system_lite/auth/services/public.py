@@ -17,6 +17,7 @@ from school_management_system_lite.auth.schemas.public import (
     ActivateAccount,
     ForgotPassword,
     LoginResponse,
+    ResetPassword,
 )
 from school_management_system_lite.auth.utils import exceptions as auth_exceptions
 from school_management_system_lite.auth.utils import tokens as auth_tokens
@@ -36,6 +37,9 @@ from school_management_system_lite.core.email.templates.account_activated_email 
 )
 from school_management_system_lite.core.email.templates.forgot_password_email import (
     build_forgot_password_email,
+)
+from school_management_system_lite.core.email.templates.password_changed_notification import (
+    send_password_changed_notification,
 )
 from school_management_system_lite.core.security import generate_token
 from school_management_system_lite.emails.enums import EmailType
@@ -230,4 +234,55 @@ async def forgot_password(
     logger.info(
         "password_reset_requested",
         credentials_id=user,
+    )
+
+
+async def reset_password(db_session: AsyncSession, payload: ResetPassword) -> None:
+    reset_password_token_hash = sha256(payload.reset_password_token)
+
+    user = await auth_password_reset_repository.get_credentials_by_reset_password_token_hash(
+        db_session, reset_password_token_hash
+    )
+    if user is None:
+        logger.warning(
+            "reset_password_failed",
+            failure_reason="reset_password_token_not_found",
+        )
+
+        raise auth_exceptions.InvalidPasswordResetTokenError()
+
+    user_id = user.id
+    user_email = user.email
+
+    if datetime.now(UTC) > user.password_reset.password_reset_token_expires_at:
+        logger.warning(
+            "reset_password_failed",
+            user_id=user_id,
+            failure_reason="password_reset_token_expired",
+        )
+
+        raise auth_exceptions.ExpiredPasswordResetTokenError()
+
+    if user.status == UserStatus.PENDING_ACTIVATION:
+        logger.warning(
+            "reset_password_failed",
+            user_id=user_id,
+            failure_reason=f"account_status_{user.status}",
+        )
+
+        raise auth_exceptions.InvalidPasswordResetTokenError()
+
+    user.password_hash = await hash_password(payload.new_password)
+
+    await db_session.delete(user.password_reset)
+    await db_session.commit()
+
+    send_email_in_background(
+        send_password_changed_notification(user_email),
+        email_type=EmailType.PASSWORD_CHANGED_NOTIFICATION,
+    )
+
+    logger.info(
+        "password_reset_completed",
+        user_id=user_id,
     )

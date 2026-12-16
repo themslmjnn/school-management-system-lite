@@ -7,6 +7,7 @@ from school_management_system_lite.auth.schemas.public import (
     ActivateAccount,
     ForgotPassword,
     LoginResponse,
+    ResetPassword,
 )
 from school_management_system_lite.auth.services import public as auth_service_public
 from school_management_system_lite.core.config import Settings, get_settings
@@ -63,3 +64,17 @@ async def forgot_password(
     settings: Annotated[Settings, Depends(get_settings)],
 ):
     await auth_service_public.forgot_password(db_session, payload, settings)
+
+
+@router.post(
+    "/auth/reset-password",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+@limiter.limit("5/minute")
+async def reset_password(
+    request: Request,
+    response: Response,
+    db_session: db_session_dep,
+    payload: ResetPassword,
+):
+    await auth_service_public.reset_password(db_session, payload)
