@@ -30,3 +30,21 @@ class ForgotPassword(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     email: str
+
+
+class ResetPassword(BaseModel):
+    reset_password_token: str
+    new_password: str
+    confirm_password: str
+
+    @field_validator("new_password")
+    @classmethod
+    def _validate_password_strength(cls, new_password: str) -> str:
+        return validate_password(new_password)
+
+    @model_validator(mode="after")
+    def _validate_passwords_match(self) -> "ResetPassword":  # noqa: UP037
+        if self.new_password != self.confirm_password:
+            raise ValueError("Passwords do not match")
+
+        return self
