@@ -1,5 +1,6 @@
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import contains_eager
 
 from school_management_system_lite.users.models.email_change import UserEmailChange
 from school_management_system_lite.users.models.user import User
@@ -13,9 +14,6 @@ async def get_by_user_id(
     result = await db_session.execute(stmt)
 
     return result.scalar_one_or_none()
-
-
-from sqlalchemy.orm import contains_eager
 
 
 async def get_by_email_change_token_hash(
