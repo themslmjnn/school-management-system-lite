@@ -27,7 +27,7 @@ from school_management_system_lite.core.email.templates.admin_user_identity_over
     send_admin_identity_override_email,
 )
 from school_management_system_lite.core.enums import OrderBy
-from school_management_system_lite.core.pagination import PaginatedResponse
+from school_management_system_lite.core.pagination.schemas import PaginatedResponse
 from school_management_system_lite.core.redis.cache_keys import UsersCacheKeys
 from school_management_system_lite.core.redis.wrappers import (
     delete_cache,

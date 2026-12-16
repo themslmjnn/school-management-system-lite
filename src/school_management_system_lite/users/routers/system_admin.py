@@ -7,13 +7,11 @@ from school_management_system_lite.core.dependencies.auth import require_system_
 from school_management_system_lite.core.dependencies.database import (
     db_session_dep,
 )
+from school_management_system_lite.core.dependencies.pagination import pagination_dep
 from school_management_system_lite.core.dependencies.redis import redis_client_dep
 from school_management_system_lite.core.enums import OrderBy
 from school_management_system_lite.core.limiter import get_user_identifier, limiter
-from school_management_system_lite.core.pagination import (
-    PaginatedResponse,
-    pagination_dependency,
-)
+from school_management_system_lite.core.pagination.schemas import PaginatedResponse
 from school_management_system_lite.users.schemas import (
     system_admin as user_admin_schemas,
 )
@@ -55,7 +53,7 @@ async def list_staff_members(
     response: Response,
     db_session: db_session_dep,
     _authenticated_user: require_system_admin,
-    pagination: pagination_dependency,
+    pagination: pagination_dep,
     filters: Annotated[user_admin_schemas.UserFiltersAdmin, Query()],
     sort_by: UserSortField = UserSortField.CREATED_AT,
     order: OrderBy = OrderBy.DESC,
@@ -93,7 +91,7 @@ async def list_students(
     response: Response,
     db_session: db_session_dep,
     _authenticated_user: require_system_admin,
-    pagination: pagination_dependency,
+    pagination: pagination_dep,
     filters: Annotated[user_admin_schemas.UserFiltersAdmin, Query()],
     sort_by: UserSortField = UserSortField.CREATED_AT,
     order: OrderBy = OrderBy.DESC,
