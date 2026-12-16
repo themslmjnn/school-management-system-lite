@@ -17,7 +17,7 @@ class UserActivation(Base):
         ForeignKey("users.id", ondelete="RESTRICT"), unique=True, nullable=False
     )
 
-    activation_token_hash: Mapped[str] = mapped_column(nullable=False)
+    activation_token_hash: Mapped[str] = mapped_column(unique=True, nullable=False)
     activation_token_expires_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False
     )
