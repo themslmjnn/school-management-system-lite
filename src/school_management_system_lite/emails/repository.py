@@ -1,12 +1,17 @@
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import Select, String, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.core.enums import OrderBy
-from school_management_system_lite.emails.enums import EmailStatus, EmailType
+from school_management_system_lite.emails.enums import (
+    EmailSortField,
+    EmailStatus,
+    EmailType,
+)
 from school_management_system_lite.emails.models import Email
+from school_management_system_lite.emails.schemas import EmailFiltersAdmin
 
 RETRY_DELAY = timedelta(minutes=2)
 
@@ -65,3 +70,68 @@ def mark_failed_attempt(record: Email, error: str) -> None:
 def mark_sent(record: Email) -> None:
     record.status = EmailStatus.SENT
     record.sent_at = datetime.now(UTC)
+
+
+def apply_filters(base_query: Select, filters: EmailFiltersAdmin) -> Select:
+    if filters.recipient_email:
+        base_query = base_query.where(
+            Email.recipient_email.icontains(filters.recipient_email, autoescape=True)
+        )
+    if filters.subject:
+        base_query = base_query.where(
+            Email.subject.icontains(filters.subject, autoescape=True)
+        )
+
+    return base_query
+
+
+def apply_sorting(
+    base_query: Select, sort_by: EmailSortField, order: OrderBy
+) -> Select:
+    if sort_by not in EmailSortField:
+        sort_by = EmailSortField.CREATED_AT
+
+    sort_column = getattr(Email, sort_by)
+
+    if sort_by == EmailSortField.STATUS:
+        sort_column = cast(sort_column, String)
+
+    if order == OrderBy.DESC:
+        return base_query.order_by(sort_column.desc(), Email.id.desc())
+
+    return base_query.order_by(sort_column.asc(), Email.id.asc())
+
+
+async def paginate(
+    db_session: AsyncSession,
+    stmt: Select,
+    skip: int,
+    limit: int,
+) -> tuple[Sequence[Email], int]:
+
+    count_result = await db_session.execute(
+        select(func.count()).select_from(stmt.subquery())
+    )
+
+    total = count_result.scalar_one()
+
+    result = await db_session.execute(stmt.offset(skip).limit(limit))
+
+    return result.scalars().all(), total
+
+
+async def list_emails(
+    db_session: AsyncSession,
+    *,
+    skip: int = 0,
+    limit: int = 10,
+    filters: EmailFiltersAdmin,
+    sort_by: EmailSortField = EmailSortField.CREATED_AT,
+    order: OrderBy = OrderBy.DESC,
+) -> tuple[Sequence[Email], int]:
+    stmt = select(Email)
+
+    stmt = apply_filters(stmt, filters)
+    stmt = apply_sorting(stmt, sort_by, order)
+
+    return await paginate(db_session, stmt, skip, limit)
