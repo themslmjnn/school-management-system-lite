@@ -54,18 +54,6 @@ class UserPendingActivationError(AppException):
     error_code = "USER_PENDING_ACTIVATION"
 
 
-class UserGraduatedError(AppException):
-    status_code = status.HTTP_409_CONFLICT
-    detail = "Account status is graduated"
-    error_code = "USER_GRADUATED"
-
-
-class ResendActivationEmailDenied(AppException):
-    status_code = status.HTTP_409_CONFLICT
-    detail = "Can not resend activation email to non pending activation users"
-    error_code = "RESEND_ACTIVATION_EMAIL_DENIED"
-
-
 # EXCEPTION HANDLERS
 def handle_phone_number_integrity_error(constraint_name: str | None) -> None:
     if "uq_users_phone_number" == constraint_name:

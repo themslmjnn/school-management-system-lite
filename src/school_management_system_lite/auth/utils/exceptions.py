@@ -76,3 +76,9 @@ class UserNotPendingActivationError(AppException):
     status_code = status.HTTP_409_CONFLICT
     detail = "User account is not pending activation"
     error_code = "USER_NOT_PENDING_ACTIVATION"
+
+
+class ResendActivationEmailDenied(AppException):
+    status_code = status.HTTP_409_CONFLICT
+    detail = "Can not resend activation email to non pending activation users"
+    error_code = "RESEND_ACTIVATION_EMAIL_DENIED"
