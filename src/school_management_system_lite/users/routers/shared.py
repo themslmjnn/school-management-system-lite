@@ -50,6 +50,7 @@ async def request_email_change(
     "/users/me/email-confirmation",
     status_code=status.HTTP_204_NO_CONTENT,
 )
+@limiter.limit("3/minute")
 async def confirm_email_change(
     db_session: db_session_dep,
     redis_client: redis_client_dep,

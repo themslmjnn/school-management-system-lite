@@ -72,7 +72,7 @@ async def forgot_password(
     "/auth/reset-password",
     status_code=status.HTTP_204_NO_CONTENT,
 )
-@limiter.limit("5/minute")
+@limiter.limit("3/minute")
 async def reset_password(
     request: Request,
     response: Response,
