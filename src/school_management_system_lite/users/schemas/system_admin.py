@@ -47,6 +47,8 @@ class UserResponseAdminDetailed(UserResponseAdminBase):
 
 
 class CreateUserAdmin(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     first_name: str = Field(max_length=50)
     last_name: str = Field(max_length=50)
     middle_name: str | None = Field(max_length=50, default=None)
