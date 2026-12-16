@@ -8,10 +8,6 @@ class UsersCacheKeys:
         return f"admin:users:staff:{user_id}:response:detailed"
 
     @staticmethod
-    def detailed_response_key_staff(user_id: int) -> str:
-        return f"staff:users:{user_id}:response:detailed"
-
-    @staticmethod
     def detailed_response_key_self(user_id: int) -> str:
         return f"self:users:{user_id}:response:detailed"
 
