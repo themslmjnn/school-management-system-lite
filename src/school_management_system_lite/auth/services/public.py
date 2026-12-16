@@ -251,7 +251,7 @@ async def forgot_password(
 async def reset_password(db_session: AsyncSession, payload: ResetPassword) -> None:
     reset_password_token_hash = sha256(payload.reset_password_token)
 
-    user = await auth_password_reset_repository.get_credentials_by_reset_password_token_hash(
+    user = await auth_password_reset_repository.get_by_password_reset_token_hash(
         db_session, reset_password_token_hash
     )
     if user is None:
