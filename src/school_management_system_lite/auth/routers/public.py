@@ -12,6 +12,7 @@ from school_management_system_lite.auth.schemas.public import (
 from school_management_system_lite.auth.services import public as auth_service_public
 from school_management_system_lite.core.config import Settings, get_settings
 from school_management_system_lite.core.dependencies.auth import db_session_dep
+from school_management_system_lite.core.dependencies.redis import redis_client_dep
 from school_management_system_lite.core.limiter import limiter
 
 router = APIRouter(tags=["Auth Module - Public"])
@@ -46,9 +47,10 @@ async def activate_account(
     request: Request,
     response: Response,
     db_session: db_session_dep,
+    redis_client: redis_client_dep,
     payload: ActivateAccount,
 ):
-    return await auth_service_public.activate_account(db_session, payload)
+    return await auth_service_public.activate_account(db_session, redis_client, payload)
 
 
 @router.post(

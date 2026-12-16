@@ -2,6 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 import structlog
 from fastapi.security import OAuth2PasswordRequestForm
+from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.auth.repositories import (
@@ -41,6 +42,8 @@ from school_management_system_lite.core.email.templates.forgot_password_email im
 from school_management_system_lite.core.email.templates.password_changed_notification import (
     send_password_changed_notification,
 )
+from school_management_system_lite.core.redis.cache_keys import UsersCacheKeys
+from school_management_system_lite.core.redis.wrappers import delete_cache
 from school_management_system_lite.core.security import generate_token
 from school_management_system_lite.emails.models import Email
 from school_management_system_lite.emails.utils.enums import EmailType
@@ -126,6 +129,7 @@ async def login(
 
 async def activate_account(
     db_session: AsyncSession,
+    redis_client: Redis | None,
     payload: ActivateAccount,
 ) -> None:
     activation_token_hash = sha256(payload.activation_token)
@@ -169,6 +173,13 @@ async def activate_account(
     user.status = UserStatus.ACTIVE
 
     await db_session.commit()
+
+    await delete_cache(
+        redis_client,
+        UsersCacheKeys.student_detailed_response_key_admin(user_id),
+        UsersCacheKeys.staff_detailed_response_key_admin(user_id),
+        UsersCacheKeys.detailed_response_key_staff(user_id),
+    )
 
     send_email_in_background(
         send_account_activated_email(to_email=user_email),
