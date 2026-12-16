@@ -10,6 +10,9 @@ from pydantic import (
     model_validator,
 )
 
+from school_management_system_lite.core.utils.validators import (
+    reject_control_characters,
+)
 from school_management_system_lite.users.utils import validators
 from school_management_system_lite.users.utils.enums import UserRole, UserStatus
 
@@ -193,3 +196,13 @@ class UserFiltersAdmin(BaseModel):
             return "".join(value.split())
 
         return value
+
+    @field_validator("first_name", "last_name", "phone_number", "email", mode="after")
+    @classmethod
+    def _reject_control_characters(
+        cls, value: str | None, info: ValidationInfo
+    ) -> str | None:
+        if value is None:
+            return value
+
+        return reject_control_characters(value, str(info.field_name))
