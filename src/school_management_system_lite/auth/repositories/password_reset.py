@@ -3,14 +3,36 @@ from datetime import UTC, datetime
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import contains_eager
 
 from school_management_system_lite.auth.models.password_reset import UserPasswordReset
+from school_management_system_lite.users.models.user import User
 
 
 async def get_by_user_id(
     db_session: AsyncSession, user_id: int
 ) -> UserPasswordReset | None:
     stmt = select(UserPasswordReset).where(UserPasswordReset.user_id == user_id)
+
+    result = await db_session.execute(stmt)
+
+    return result.scalar_one_or_none()
+
+
+async def get_by_password_reset_token_hash(
+    db_session: AsyncSession, password_reset_token_hash: str
+) -> User | None:
+    stmt = (
+        select(User)
+        .join(
+            UserPasswordReset,
+            UserPasswordReset.user_id == User.id,
+        )
+        .where(UserPasswordReset.password_reset_token_hash == password_reset_token_hash)
+        .options(
+            contains_eager(User.password_reset),
+        )
+    )
 
     result = await db_session.execute(stmt)
 
