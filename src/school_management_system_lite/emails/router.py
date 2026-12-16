@@ -1,0 +1,41 @@
+from typing import Annotated
+
+from fastapi import APIRouter, Query, Request, Response, status
+
+from school_management_system_lite.core.dependencies.auth import require_system_admin
+from school_management_system_lite.core.dependencies.database import db_session_dep
+from school_management_system_lite.core.enums import OrderBy
+from school_management_system_lite.core.limiter import get_user_identifier, limiter
+from school_management_system_lite.core.pagination import (
+    PaginatedResponse,
+    pagination_dependency,
+)
+from school_management_system_lite.emails import service as email_admin_service
+from school_management_system_lite.emails.enums import EmailSortField
+from school_management_system_lite.emails.schemas import (
+    EmailFiltersAdmin,
+    EmailResponseAdminBase,
+)
+
+router = APIRouter(tags=["Emails Module - System Admin"])
+
+
+@router.get(
+    "/admin/emails",
+    response_model=PaginatedResponse[EmailResponseAdminBase],
+    status_code=status.HTTP_200_OK,
+)
+@limiter.limit("15/minute", key_func=get_user_identifier)
+async def list_emails(
+    request: Request,
+    response: Response,
+    db_session: db_session_dep,
+    _authenticated_user: require_system_admin,
+    pagination: pagination_dependency,
+    filters: Annotated[EmailFiltersAdmin, Query()],
+    sort_by: EmailSortField = EmailSortField.CREATED_AT,
+    order: OrderBy = OrderBy.DESC,
+):
+    return await email_admin_service.list_emails(
+        db_session, pagination.skip, pagination.limit, filters, sort_by, order
+    )
