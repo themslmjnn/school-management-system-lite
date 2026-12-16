@@ -34,6 +34,18 @@ class ExpiredActivationTokenError(AppException):
     error_code = "EXPIRED_ACTIVATION_TOKEN"
 
 
+class InvalidPasswordResetTokenError(AppException):
+    status_code = status.HTTP_400_BAD_REQUEST
+    detail = "Invalid password reset token"
+    error_code = "INVALID_PASSWORD_RESET_TOKEN"
+
+
+class ExpiredPasswordResetTokenError(AppException):
+    status_code = status.HTTP_400_BAD_REQUEST
+    detail = "Expired password reset token"
+    error_code = "EXPIRED_PASSWORD_RESET_TOKEN"
+
+
 # HTTP401
 class InvalidCredentialsError(AppException):
     status_code = status.HTTP_401_UNAUTHORIZED
