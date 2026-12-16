@@ -14,3 +14,9 @@ class UsersCacheKeys:
     @staticmethod
     def detailed_response_key_self(user_id: int) -> str:
         return f"self:users:{user_id}:response:detailed"
+
+
+class EmailsCacheKeys:
+    @staticmethod
+    def detailed_response_key_admin(email_id: int) -> str:
+        return f"admin:emails:{email_id}:response:detailed"
