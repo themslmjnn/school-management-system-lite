@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from pydantic import BaseModel, Field, field_validator
 
 from school_management_system_lite.emails.enums import EmailStatus, EmailType
@@ -8,6 +10,14 @@ class EmailResponseAdminBase(BaseModel):
     subject: str
     email_type: EmailType
     status: EmailStatus
+
+
+class EmailResponseAdminDetailed(EmailResponseAdminBase):
+    retry_count: int
+    max_retries: int
+    scheduled_for: datetime
+    sent_at: datetime | None
+    triggered_by: int | None
 
 
 class EmailFiltersAdmin(BaseModel):
