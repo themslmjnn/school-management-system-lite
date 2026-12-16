@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import contains_eager
@@ -59,5 +59,11 @@ async def insert_or_upsert_password_reset_row(
             "updated_at": datetime.now(UTC),
         },
     )
+
+    await db_session.execute(stmt)
+
+
+async def delete_by_user_id(db_session: AsyncSession, user_id: int) -> None:
+    stmt = delete(UserPasswordReset).where(UserPasswordReset.user_id == user_id)
 
     await db_session.execute(stmt)
