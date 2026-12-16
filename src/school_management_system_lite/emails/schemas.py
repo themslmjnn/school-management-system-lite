@@ -2,7 +2,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field, field_validator
 
-from school_management_system_lite.emails.enums import EmailStatus, EmailType
+from school_management_system_lite.emails.utils.enums import EmailStatus, EmailType
 
 
 class EmailResponseAdminBase(BaseModel):

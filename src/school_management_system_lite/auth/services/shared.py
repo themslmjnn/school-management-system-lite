@@ -15,7 +15,7 @@ from school_management_system_lite.core.email.service import send_email_in_backg
 from school_management_system_lite.core.email.templates.password_changed_notification import (
     send_password_changed_notification,
 )
-from school_management_system_lite.emails.enums import EmailType
+from school_management_system_lite.emails.utils.enums import EmailType
 from school_management_system_lite.users.repositories import (
     base as user_base_repository,
 )

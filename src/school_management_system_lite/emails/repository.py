@@ -5,13 +5,13 @@ from sqlalchemy import Select, String, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.core.enums import OrderBy
-from school_management_system_lite.emails.enums import (
+from school_management_system_lite.emails.models import Email
+from school_management_system_lite.emails.schemas import EmailFiltersAdmin
+from school_management_system_lite.emails.utils.enums import (
     EmailSortField,
     EmailStatus,
     EmailType,
 )
-from school_management_system_lite.emails.models import Email
-from school_management_system_lite.emails.schemas import EmailFiltersAdmin
 
 RETRY_DELAY = timedelta(minutes=2)
 

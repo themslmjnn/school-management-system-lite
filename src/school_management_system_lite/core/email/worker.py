@@ -6,8 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from school_management_system_lite.core.config import Settings
 from school_management_system_lite.core.email.service import send_email
 from school_management_system_lite.emails import repository as email_repository
-from school_management_system_lite.emails.enums import EmailStatus
 from school_management_system_lite.emails.models import Email
+from school_management_system_lite.emails.utils.enums import EmailStatus
 
 logger = structlog.get_logger(__name__)
 

@@ -24,8 +24,8 @@ from school_management_system_lite.core.redis.wrappers import (
     set_cache,
 )
 from school_management_system_lite.core.security import generate_token, sha256
-from school_management_system_lite.emails.enums import EmailType
 from school_management_system_lite.emails.models import Email
+from school_management_system_lite.emails.utils.enums import EmailType
 from school_management_system_lite.users.models.email_change import UserEmailChange
 from school_management_system_lite.users.repositories import (
     base as user_base_repository,

@@ -5,7 +5,7 @@ from sqlalchemy import DateTime, Enum, ForeignKey, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from school_management_system_lite.core.database.base import Base
-from school_management_system_lite.emails.enums import EmailStatus, EmailType
+from school_management_system_lite.emails.utils.enums import EmailStatus, EmailType
 
 if TYPE_CHECKING:
     from school_management_system_lite.users.models.user import User

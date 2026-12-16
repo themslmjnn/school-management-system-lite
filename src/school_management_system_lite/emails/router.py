@@ -12,12 +12,12 @@ from school_management_system_lite.core.pagination import (
     pagination_dependency,
 )
 from school_management_system_lite.emails import service as email_admin_service
-from school_management_system_lite.emails.enums import EmailSortField
 from school_management_system_lite.emails.schemas import (
     EmailFiltersAdmin,
     EmailResponseAdminBase,
     EmailResponseAdminDetailed,
 )
+from school_management_system_lite.emails.utils.enums import EmailSortField
 
 router = APIRouter(tags=["Emails Module - System Admin"])
 
