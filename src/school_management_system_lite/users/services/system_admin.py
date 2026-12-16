@@ -7,6 +7,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.auth.models.activation import UserActivation
 from school_management_system_lite.auth.repositories import (
+    activation as auth_activation_repository,
+)
+from school_management_system_lite.auth.repositories import (
+    password_reset as auth_password_reset_repository,
+)
+from school_management_system_lite.auth.repositories import (
     session as auth_session_repository,
 )
 from school_management_system_lite.core.config import Settings
@@ -40,6 +46,9 @@ from school_management_system_lite.emails.utils.enums import EmailType
 from school_management_system_lite.users.models.user import User
 from school_management_system_lite.users.repositories import (
     base as user_base_repository,
+)
+from school_management_system_lite.users.repositories import (
+    email_change as user_email_change_repository,
 )
 from school_management_system_lite.users.schemas import (
     system_admin as user_admin_schemas,
@@ -345,6 +354,10 @@ async def update_user_email(
                 triggered_by=actor_id,
             )
         )
+
+        await user_email_change_repository.delete_by_user_id(db_session, user_id)
+        await auth_activation_repository.delete_by_user_id(db_session, user_id)
+        await auth_password_reset_repository.delete_by_user_id(db_session, user_id)
 
         await db_session.commit()
 
