@@ -3,8 +3,8 @@ from collections.abc import Sequence
 from sqlalchemy import Select, String, cast, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from school_management_system_lite.core.enums import OrderBy
 from school_management_system_lite.core.pagination.utils import paginate
+from school_management_system_lite.core.utils.enums import OrderBy
 from school_management_system_lite.users.models.user import User
 from school_management_system_lite.users.schemas.director import UserFiltersDirector
 from school_management_system_lite.users.schemas.system_admin import (

@@ -32,7 +32,6 @@ from school_management_system_lite.core.email.templates.admin_user_email_overrid
 from school_management_system_lite.core.email.templates.admin_user_identity_override import (
     send_admin_identity_override_email,
 )
-from school_management_system_lite.core.enums import OrderBy
 from school_management_system_lite.core.pagination.schemas import PaginatedResponse
 from school_management_system_lite.core.pagination.utils import calculate_has_more
 from school_management_system_lite.core.redis.cache_keys import UsersCacheKeys
@@ -42,6 +41,7 @@ from school_management_system_lite.core.redis.wrappers import (
     set_cache,
 )
 from school_management_system_lite.core.security import generate_token
+from school_management_system_lite.core.utils.enums import OrderBy
 from school_management_system_lite.emails.models import Email
 from school_management_system_lite.emails.utils.enums import EmailType
 from school_management_system_lite.users.models.user import User

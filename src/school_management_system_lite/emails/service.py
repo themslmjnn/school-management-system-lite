@@ -1,10 +1,10 @@
 from redis import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from school_management_system_lite.core.enums import OrderBy
 from school_management_system_lite.core.pagination.schemas import PaginatedResponse
 from school_management_system_lite.core.redis.cache_keys import EmailsCacheKeys
 from school_management_system_lite.core.redis.wrappers import get_cache, set_cache
+from school_management_system_lite.core.utils.enums import OrderBy
 from school_management_system_lite.emails import repository as email_repository
 from school_management_system_lite.emails.schemas import (
     EmailFiltersAdmin,

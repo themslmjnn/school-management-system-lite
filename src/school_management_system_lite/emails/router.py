@@ -6,9 +6,9 @@ from school_management_system_lite.core.dependencies.auth import require_system_
 from school_management_system_lite.core.dependencies.database import db_session_dep
 from school_management_system_lite.core.dependencies.pagination import pagination_dep
 from school_management_system_lite.core.dependencies.redis import redis_client_dep
-from school_management_system_lite.core.enums import OrderBy
 from school_management_system_lite.core.limiter import get_user_identifier, limiter
 from school_management_system_lite.core.pagination.schemas import PaginatedResponse
+from school_management_system_lite.core.utils.enums import OrderBy
 from school_management_system_lite.emails import service as email_admin_service
 from school_management_system_lite.emails.schemas import (
     EmailFiltersAdmin,

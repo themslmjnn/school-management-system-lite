@@ -9,9 +9,9 @@ from school_management_system_lite.core.dependencies.database import (
 )
 from school_management_system_lite.core.dependencies.pagination import pagination_dep
 from school_management_system_lite.core.dependencies.redis import redis_client_dep
-from school_management_system_lite.core.enums import OrderBy
 from school_management_system_lite.core.limiter import get_user_identifier, limiter
 from school_management_system_lite.core.pagination.schemas import PaginatedResponse
+from school_management_system_lite.core.utils.enums import OrderBy
 from school_management_system_lite.users.schemas import (
     system_admin as user_admin_schemas,
 )
