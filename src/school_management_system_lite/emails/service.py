@@ -58,3 +58,13 @@ async def get_email(
     await set_cache(redis_client, cache_key, response.model_dump(mode="json"), ttl=900)
 
     return response
+
+
+async def retry_failed_email(db_session: AsyncSession, email_id: int) -> None:
+    failed_email = await email_repository.get_by_id(db_session, email_id)
+    if failed_email is None:
+        raise EmailNotFoundError()
+
+    await email_repository.reset_for_retry(failed_email)
+
+    await db_session.commit()
