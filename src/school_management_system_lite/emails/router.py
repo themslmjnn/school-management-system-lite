@@ -1,9 +1,10 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Query, Request, Response, status
+from fastapi import APIRouter, Path, Query, Request, Response, status
 
 from school_management_system_lite.core.dependencies.auth import require_system_admin
 from school_management_system_lite.core.dependencies.database import db_session_dep
+from school_management_system_lite.core.dependencies.redis import redis_client_dep
 from school_management_system_lite.core.enums import OrderBy
 from school_management_system_lite.core.limiter import get_user_identifier, limiter
 from school_management_system_lite.core.pagination import (
@@ -15,6 +16,7 @@ from school_management_system_lite.emails.enums import EmailSortField
 from school_management_system_lite.emails.schemas import (
     EmailFiltersAdmin,
     EmailResponseAdminBase,
+    EmailResponseAdminDetailed,
 )
 
 router = APIRouter(tags=["Emails Module - System Admin"])
@@ -39,3 +41,20 @@ async def list_emails(
     return await email_admin_service.list_emails(
         db_session, pagination.skip, pagination.limit, filters, sort_by, order
     )
+
+
+@router.get(
+    "/admin/emails/{email_id}",
+    response_model=EmailResponseAdminDetailed,
+    status_code=status.HTTP_200_OK,
+)
+@limiter.limit("10/minute", key_func=get_user_identifier)
+async def get_email(
+    request: Request,
+    response: Response,
+    db_session: db_session_dep,
+    redis_client: redis_client_dep,
+    _authenticated_user: require_system_admin,
+    email_id: Annotated[int, Path(ge=1, le=2147483647)],
+):
+    return await email_admin_service.get_email(db_session, redis_client, email_id)

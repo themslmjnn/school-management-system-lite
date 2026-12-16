@@ -1,10 +1,17 @@
+from redis import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.core.enums import OrderBy
 from school_management_system_lite.core.pagination import PaginatedResponse
+from school_management_system_lite.core.redis.cache_keys import EmailsCacheKeys
+from school_management_system_lite.core.redis.wrappers import get_cache, set_cache
 from school_management_system_lite.emails import repository as email_repository
 from school_management_system_lite.emails.enums import EmailSortField
-from school_management_system_lite.emails.schemas import EmailFiltersAdmin
+from school_management_system_lite.emails.schemas import (
+    EmailFiltersAdmin,
+    EmailResponseAdminDetailed,
+)
+from school_management_system_lite.emails.utils.exceptions import EmailNotFoundError
 
 
 async def list_emails(
@@ -31,3 +38,23 @@ async def list_emails(
         limit=limit,
         has_more=skip + limit < total,
     )
+
+
+async def get_email(
+    db_session: AsyncSession, redis_client: Redis | None, email_id: int
+) -> EmailResponseAdminDetailed:
+    cache_key = EmailsCacheKeys.detailed_response_key_admin(email_id)
+
+    cached_value = await get_cache(redis_client, cache_key)
+    if cached_value is not None:
+        return EmailResponseAdminDetailed.model_validate(cached_value)
+
+    emails = await email_repository.get_by_id(db_session, email_id)
+    if emails is None:
+        raise EmailNotFoundError()
+
+    response = EmailResponseAdminDetailed.model_validate(emails)
+
+    await set_cache(redis_client, cache_key, response.model_dump(mode="json"), ttl=900)
+
+    return response
