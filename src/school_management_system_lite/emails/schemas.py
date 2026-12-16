@@ -1,0 +1,23 @@
+from pydantic import BaseModel, Field, field_validator
+
+from school_management_system_lite.emails.enums import EmailStatus, EmailType
+
+
+class EmailResponseAdminBase(BaseModel):
+    recipient_email: str
+    subject: str
+    email_type: EmailType
+    status: EmailStatus
+
+
+class EmailFiltersAdmin(BaseModel):
+    recipient_email: str | None = Field(min_length=3, max_length=20, default=None)
+    subject: str | None = Field(min_length=5, max_length=30, default=None)
+
+    @field_validator("recipient_email", "subject", mode="before")
+    @classmethod
+    def _collapse_whitespace(cls, value: object) -> object:
+        if isinstance(value, str):
+            return " ".join(value.split())
+
+        return value
