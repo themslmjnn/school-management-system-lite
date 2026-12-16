@@ -16,6 +16,14 @@ from school_management_system_lite.emails.schemas import EmailFiltersAdmin
 RETRY_DELAY = timedelta(minutes=2)
 
 
+async def get_by_id(db_session: AsyncSession, email_id: int) -> Email | None:
+    stmt = select(Email).where(Email.id == email_id)
+
+    result = await db_session.execute(stmt)
+
+    return result.scalar_one_or_none()
+
+
 async def get_by_recipient_email(
     db_session: AsyncSession,
     recipient_email: str,
