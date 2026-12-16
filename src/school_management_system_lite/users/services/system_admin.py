@@ -299,7 +299,6 @@ async def update_user_identity(
         redis_client,
         UsersCacheKeys.student_detailed_response_key_admin(user_id),
         UsersCacheKeys.staff_detailed_response_key_admin(user_id),
-        UsersCacheKeys.detailed_response_key_staff(user_id),
         UsersCacheKeys.detailed_response_key_self(user_id),
     )
 
@@ -447,7 +446,6 @@ async def deactivate_user_account(
         redis_client,
         UsersCacheKeys.student_detailed_response_key_admin(user_id),
         UsersCacheKeys.staff_detailed_response_key_admin(user_id),
-        UsersCacheKeys.detailed_response_key_staff(user_id),
     )
 
     logger.info(
@@ -499,7 +497,6 @@ async def reactivate_user_account(
         redis_client,
         UsersCacheKeys.staff_detailed_response_key_admin(user_id),
         UsersCacheKeys.student_detailed_response_key_admin(user_id),
-        UsersCacheKeys.detailed_response_key_staff(user_id),
     )
 
     send_email_in_background(
