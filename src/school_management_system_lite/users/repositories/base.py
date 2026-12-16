@@ -45,8 +45,8 @@ async def get_by_email(db_session: AsyncSession, email: str) -> User | None:
 
 
 def apply_filters(
-    base_query: Select, filters: UserFiltersDirector | UserFiltersAdmin
-) -> Select:
+    base_query: Select[User], filters: UserFiltersDirector | UserFiltersAdmin
+) -> Select[User]:
     if filters.first_name:
         base_query = base_query.where(
             User.first_name.icontains(filters.first_name, autoescape=True)
@@ -68,7 +68,9 @@ def apply_filters(
     return base_query
 
 
-def apply_sorting(base_query: Select, sort_by: UserSortField, order: OrderBy) -> Select:
+def apply_sorting(
+    base_query: Select[User], sort_by: UserSortField, order: OrderBy
+) -> Select[User]:
     if sort_by not in UserSortField:
         sort_by = UserSortField.CREATED_AT
 

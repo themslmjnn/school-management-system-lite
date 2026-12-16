@@ -8,7 +8,7 @@ from school_management_system_lite.core.pagination.schemas import MAX_SKIP
 
 async def paginate[T](
     db_session: AsyncSession,
-    stmt: Select[tuple[T]],
+    stmt: Select[T],
     skip: int,
     limit: int,
 ) -> tuple[Sequence[T], int]:
