@@ -5,6 +5,7 @@ from sqlalchemy import Select, String, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.core.enums import OrderBy
+from school_management_system_lite.core.pagination.utils import paginate
 from school_management_system_lite.emails.models import Email
 from school_management_system_lite.emails.schemas import EmailFiltersAdmin
 from school_management_system_lite.emails.utils.enums import (
@@ -114,24 +115,6 @@ def apply_sorting(
         return base_query.order_by(sort_column.desc(), Email.id.desc())
 
     return base_query.order_by(sort_column.asc(), Email.id.asc())
-
-
-async def paginate(
-    db_session: AsyncSession,
-    stmt: Select,
-    skip: int,
-    limit: int,
-) -> tuple[Sequence[Email], int]:
-
-    count_result = await db_session.execute(
-        select(func.count()).select_from(stmt.subquery())
-    )
-
-    total = count_result.scalar_one()
-
-    result = await db_session.execute(stmt.offset(skip).limit(limit))
-
-    return result.scalars().all(), total
 
 
 async def list_emails(
