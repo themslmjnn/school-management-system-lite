@@ -1,7 +1,10 @@
 from datetime import datetime
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, ValidationInfo, field_validator
 
+from school_management_system_lite.core.utils.validators import (
+    reject_control_characters,
+)
 from school_management_system_lite.emails.utils.enums import EmailStatus, EmailType
 
 
@@ -31,3 +34,13 @@ class EmailFiltersAdmin(BaseModel):
             return " ".join(value.split())
 
         return value
+
+    @field_validator("recipient_email", "subject", mode="after")
+    @classmethod
+    def _reject_control_characters(
+        cls, value: str | None, info: ValidationInfo
+    ) -> str | None:
+        if value is None:
+            return value
+
+        return reject_control_characters(value, str(info.field_name))
