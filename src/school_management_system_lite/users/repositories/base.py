@@ -1,9 +1,10 @@
 from collections.abc import Sequence
 
-from sqlalchemy import Select, String, cast, func, select
+from sqlalchemy import Select, String, cast, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.core.enums import OrderBy
+from school_management_system_lite.core.pagination.utils import paginate
 from school_management_system_lite.users.models.user import User
 from school_management_system_lite.users.schemas.director import UserFiltersDirector
 from school_management_system_lite.users.schemas.system_admin import (
@@ -80,24 +81,6 @@ def apply_sorting(base_query: Select, sort_by: UserSortField, order: OrderBy) ->
         return base_query.order_by(sort_column.desc(), User.id.desc())
 
     return base_query.order_by(sort_column.asc(), User.id.asc())
-
-
-async def paginate(
-    db_session: AsyncSession,
-    stmt: Select,
-    skip: int,
-    limit: int,
-) -> tuple[Sequence[User], int]:
-
-    count_result = await db_session.execute(
-        select(func.count()).select_from(stmt.subquery())
-    )
-
-    total = count_result.scalar_one()
-
-    result = await db_session.execute(stmt.offset(skip).limit(limit))
-
-    return result.scalars().all(), total
 
 
 async def list_users(
