@@ -80,6 +80,12 @@ def mark_sent(record: Email) -> None:
     record.sent_at = datetime.now(UTC)
 
 
+def reset_for_retry(record: Email) -> None:
+    record.status = EmailStatus.PENDING
+    record.retry_count = 0
+    record.last_error = None
+
+
 def apply_filters(base_query: Select, filters: EmailFiltersAdmin) -> Select:
     if filters.recipient_email:
         base_query = base_query.where(
