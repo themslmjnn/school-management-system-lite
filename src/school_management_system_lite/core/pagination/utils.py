@@ -3,6 +3,8 @@ from collections.abc import Sequence
 from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from school_management_system_lite.core.pagination.schemas import MAX_SKIP
+
 
 async def paginate[T](
     db_session: AsyncSession,
@@ -19,3 +21,9 @@ async def paginate[T](
     result = await db_session.execute(stmt.offset(skip).limit(limit))
 
     return result.scalars().all(), total
+
+
+def calculate_has_more(skip: int, limit: int, total: int) -> bool:
+    next_skip = skip + limit
+
+    return next_skip < total and next_skip <= MAX_SKIP
