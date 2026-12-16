@@ -1,7 +1,7 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.core.enums import OrderBy
-from school_management_system_lite.core.pagination import PaginatedResponse
+from school_management_system_lite.core.pagination.schemas import PaginatedResponse
 from school_management_system_lite.users.repositories import (
     base as user_base_repository,
 )

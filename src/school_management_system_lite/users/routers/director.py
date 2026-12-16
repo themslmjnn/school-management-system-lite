@@ -4,12 +4,10 @@ from fastapi import APIRouter, Query, Request, Response, status
 
 from school_management_system_lite.core.dependencies.auth import require_director
 from school_management_system_lite.core.dependencies.database import db_session_dep
+from school_management_system_lite.core.dependencies.pagination import pagination_dep
 from school_management_system_lite.core.enums import OrderBy
 from school_management_system_lite.core.limiter import get_user_identifier, limiter
-from school_management_system_lite.core.pagination import (
-    PaginatedResponse,
-    pagination_dependency,
-)
+from school_management_system_lite.core.pagination.schemas import PaginatedResponse
 from school_management_system_lite.users.schemas import (
     director as user_director_schemas,
 )
@@ -32,7 +30,7 @@ async def list_teachers(
     response: Response,
     db_session: db_session_dep,
     _authenticated_user: require_director,
-    pagination: pagination_dependency,
+    pagination: pagination_dep,
     filters: Annotated[user_director_schemas.UserFiltersDirector, Query()],
     sort_by: UserSortField = UserSortField.CREATED_AT,
     order: OrderBy = OrderBy.DESC,
@@ -53,7 +51,7 @@ async def list_students(
     response: Response,
     db_session: db_session_dep,
     _authenticated_user: require_director,
-    pagination: pagination_dependency,
+    pagination: pagination_dep,
     filters: Annotated[user_director_schemas.UserFiltersDirector, Query()],
     sort_by: UserSortField = UserSortField.CREATED_AT,
     order: OrderBy = OrderBy.DESC,
