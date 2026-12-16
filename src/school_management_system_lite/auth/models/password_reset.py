@@ -22,4 +22,4 @@ class UserPasswordReset(Base):
         DateTime(timezone=True), nullable=False
     )
 
-    user: Mapped["User"] = relationship(back_populates="activation")  # noqa: UP037
+    user: Mapped["User"] = relationship(back_populates="password_reset")  # noqa: UP037
