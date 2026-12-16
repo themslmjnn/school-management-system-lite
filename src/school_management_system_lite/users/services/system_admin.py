@@ -34,6 +34,7 @@ from school_management_system_lite.core.email.templates.admin_user_identity_over
 )
 from school_management_system_lite.core.enums import OrderBy
 from school_management_system_lite.core.pagination.schemas import PaginatedResponse
+from school_management_system_lite.core.pagination.utils import calculate_has_more
 from school_management_system_lite.core.redis.cache_keys import UsersCacheKeys
 from school_management_system_lite.core.redis.wrappers import (
     delete_cache,
@@ -169,7 +170,7 @@ async def list_staff_members(
         total=total,
         skip=skip,
         limit=limit,
-        has_more=skip + limit < total,
+        has_more=calculate_has_more(skip, limit, total),
     )
 
 
@@ -218,7 +219,7 @@ async def list_students(
         total=total,
         skip=skip,
         limit=limit,
-        has_more=skip + limit < total,
+        has_more=calculate_has_more(skip, limit, total),
     )
 
 
