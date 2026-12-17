@@ -51,7 +51,7 @@ like regardless of how the number was typed.
 | Digit count | 8-15, `+` and spaces not counted (`PHONE_MIN_DIGITS`, `PHONE_MAX_DIGITS`) |
 | First digit | 1-9 (country codes do not start with 0) |
 | Allowed characters | ASCII digits 0-9, single spaces, one leading `+` |
-| Spaces | Only between two digits; no consecutive, leading-after-plus, or trailing spaces |
+| Spaces | After trimming, only single spaces between two digits; surrounding whitespace is removed |
 | Any other symbol | Not allowed (hyphens, parentheses, dots, letters, non-ASCII digits) |
 
 ## Error code
@@ -67,6 +67,7 @@ like regardless of how the number was typed.
 | `+998901234567` | Accepted |
 | `+998 90 123 45 67` | Accepted, returned as `+998901234567` |
 | `  +7 999 123 45 67 ` | Accepted, returned as `+79991234567` |
+| `+992 00 123 4567` | Accepted, returned as `+992001234567` (only the first digit cannot be 0) |
 | `+12345678` / `+123456789012345` | Accepted (8 / 15 digits) |
 | `998901234567` | Rejected, no `+` |
 | `+1234567` / `+1234567890123456` | Rejected, 7 / 16 digits |
@@ -81,15 +82,17 @@ like regardless of how the number was typed.
   would hide consecutive or misplaced spaces.
 - The stored value is at most 16 characters, which fits the `String(20)` column.
 - The schema keeps only `max_length=30` as an input-size guard. That is the
-  longest valid input (`+`, 15 digits, 14 single spaces). Real validation is here.
+  longest valid input after trimming (`+`, 15 digits, 14 single spaces). The
+  limit applies to the raw value, so a heavily padded number can be rejected by
+  the schema before this validator runs. Real validation is here.
 - `[0-9]` is used instead of `\d`, so look-alike non-ASCII digits cannot bypass
   the unique constraint.
 
 ## Limitations
 
 - The number is not checked against real country codes or national formats.
-- Different notations of the same number (for example a local prefix vs. the
-  international one) are treated as different numbers.
+- A local number typed with `+` (for example `+901234567` instead of
+  `+998901234567`) is accepted and treated as a different number.
 
 [Back to top / Наверх](#top)
 
@@ -137,7 +140,7 @@ like regardless of how the number was typed.
 | Количество цифр | 8-15, `+` и пробелы не считаются (`PHONE_MIN_DIGITS`, `PHONE_MAX_DIGITS`) |
 | Первая цифра | 1-9 (коды стран не начинаются с 0) |
 | Допустимые символы | ASCII-цифры 0-9, одиночные пробелы, один `+` в начале |
-| Пробелы | Только между двумя цифрами; нельзя подряд, после `+` и в конце |
+| Пробелы | После обрезки только одиночные пробелы между двумя цифрами; пробельные символы по краям удаляются |
 | Любые другие символы | Запрещены (дефисы, скобки, точки, буквы, не-ASCII цифры) |
 
 ## Код ошибки
@@ -153,6 +156,7 @@ like regardless of how the number was typed.
 | `+998901234567` | Принято |
 | `+998 90 123 45 67` | Принято, возвращается `+998901234567` |
 | `  +7 999 123 45 67 ` | Принято, возвращается `+79991234567` |
+| `+992 00 123 4567` | Принято, возвращается `+992001234567` (0 запрещён только первой цифрой) |
 | `+12345678` / `+123456789012345` | Принято (8 / 15 цифр) |
 | `998901234567` | Отклонено, нет `+` |
 | `+1234567` / `+1234567890123456` | Отклонено, 7 / 16 цифр |
@@ -167,15 +171,17 @@ like regardless of how the number was typed.
   пробелов скрыло бы пробелы подряд и пробелы в неправильных местах.
 - Сохраняемое значение не длиннее 16 символов и помещается в колонку `String(20)`.
 - В схеме остаётся только `max_length=30` как защита от слишком больших данных.
-  Это длина самого длинного допустимого ввода (`+`, 15 цифр, 14 одиночных
-  пробелов). Основная проверка выполняется здесь.
+  Это длина самого длинного допустимого ввода после обрезки (`+`, 15 цифр, 14
+  одиночных пробелов). Ограничение действует на исходное значение, поэтому номер
+  с большим количеством пробелов по краям может быть отклонён схемой ещё до
+  этого валидатора. Основная проверка выполняется здесь.
 - Используется `[0-9]`, а не `\d`, чтобы похожие не-ASCII цифры не обходили
   уникальное ограничение.
 
 ## Ограничения
 
 - Номер не сверяется с реальными кодами стран и национальными форматами.
-- Разные записи одного номера (например, местный префикс и международный)
-  считаются разными номерами.
+- Местный номер, введённый с `+` (например, `+901234567` вместо
+  `+998901234567`), принимается и считается другим номером.
 
 [Back to top / Наверх](#top)
