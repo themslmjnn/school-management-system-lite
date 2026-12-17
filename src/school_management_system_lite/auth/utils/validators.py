@@ -2,15 +2,24 @@ import string
 
 from pydantic_core import PydanticCustomError
 
-from school_management_system_lite.auth.utils.constants import PASSWORD_MAX_BYTES
+from school_management_system_lite.auth.utils.constants import (
+    PASSWORD_MAX_BYTES,
+    PASSWORD_MIN_LENGTH,
+)
 
 _ASCII_ALPHANUMERIC = frozenset(string.ascii_letters + string.digits)
 
 
 def validate_password(password: str) -> str:
+    if len(password) < PASSWORD_MIN_LENGTH:
+        raise PydanticCustomError(
+            "invalid_password_length",
+            f"Password must be at least {PASSWORD_MIN_LENGTH} characters",
+        )
+
     if len(password.encode()) > PASSWORD_MAX_BYTES:
         raise PydanticCustomError(
-            "password_too_long",
+            "invalid_password_length",
             f"Password must be at most {PASSWORD_MAX_BYTES} bytes. "
             "Non-English characters take more than one byte",
         )
