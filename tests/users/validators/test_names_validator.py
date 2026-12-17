@@ -13,15 +13,20 @@ from school_management_system_lite.users.utils.validators import (
 
 NameValidator = Callable[[str], str | None]
 
-FIELD_VALIDATORS = [
-    pytest.param(validate_first_name, "first_name", id="first-name"),
-    pytest.param(validate_last_name, "last_name", id="last-name"),
-    pytest.param(validate_middle_name, "middle_name", id="middle-name"),
-]
-
 REQUIRED_FIELD_VALIDATORS = [
     pytest.param(validate_first_name, "first_name", id="first-name"),
     pytest.param(validate_last_name, "last_name", id="last-name"),
+]
+
+FIELD_VALIDATORS = [
+    *REQUIRED_FIELD_VALIDATORS,
+    pytest.param(validate_middle_name, "middle_name", id="middle-name"),
+]
+
+NAME_VALIDATORS = [
+    pytest.param(validate_first_name, id="first-name"),
+    pytest.param(validate_last_name, id="last-name"),
+    pytest.param(validate_middle_name, id="middle-name"),
 ]
 
 BLANK_NAMES = [
@@ -30,19 +35,22 @@ BLANK_NAMES = [
     pytest.param("\t\n", id="tab-and-newline"),
 ]
 
-ACCEPTED_NAMES = [
-    # capitalization
+CAPITALIZATION_NAMES = [
     pytest.param("Umarali", "Umarali", id="already-formatted"),
     pytest.param("UMARALI", "Umarali", id="all-uppercase"),
     pytest.param("umarali", "Umarali", id="all-lowercase"),
     pytest.param("UmarAli", "Umarali", id="inner-uppercase"),
-    # words and whitespace
+]
+
+WHITESPACE_NAMES = [
     pytest.param("Umar Ali", "Umar Ali", id="two-words"),
     pytest.param("Umar Ali Name", "Umar Ali Name", id="three-words"),
     pytest.param("  Umar   Ali  ", "Umar Ali", id="extra-spaces"),
     pytest.param("Umar\tAli", "Umar Ali", id="tab-between-words"),
     pytest.param("Umar\nAli", "Umar Ali", id="newline-between-words"),
-    # hyphens and apostrophes
+]
+
+MARKED_NAMES = [
     pytest.param("Umar-Ali", "Umar-Ali", id="hyphen"),
     pytest.param("umar-ali", "Umar-Ali", id="hyphen-lowercase"),
     pytest.param("Umar'Ali", "Umar'Ali", id="apostrophe"),
@@ -58,6 +66,8 @@ ACCEPTED_NAMES = [
     pytest.param("a'b c-d e-f", "A'B C-D E-F", id="mark-in-each-of-three-words"),
 ]
 
+ACCEPTED_NAMES = [*CAPITALIZATION_NAMES, *WHITESPACE_NAMES, *MARKED_NAMES]
+
 LENGTH_BOUNDARY_NAMES = [
     pytest.param("Um", "Um", id="min-length"),
     pytest.param(
@@ -70,22 +80,29 @@ LENGTH_BOUNDARY_NAMES = [
         "A" + "a" * (user_constants.NAME_MAX_LENGTH - 1),
         id="max-length-after-trimming",
     ),
+    pytest.param(
+        "a" * 15 + "   " + "b" * 14,
+        "A" + "a" * 14 + " " + "B" + "b" * 13,
+        id="max-length-after-collapsing-spaces",
+    ),
 ]
 
 INVALID_LENGTH_NAMES = [
-    pytest.param("", id="empty"),
-    pytest.param("   ", id="spaces-only"),
     pytest.param("U", id="below-min-length"),
+    pytest.param(" U ", id="below-min-length-after-trimming"),
+    pytest.param("1", id="below-min-length-with-invalid-character"),
     pytest.param("a" * (user_constants.NAME_MAX_LENGTH + 1), id="above-max-length"),
+    pytest.param("a" * 15 + " " + "b" * 15, id="above-max-length-with-space"),
+    pytest.param(
+        "1" * (user_constants.NAME_MAX_LENGTH + 1),
+        id="above-max-length-with-invalid-characters",
+    ),
 ]
 
 INVALID_CHARACTER_NAMES = [
-    # word count and word length
     pytest.param("Umar Ali Name Extra", id="four-words"),
     pytest.param("U Mar", id="single-letter-first-word"),
     pytest.param("Um m", id="single-letter-last-word"),
-    pytest.param("Umar A", id="single-uppercase-letter-last-word"),
-    # misplaced or repeated marks
     pytest.param("Umar -Ali", id="space-before-hyphen"),
     pytest.param("Umar- Ali", id="space-after-hyphen"),
     pytest.param("-Umarali", id="leading-hyphen"),
@@ -94,15 +111,13 @@ INVALID_CHARACTER_NAMES = [
     pytest.param("Umarali'", id="trailing-apostrophe"),
     pytest.param("Umar--Ali", id="double-hyphen"),
     pytest.param("Umar''Ali", id="double-apostrophe"),
+    pytest.param("Um-ar-Ali", id="two-hyphens-in-word"),
     pytest.param("U'mar'Ali", id="two-apostrophes-in-word"),
     pytest.param("U'mar-Ali", id="apostrophe-and-hyphen-in-word"),
-    # look-alike marks
     pytest.param("Umar—Ali", id="em-dash"),
     pytest.param("Umar’Ali", id="curly-apostrophe"),
-    # digits
     pytest.param("123Umarali", id="leading-digits"),
     pytest.param("Umarali123", id="trailing-digits"),
-    # non-English letters
     pytest.param("Умарали", id="cyrillic-letters"),
     pytest.param("Ùmäřáľ", id="accented-letters"),
 ]
@@ -178,11 +193,7 @@ class TestValidateNameRejected:
 
 
 class TestFieldValidators:
-    @pytest.mark.parametrize(
-        "field_validator",
-        [validate_first_name, validate_last_name, validate_middle_name],
-        ids=["first-name", "last-name", "middle-name"],
-    )
+    @pytest.mark.parametrize("field_validator", NAME_VALIDATORS)
     def test_validate_field_valid_name_returns_formatted_name(
         self, field_validator: NameValidator
     ) -> None:
