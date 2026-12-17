@@ -1,4 +1,4 @@
-from redis import Redis
+from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.core.pagination.schemas import PaginatedResponse
@@ -65,6 +65,6 @@ async def retry_failed_email(db_session: AsyncSession, email_id: int) -> None:
     if failed_email is None:
         raise EmailNotFoundError()
 
-    await email_repository.reset_for_retry(failed_email)
+    email_repository.reset_for_retry(failed_email)
 
     await db_session.commit()
