@@ -17,6 +17,12 @@ ACCEPTED_FORMATS = [
     pytest.param(
         "\t+998901234567\n", "+998901234567", id="surrounding-tab-and-newline"
     ),
+    pytest.param(
+        "\u00a0+998901234567\u00a0",
+        "+998901234567",
+        id="surrounding-non-breaking-spaces",
+    ),
+    pytest.param("+992 00 123 4567", "+992001234567", id="group-starting-with-zero"),
 ]
 
 ACCEPTED_DIGIT_LIMITS = [
