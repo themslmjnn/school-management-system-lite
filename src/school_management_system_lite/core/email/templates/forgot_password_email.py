@@ -102,7 +102,7 @@ def build_forgot_password_email(
                         >
                             This password reset link will expire in
                             <strong>
-                                {settings.RESET_PASSWORD_EXPIRES_MINUTES} minutes
+                                {settings.PASSWORD_RESET_TOKEN_EXPIRES_MINUTES} minutes
                             </strong>.
                         </p>
                     </div>
