@@ -85,9 +85,9 @@ Both cases share one code. The message tells a length error from a format error.
   letters and the stored value is canonical.
 - The ASCII check looks at the value before lowercasing, because some non-ASCII
   characters, such as the Kelvin sign, lowercase to English letters.
-- The length is checked after trimming, so stray whitespace cannot cause a
-  false rejection. The schema keeps a generous `max_length` as an input-size
-  guard.
+- The validator checks the length after trimming. `CreateUserAdmin` also sets
+  `max_length=50` on the raw value, so a long address with surrounding spaces can
+  be rejected by the schema before this validator runs.
 - The rules are deliberately stricter than the email standard (RFC 5322) in the
   name part.
 - The address is also used to deliver the activation link, so the format check
@@ -183,9 +183,9 @@ Both cases share one code. The message tells a length error from a format error.
 - Проверка ASCII выполняется до приведения к нижнему регистру, потому что
   некоторые не-ASCII символы, например знак Кельвина, превращаются в английские
   буквы.
-- Длина проверяется после удаления пробелов по краям, поэтому лишние пробелы не
-  приводят к ложному отказу. В схеме остаётся щедрый `max_length` как защита от
-  слишком больших данных.
+- Валидатор проверяет длину после удаления пробелов по краям. В `CreateUserAdmin`
+  также задан `max_length=50` для исходного значения, поэтому длинный адрес с
+  пробелами по краям может быть отклонён схемой ещё до этого валидатора.
 - Правила намеренно строже стандарта (RFC 5322) в части до `@`.
 - Адрес используется для доставки ссылки активации, поэтому проверка формата
   не позволяет создать аккаунт, который невозможно активировать из-за
