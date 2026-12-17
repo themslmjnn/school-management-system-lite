@@ -62,7 +62,12 @@ async def list_staff_members(
     order: OrderBy = OrderBy.DESC,
 ):
     return await user_admin_service.list_staff_members(
-        db_session, pagination.skip, pagination.limit, filters, sort_by, order
+        db_session,
+        skip=pagination.skip,
+        limit=pagination.limit,
+        filters=filters,
+        sort_by=sort_by,
+        order=order,
     )
 
 
