@@ -14,6 +14,7 @@ from school_management_system_lite.core.utils.validators import (
     reject_control_characters,
 )
 from school_management_system_lite.users.utils import validators
+from school_management_system_lite.users.utils.constants import NAME_MIN_LENGTH
 from school_management_system_lite.users.utils.enums import UserRole, UserStatus
 
 
@@ -178,8 +179,12 @@ class UpdateUserEmailAdmin(BaseModel):
 
 
 class UserFiltersAdmin(BaseModel):
-    first_name: str | None = Field(min_length=3, max_length=20, default=None)
-    last_name: str | None = Field(min_length=3, max_length=20, default=None)
+    first_name: str | None = Field(
+        min_length=NAME_MIN_LENGTH, max_length=20, default=None
+    )
+    last_name: str | None = Field(
+        min_length=NAME_MIN_LENGTH, max_length=20, default=None
+    )
     phone_number: str | None = Field(min_length=3, max_length=20, default=None)
     email: str | None = Field(min_length=3, max_length=20, default=None)
 
