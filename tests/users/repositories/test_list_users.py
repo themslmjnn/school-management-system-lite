@@ -4,7 +4,7 @@ from typing import Any
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from school_management_system_lite.core.enums import OrderBy
+from school_management_system_lite.core.utils.enums import OrderBy
 from school_management_system_lite.users.repositories import (
     base as user_base_repository,
 )
@@ -78,16 +78,18 @@ class TestFilters:
         non_matching_value: str,
         filter_value: str,
     ) -> None:
+        director_fields: dict[str, Any] = {filter_field: matching_values[0]}
+        teacher_one_fields: dict[str, Any] = {filter_field: matching_values[1]}
+        teacher_two_fields: dict[str, Any] = {filter_field: non_matching_value}
+
         director = await make_user(
-            test_db_session,
-            role=UserRole.DIRECTOR,
-            **{filter_field: matching_values[0]},
+            test_db_session, role=UserRole.DIRECTOR, **director_fields
         )
         teacher_one = await make_user(
-            test_db_session, role=UserRole.TEACHER, **{filter_field: matching_values[1]}
+            test_db_session, role=UserRole.TEACHER, **teacher_one_fields
         )
         teacher_two = await make_user(
-            test_db_session, role=UserRole.TEACHER, **{filter_field: non_matching_value}
+            test_db_session, role=UserRole.TEACHER, **teacher_two_fields
         )
 
         users, total = await user_base_repository.list_users(
