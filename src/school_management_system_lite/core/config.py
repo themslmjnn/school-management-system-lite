@@ -116,6 +116,14 @@ class Settings(BaseSettings):
 
         return f"redis://{self.REDIS_HOST}:{self.REDIS_PORT}/{self.REDIS_DB}"
 
+    @property
+    def LIMITER_STORAGE_URI(self) -> str:
+        return (
+            f"{self.REDIS_URL}"
+            f"?socket_connect_timeout={self.REDIS_SOCKET_CONNECT_TIMEOUT}"
+            f"&socket_timeout={self.REDIS_SOCKET_TIMEOUT}"
+        )
+
 
 @lru_cache
 def get_settings() -> Settings:
