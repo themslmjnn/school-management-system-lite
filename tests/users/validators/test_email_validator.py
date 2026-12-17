@@ -7,6 +7,7 @@ from school_management_system_lite.users.utils.validators import validate_email
 
 def _make_email(length: int) -> str:
     domain = "@x.com"
+
     return "a" * (length - len(domain)) + domain
 
 
@@ -23,6 +24,7 @@ ACCEPTED_LOCAL_PARTS = [
     pytest.param("anna-maria@x.com", id="single-hyphen"),
     pytest.param("a-b-c@x.com", id="several-hyphens"),
     pytest.param("a.b-c_d@x.com", id="mixed-separators"),
+    pytest.param("a__b@x.com", id="double-underscore"),
 ]
 
 ACCEPTED_DOMAINS = [
@@ -30,6 +32,7 @@ ACCEPTED_DOMAINS = [
     pytest.param("a@x-y.com", id="hyphen"),
     pytest.param("a@x--y.com", id="double-hyphen"),
     pytest.param("a@1x.com", id="leading-digit"),
+    pytest.param("a@123.com", id="all-digit-label"),
     pytest.param("a@a.aa", id="shortest-domain"),
     pytest.param("a@x.museum", id="long-ending"),
 ]
@@ -37,9 +40,11 @@ ACCEPTED_DOMAINS = [
 NORMALIZED_EMAILS = [
     pytest.param("A@X.COM", "a@x.com", id="uppercase"),
     pytest.param("Anna.Ivanova@School.EDU", "anna.ivanova@school.edu", id="mixed-case"),
-    pytest.param("Anna-Maria@X.com", "anna-maria@x.com", id="mixed-case-hyphen"),
     pytest.param("  a@x.com  ", "a@x.com", id="surrounding-spaces"),
     pytest.param("\ta@x.com\n", "a@x.com", id="surrounding-tab-and-newline"),
+    pytest.param(
+        "\u00a0a@x.com\u00a0", "a@x.com", id="surrounding-non-breaking-spaces"
+    ),
 ]
 
 ACCEPTED_MAX_LENGTH_EMAILS = [
