@@ -1,5 +1,6 @@
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta, tzinfo
+from typing import Self
 
 import pytest
 from pydantic import ValidationError
@@ -33,8 +34,8 @@ def _birthday_today(age: int) -> date:
 
 class _FrozenDatetime(datetime):
     @classmethod
-    def now(cls, tz: tzinfo | None = None) -> datetime:
-        instant = datetime(TODAY.year, TODAY.month, TODAY.day, 23, 30, tzinfo=UTC)
+    def now(cls, tz: tzinfo | None = None) -> Self:
+        instant = cls(TODAY.year, TODAY.month, TODAY.day, 23, 30, tzinfo=UTC)
 
         if tz is None:
             return (instant + LOCAL_UTC_OFFSET).replace(tzinfo=None)
