@@ -42,10 +42,11 @@ All of this is optional. Without any of it, the admin gets the first 10 staff me
 
 The system checks this information before searching:
 
-- Each text filter must be 3 to 20 characters long. A filter made only of spaces is refused.
+- First and last name filters must be 2 to 20 characters long; phone number and email filters must be 3 to 20. A filter made only of spaces is refused.
 - Capital letters don't matter. Extra spaces in names and email are collapsed, and spaces in a phone number are removed.
 - Filters match any part of the value, not only the beginning. Characters like `%`, `_` and `/` are treated as ordinary characters, not as wildcards.
 - When several filters are given, a person must match **all** of them.
+- A filter containing control characters, such as the null character, is refused.
 - Staff with the same sort value are always ordered by their internal ID, in the same direction as the chosen order, so the order is stable between requests.
 - Sorting by status is alphabetical by the status name.
 
@@ -62,7 +63,7 @@ The page also reports:
 
 - the total number of matching staff
 - the skip and limit that were used
-- whether more results exist after this page
+- whether a further page can be requested
 
 Email, phone number, address, and password details are never included. Staff are listed whatever their status: active, inactive, or pending activation.
 
@@ -74,7 +75,7 @@ If nobody matches, the admin gets an empty list with a total of 0. This is not a
 |---|---|
 | Not logged in, or the login has expired or is invalid | Refused (unauthorised) |
 | Logged in, but not as a system admin | Refused (access denied) |
-| A filter is too short/long or only spaces; the sort field or order is not one of the allowed values; skip or limit is outside its range | Refused, with a message saying which parameter is wrong |
+| A filter is too short/long, only spaces, or contains control characters; the sort field or order is not one of the allowed values; skip or limit is outside its range | Refused, with a message saying which parameter is wrong |
 | The admin has sent too many requests too quickly (more than 15 in one minute) | Refused, and they must wait before trying again |
 | An unexpected system problem | A general error. No technical details are shown to the user |
 
@@ -87,7 +88,7 @@ If nobody matches, the admin gets an empty list with a total of 0. This is not a
 
 ## Limitations and trade-offs
 
-- **Paging depth is capped.** Skip can't exceed 1,000 and limit can't exceed 100, so paging reaches at most the first 1,100 results of a search. This is intentional for the project's small data size. To find a person beyond that, narrow the search with filters. On the last reachable page, "more results" can show as true even though the next page can't be requested.
+- **Paging depth is capped.** Skip can't exceed 1,000 and limit can't exceed 100, so paging reaches at most the first 1,100 results of a search. This is intentional for the project's small data size. Once the next skip would exceed 1,000, "more results" shows false even if more matching staff exist; the total still shows the real count. To find a person beyond that, narrow the search with filters.
 - **The email/phone number filter can't be checked in the results.** Admins can filter by email/phone number, but the list doesn't show emails/phone numbers. To see a person's email/phone number, open their full profile.
 
 [Back to top / Наверх](#top)
@@ -127,10 +128,11 @@ If nobody matches, the admin gets an empty list with a total of 0. This is not a
 
 Перед поиском система проверяет эти данные:
 
-- Каждый текстовый фильтр должен содержать от 3 до 20 символов. Фильтр, состоящий только из пробелов, отклоняется.
+- Фильтры по имени и фамилии должны содержать от 2 до 20 символов, фильтры по номеру телефона и email: от 3 до 20. Фильтр, состоящий только из пробелов, отклоняется.
 - Регистр букв не важен. Лишние пробелы в именах и email сворачиваются, а в номере телефона удаляются.
 - Фильтры ищут совпадение в любой части значения, а не только в начале. Символы `%`, `_` и `/` воспринимаются как обычные символы, а не как шаблоны.
 - Если указано несколько фильтров, сотрудник должен соответствовать **всем** сразу.
+- Фильтр с управляющими символами (например, нулевым символом) отклоняется.
 - Сотрудники с одинаковым значением сортировки всегда упорядочены по внутреннему ID в том же направлении, что и выбранный порядок, поэтому порядок остаётся стабильным между запросами.
 - Сортировка по статусу выполняется по алфавиту, по названию статуса.
 
@@ -147,7 +149,7 @@ If nobody matches, the admin gets an empty list with a total of 0. This is not a
 
 - общее количество подходящих сотрудников
 - использованные значения skip и limit
-- признак того, есть ли ещё результаты после этой страницы
+- признак того, можно ли запросить следующую страницу
 
 Email, номер телефона, адрес и данные о пароле никогда не возвращаются. Сотрудники показываются при любом статусе: активные, неактивные и ожидающие активации.
 
@@ -157,9 +159,9 @@ Email, номер телефона, адрес и данные о пароле �
 
 | Ситуация | Результат |
 |---|---|
-| Пользователь не вошёл в систему, либо вход истёк или недействителен | Отказ (доступ запрещён) |
-| Пользователь вошёл, но не как системный администратор | Отказ (нет разрешения) |
-| Фильтр слишком короткий/длинный или состоит только из пробелов; поле или порядок сортировки не из допустимых; skip или limit вне допустимого диапазона | Отказ с сообщением о том, какой параметр неверен |
+| Пользователь не вошёл в систему, либо вход истёк или недействителен | Отказ (не авторизован) |
+| Пользователь вошёл, но не как системный администратор | Отказ (доступ запрещён) |
+| Фильтр слишком короткий/длинный, состоит только из пробелов или содержит управляющие символы; поле или порядок сортировки не из допустимых; skip или limit вне допустимого диапазона | Отказ с сообщением о том, какой параметр неверен |
 | Администратор отправил слишком много запросов слишком быстро (больше 15 в минуту) | Отказ, нужно подождать перед новой попыткой |
 | Непредвиденная системная ошибка | Общая ошибка. Технические подробности пользователю не показываются |
 
@@ -172,7 +174,7 @@ Email, номер телефона, адрес и данные о пароле �
 
 ## Ограничения
 
-- **Глубина просмотра ограничена.** Skip не может превышать 1 000, а limit не может превышать 100, поэтому листание доходит максимум до первых 1 100 результатов поиска. Это сделано намеренно, учитывая небольшой объём данных проекта. Чтобы найти человека за этим пределом, нужно сузить поиск фильтрами. На последней доступной странице признак «есть ещё результаты» может быть истинным, хотя следующую страницу запросить нельзя.
+- **Глубина просмотра ограничена.** Skip не может превышать 1 000, а limit не может превышать 100, поэтому листание доходит максимум до первых 1 100 результатов поиска. Это сделано намеренно, учитывая небольшой объём данных проекта. Если следующее значение skip превысило бы 1 000, признак «есть ещё результаты» равен false, даже если подходящие сотрудники ещё есть; общее количество при этом остаётся настоящим. Чтобы найти человека за этим пределом, нужно сузить поиск фильтрами.
 - **Фильтр по email/номер телефона нельзя проверить по результатам.** Администратор может фильтровать по email/номер телефона, но в списке email/номер телефона не показывается. Чтобы увидеть email/номер телефона человека, нужно открыть его полный профиль.
 
 [Back to top / Наверх](#top)
