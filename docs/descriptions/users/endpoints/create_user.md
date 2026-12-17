@@ -64,10 +64,10 @@ The email isn't sent at the moment the admin creates the user. It waits in a que
 |---|---|
 | Not logged in, or the login has expired or is invalid | Refused (unauthorised) |
 | Logged in, but not as a system admin | Refused (access denied) |
-| Required information is missing, badly formatted, or the role is "system admin" | Refused, with a message saying which field is wrong |
+| Required information is missing or badly formatted, the role is "system admin", or an unexpected field is sent | Refused, with a message saying which field is wrong |
 | The phone number already belongs to another user | Refused (a custom error is returned) |
 | The email already belongs to another user | Refused (a custom error is returned) |
-| The admin has sent too many requests too quickly (more than 7 in one minute, including requests that fail, such as a duplicate phone number or email) | Refused, and they must wait before trying again |
+| The admin has sent more than 7 requests in one minute (requests that fail because of a duplicate phone number or email also count) | Refused, and they must wait before trying again |
 | An unexpected system problem | A general error. Nothing is saved, and no technical details are shown to the user |
 
 In every refused case, no user, activation record, or email is created.
@@ -76,7 +76,7 @@ In every refused case, no user, activation record, or email is created.
 
 - Phone numbers and emails must be unique across all users, whatever their role.
 - A new account always starts as "pending activation," whatever the role.
-- Each admin is limited to 7 requests per minute. Every request counts, including ones that end in an error. The limit is per admin, so one admin reaching it doesn't block the others.
+- Each admin is limited to 7 requests per minute. A request counts once it passes the login, role, and input checks, even if it then fails (for example, a duplicate email). Requests refused by those checks don't count. The limit is per admin, so one admin reaching it doesn't block the others.
 
 ## Limitations and trade-offs
 
@@ -140,12 +140,12 @@ In every refused case, no user, activation record, or email is created.
 
 | Ситуация | Результат |
 |---|---|
-| Пользователь не вошёл в систему, либо вход истёк или недействителен | Отказ (доступ запрещён) |
-| Пользователь вошёл, но не как системный администратор | Отказ (действие не разрешено) |
-| Обязательные данные отсутствуют, указаны в неверном формате, либо выбрана роль «системный администратор» | Отказ с сообщением о том, какое поле заполнено неверно |
+| Пользователь не вошёл в систему, либо вход истёк или недействителен | Отказ (требуется авторизация) |
+| Пользователь вошёл, но не как системный администратор | Отказ (доступ запрещён) |
+| Обязательные данные отсутствуют или указаны в неверном формате, выбрана роль «системный администратор» либо передано лишнее поле | Отказ с сообщением о том, какое поле заполнено неверно |
 | Номер телефона уже принадлежит другому пользователю | Отказ (возвращается соответствующая ошибка) |
 | Электронная почта уже принадлежит другому пользователю | Отказ (возвращается соответствующая ошибка) |
-| Администратор отправил слишком много запросов за короткое время (более 7 за одну минуту, включая запросы, завершившиеся ошибкой, например из-за дублирующегося телефона или электронной почты) | Отказ, нужно подождать перед новой попыткой |
+| Администратор отправил более 7 запросов за одну минуту (запросы, отклонённые из-за дублирующегося телефона или электронной почты, тоже учитываются) | Отказ, нужно подождать перед новой попыткой |
 | Неожиданная системная проблема | Общая ошибка. Ничего не сохраняется, технические подробности пользователю не показываются |
 
 Во всех случаях отказа пользователь, запись активации и письмо не создаются.
@@ -154,7 +154,7 @@ In every refused case, no user, activation record, or email is created.
 
 - Номера телефонов и адреса электронной почты должны быть уникальными среди всех пользователей, независимо от роли.
 - Новый аккаунт всегда начинается со статуса **«ожидает активации/pending activation»**, независимо от роли.
-- Каждый администратор ограничен 7 запросами в минуту. Считается каждый запрос, в том числе завершившийся ошибкой. Ограничение действует для каждого администратора отдельно, поэтому достижение лимита одним администратором не блокирует остальных.
+- Каждый администратор ограничен 7 запросами в минуту. Запрос учитывается, если он прошёл проверки входа, роли и введённых данных, даже если затем завершился ошибкой (например, из-за дублирующейся электронной почты). Запросы, отклонённые этими проверками, не учитываются. Ограничение действует для каждого администратора отдельно, поэтому достижение лимита одним администратором не блокирует остальных.
 
 ## Ограничения
 
