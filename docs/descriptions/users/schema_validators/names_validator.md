@@ -26,6 +26,9 @@ stored names are clean, single-line, and consistently capitalized.
 ## Signature
 
     validate_name(value: str, field: str) -> str
+    validate_first_name(firstname: str) -> str
+    validate_last_name(lastname: str) -> str
+    validate_middle_name(middlename: str) -> str | None
 
 | Parameter | Description |
 |---|---|
@@ -34,6 +37,10 @@ stored names are clean, single-line, and consistently capitalized.
 
 **Returns:** the normalized name.
 **Raises:** `PydanticCustomError`, reported as a 422 error located at the field.
+
+The three field functions call `validate_name` with their own field name. The
+middle name is optional: `validate_middle_name` returns `None` for an empty or
+whitespace-only value. A blank first or last name raises the length error.
 
 ## Processing steps
 
@@ -49,7 +56,7 @@ stored names are clean, single-line, and consistently capitalized.
 | Length | 2-30 characters in total, spaces and separators included |
 | Letters | English only (A-Z, a-z) |
 | Words | 1 to 3, separated by exactly one space |
-| Letters per group | At least 2, including the parts before and after a hyphen or apostrophe |
+| Letters per word | At least 2 in total; a hyphen or apostrophe needs at least 1 letter on each side |
 | Separators inside a word | At most one hyphen (`-`) or straight apostrophe (`'`) per word, only between two letter groups, no spaces around it |
 | Digits, other symbols | Not allowed |
 
@@ -60,8 +67,9 @@ stored names are clean, single-line, and consistently capitalized.
 | `invalid_<field>_length` | Normalized length is outside 2-30. |
 | `invalid_<field>_characters` | Structure or characters violate the rules. |
 
-The length check runs first, so an empty value, a single letter, or a value
-over 30 characters reports the length error.
+The length check runs first, so a single character or a value over 30
+characters reports the length error, even if it also contains invalid
+characters. The message starts with the field label, for example `Middle name`.
 
 ## Examples
 
@@ -75,15 +83,18 @@ over 30 characters reports the length error.
 | `Umar-Ali Smith-Jones` | Accepted (one separator per word) |
 | `Um` | Accepted |
 | `LessThanThirtyOneNames` | Accepted, `Lessthanthirtyonenames` |
-| empty, spaces only, `U` | Rejected, length |
+| `U'mar`, `Um-m`, `A-B` | Accepted, `U'Mar`, `Um-M`, `A-B` |
+| `o'brien`, `D'Angelo` | Accepted, `O'Brien`, `D'Angelo` |
+| empty or spaces only, middle name | Accepted, `None` |
+| empty or spaces only, first or last name | Rejected, length |
+| `U` | Rejected, length |
 | 31+ characters | Rejected, length |
 | `Umar Ali Name Extra` | Rejected, 4 words |
 | `Umar - Ali`, `Umar -Ali`, `Umar- Ali`, `Umar ' Ali` | Rejected, spaces around a separator |
 | `-Umarali`, `Umarali-`, `'Umarali`, `Umarali'` | Rejected, separator at an edge |
 | `Umar--Ali`, `Umar''Ali` | Rejected, repeated separator |
 | `U-mar-Ali`, `U'mar'Ali`, `U'mar-Ali` | Rejected, two separators in one word |
-| `U'mar`, `Um-m`, `Um m`, `Umar A` | Rejected, a letter group under 2 letters |
-| `O'Brien`, `D'Angelo` | Rejected, a letter group under 2 letters |
+| `Um m`, `Umar A` | Rejected, a word under 2 letters |
 | `Umar’Ali`, `Umar—Ali` | Rejected, not a straight apostrophe or hyphen |
 | `Умарали`, `Ùmäřáľ` | Rejected, non-English letters |
 | `123Umarali`, `Umar123ali`, `Umarali123` | Rejected, digits |
@@ -97,18 +108,19 @@ over 30 characters reports the length error.
 - Forced capitalization keeps stored names consistent for search and display.
 - The 30-character limit matches the `String(30)` column, so no value can
   overflow it.
-- The "2 letters per group" rule is applied to each letter group, which keeps
-  the pattern simple.
+- A word needs a letter on both sides of its optional separator, which also
+  guarantees the 2-letter minimum.
+- Each letter group is capitalized separately, so the letter after a hyphen or
+  apostrophe is upper case.
 
 ## Limitations
 
-- Names with a one-letter prefix, such as `O'Brien` and `D'Angelo`, cannot be
-  registered.
 - Capitalization is forced: `McDonald` becomes `Mcdonald`, and `van de Sarr`
   becomes `Van De Sarr`.
 - Single-letter words (`A`, `J`), accented and non-English letters, and the
   typographic apostrophe (`’`) are not accepted.
-- Names of more than three words are not accepted.
+- Names of more than three words, or with more than one hyphen or apostrophe in
+  a word, are not accepted.
 
 [Back to top / Наверх](#top)
 
@@ -131,6 +143,9 @@ over 30 characters reports the length error.
 ## Сигнатура
 
     validate_name(value: str, field: str) -> str
+    validate_first_name(firstname: str) -> str
+    validate_last_name(lastname: str) -> str
+    validate_middle_name(middlename: str) -> str | None
 
 | Параметр | Описание |
 |---|---|
@@ -139,6 +154,11 @@ over 30 characters reports the length error.
 
 **Возвращает:** нормализованное имя.
 **Исключение:** `PydanticCustomError`, возвращается как ошибка 422 для поля.
+
+Три функции для полей вызывают `validate_name` с названием своего поля.
+Отчество необязательно: для пустого значения или одних пробелов
+`validate_middle_name` возвращает `None`. Пустые имя или фамилия вызывают
+ошибку длины.
 
 ## Шаги обработки
 
@@ -155,7 +175,7 @@ over 30 characters reports the length error.
 | Длина | 2-30 символов всего, включая пробелы и разделители |
 | Буквы | Только английские (A-Z, a-z) |
 | Слова | От 1 до 3, разделены ровно одним пробелом |
-| Букв в группе | Не менее 2, включая части до и после дефиса или апострофа |
+| Букв в слове | Не менее 2 всего; с каждой стороны дефиса или апострофа не менее 1 буквы |
 | Разделители внутри слова | Не более одного дефиса (`-`) или прямого апострофа (`'`) на слово, только между двумя группами букв, без пробелов вокруг |
 | Цифры и другие символы | Запрещены |
 
@@ -166,8 +186,9 @@ over 30 characters reports the length error.
 | `invalid_<field>_length` | Длина после нормализации вне диапазона 2-30. |
 | `invalid_<field>_characters` | Структура или символы нарушают правила. |
 
-Проверка длины выполняется первой, поэтому пустое значение, одна буква или
-значение длиннее 30 символов возвращает ошибку длины.
+Проверка длины выполняется первой, поэтому один символ или значение длиннее
+30 символов возвращает ошибку длины, даже если в нём есть недопустимые
+символы. Сообщение начинается с названия поля, например `Middle name`.
 
 ## Примеры
 
@@ -181,15 +202,18 @@ over 30 characters reports the length error.
 | `Umar-Ali Smith-Jones` | Принято (один разделитель на слово) |
 | `Um` | Принято |
 | `LessThanThirtyOneNames` | Принято, `Lessthanthirtyonenames` |
-| Пустая строка, одни пробелы, `U` | Отклонено, длина |
+| `U'mar`, `Um-m`, `A-B` | Принято, `U'Mar`, `Um-M`, `A-B` |
+| `o'brien`, `D'Angelo` | Принято, `O'Brien`, `D'Angelo` |
+| Пустая строка или одни пробелы, отчество | Принято, `None` |
+| Пустая строка или одни пробелы, имя или фамилия | Отклонено, длина |
+| `U` | Отклонено, длина |
 | 31+ символ | Отклонено, длина |
 | `Umar Ali Name Extra` | Отклонено, 4 слова |
 | `Umar - Ali`, `Umar -Ali`, `Umar- Ali`, `Umar ' Ali` | Отклонено, пробелы вокруг разделителя |
 | `-Umarali`, `Umarali-`, `'Umarali`, `Umarali'` | Отклонено, разделитель на краю |
 | `Umar--Ali`, `Umar''Ali` | Отклонено, повторяющийся разделитель |
 | `U-mar-Ali`, `U'mar'Ali`, `U'mar-Ali` | Отклонено, два разделителя в одном слове |
-| `U'mar`, `Um-m`, `Um m`, `Umar A` | Отклонено, в группе меньше 2 букв |
-| `O'Brien`, `D'Angelo` | Отклонено, в группе меньше 2 букв |
+| `Um m`, `Umar A` | Отклонено, в слове меньше 2 букв |
 | `Umar’Ali`, `Umar—Ali` | Отклонено, не прямой апостроф и не дефис |
 | `Умарали`, `Ùmäřáľ` | Отклонено, не английские буквы |
 | `123Umarali`, `Umar123ali`, `Umarali123` | Отклонено, цифры |
@@ -204,17 +228,18 @@ over 30 characters reports the length error.
   отображения.
 - Лимит 30 символов соответствует колонке `String(30)`, поэтому значение не
   может её превысить.
-- Правило «2 буквы в группе» применяется к каждой группе букв, это
-  упрощает шаблон.
+- С обеих сторон необязательного разделителя в слове нужна буква, это же
+  гарантирует минимум в 2 буквы.
+- Каждая группа букв приводится к нужному регистру отдельно, поэтому буква
+  после дефиса или апострофа заглавная.
 
 ## Ограничения
 
-- Имена с однобуквенным префиксом, например `O'Brien` и `D'Angelo`, нельзя
-  зарегистрировать.
 - Регистр принудительный: `McDonald` становится `Mcdonald`, а `van de Sarr`
   становится `Van De Sarr`.
 - Однобуквенные слова (`A`, `J`), не английские буквы, буквы с диакритикой и
   типографский апостроф (`’`) не принимаются.
-- Имена из более чем трёх слов не принимаются.
+- Имена из более чем трёх слов, а также с несколькими дефисами или
+  апострофами в одном слове не принимаются.
 
 [Back to top / Наверх](#top)
