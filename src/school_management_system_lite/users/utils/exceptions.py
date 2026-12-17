@@ -56,10 +56,10 @@ class UserPendingActivationError(AppException):
 
 # EXCEPTION HANDLERS
 def handle_phone_number_integrity_error(constraint_name: str | None) -> None:
-    if "uq_users_phone_number" == constraint_name:
+    if constraint_name == "uq_users_phone_number":
         raise PhoneNumberAlreadyTakenError()
 
 
 def handle_email_integrity_error(constraint_name: str | None) -> None:
-    if "uq_users_email" == constraint_name:
+    if constraint_name == "uq_users_email":
         raise EmailAlreadyTakenError()

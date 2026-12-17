@@ -52,6 +52,8 @@ async def request_email_change(
 )
 @limiter.limit("3/minute")
 async def confirm_email_change(
+    request: Request,
+    response: Response,
     db_session: db_session_dep,
     redis_client: redis_client_dep,
     payload: user_schemas_shared.ConfirmEmailChange,

@@ -38,7 +38,10 @@ async def create_user(
     settings: Annotated[Settings, Depends(get_settings)],
 ):
     return await user_admin_service.create_user(
-        db_session, authenticated_user.user_id, payload, settings
+        db_session,
+        actor_id=authenticated_user.user_id,
+        payload=payload,
+        settigns=settings,
     )
 
 

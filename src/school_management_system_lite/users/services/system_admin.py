@@ -70,6 +70,7 @@ logger = structlog.get_logger(__name__)
 
 async def create_user(
     db_session: AsyncSession,
+    *,
     actor_id: int,
     payload: user_admin_schemas.CreateUserAdmin,
     settings: Settings,
@@ -91,6 +92,8 @@ async def create_user(
         db_session.add(user)
         await db_session.flush()
 
+        user_id = user.id
+
         raw_activation_token, activation_token_hash = generate_token()
         activation_token_expires_at = datetime.now(UTC) + timedelta(
             hours=settings.ACTIVATION_TOKEN_EXPIRES_HOURS
@@ -98,7 +101,7 @@ async def create_user(
 
         db_session.add(
             UserActivation(
-                user_id=user.id,
+                user_id=user_id,
                 activation_token_hash=activation_token_hash,
                 activation_token_expires_at=activation_token_expires_at,
             )
@@ -119,7 +122,6 @@ async def create_user(
         )
 
         await db_session.commit()
-        await db_session.refresh(user)
 
     except IntegrityError as exc:
         await db_session.rollback()
@@ -140,7 +142,7 @@ async def create_user(
 
     logger.info(
         "user_registered",
-        user_id=user.id,
+        user_id=user_id,
         created_by=actor_id,
     )
 
