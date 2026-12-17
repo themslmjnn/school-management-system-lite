@@ -25,7 +25,7 @@ UNCHANGED_ADDRESSES = [
     pytest.param("东京都 新宿区 1-1 丁目 2-3", id="chinese-characters"),
     pytest.param("main STREET 12, tashkent", id="letter-case-kept"),
     # known limitation: invisible formatting characters are accepted
-    pytest.param("Main\u200bStreet 12, Tashkent", id="zero-width-space-kept"),
+    pytest.param("Main\u200bStreet 12, Tashkent", id="zero-width-space-accepted"),
     pytest.param("a" * MIN_LENGTH, id="min-length"),
     pytest.param("a" * MAX_LENGTH, id="max-length"),
     pytest.param("ж" * MAX_LENGTH, id="max-length-non-english"),
@@ -63,11 +63,17 @@ BLANK_ADDRESSES = [
 INVALID_LENGTH_ADDRESSES = [
     pytest.param("a" * (MIN_LENGTH - 1), TOO_SHORT_MESSAGE, id="below-min-length"),
     pytest.param(
-        "a" + " " * 50 + "\t" * 50,
+        "a" * 7 + " " * 50 + "b" * 6,
         TOO_SHORT_MESSAGE,
         id="below-min-length-after-collapsing",
     ),
     pytest.param("a" * (MAX_LENGTH + 1), TOO_LONG_MESSAGE, id="above-max-length"),
+    pytest.param(
+        "a" * HALF_LENGTH + " " + "b" * HALF_LENGTH,
+        TOO_LONG_MESSAGE,
+        id="above-max-length-with-space",
+    ),
+    pytest.param("\x00", TOO_SHORT_MESSAGE, id="below-min-length-control-character"),
 ]
 
 CONTROL_CHARACTER_ADDRESSES = [
