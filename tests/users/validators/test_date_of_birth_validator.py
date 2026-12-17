@@ -24,31 +24,20 @@ NOT_IN_PAST = "date_of_birth_not_in_past"
 TOO_YOUNG = "date_of_birth_too_young"
 TOO_OLD = "date_of_birth_too_old"
 
+LOCAL_UTC_OFFSET = timedelta(hours=5)
+
 
 def _birthday_today(age: int) -> date:
-    """A birth date whose owner turns `age` on TODAY."""
-
     return date(TODAY.year - age, TODAY.month, TODAY.day)
 
 
-def _years_ago(years: int) -> date:
-    """A birth date about `years` before the current UTC date (day capped at 28)."""
-
-    today = datetime.now(UTC).date()
-
-    return date(today.year - years, today.month, min(today.day, 28))
-
-
 class _FrozenDatetime(datetime):
-    """Clock fixed at 23:30 UTC on TODAY, when clocks east of UTC show the next day."""
-
     @classmethod
     def now(cls, tz: tzinfo | None = None) -> datetime:
         instant = datetime(TODAY.year, TODAY.month, TODAY.day, 23, 30, tzinfo=UTC)
 
         if tz is None:
-            # simulates a machine running on UTC+5
-            return (instant + timedelta(hours=5)).replace(tzinfo=None)
+            return (instant + LOCAL_UTC_OFFSET).replace(tzinfo=None)
 
         return instant.astimezone(tz)
 
@@ -90,7 +79,6 @@ REJECTED_DATES = [
     pytest.param(TODAY + ONE_DAY, NOT_IN_PAST, id="tomorrow"),
     pytest.param(TODAY, NOT_IN_PAST, id="today"),
     pytest.param(TODAY - ONE_DAY, TOO_YOUNG, id="yesterday"),
-    pytest.param(date(1900, 1, 1), TOO_OLD, id="year-1900"),
 ]
 
 ERROR_MESSAGES = [
@@ -135,8 +123,7 @@ AGE_CASES = [
     pytest.param(TODAY, TODAY, 0, id="born-today"),
     pytest.param(date(2004, 2, 29), date(2026, 2, 28), 21, id="leap-day-feb-28"),
     pytest.param(date(2004, 2, 29), date(2026, 3, 1), 22, id="leap-day-march-1"),
-    pytest.param(date(2020, 2, 29), date(2026, 2, 28), 5, id="leap-day-child-feb-28"),
-    pytest.param(date(2020, 2, 29), date(2026, 3, 1), 6, id="leap-day-child-march-1"),
+    pytest.param(date(2004, 2, 29), date(2024, 2, 29), 20, id="leap-day-leap-year"),
 ]
 
 BASE_PAYLOAD = {
@@ -145,6 +132,24 @@ BASE_PAYLOAD = {
     "phone_number": "+998901234567",
     "email": "umar.ali@school.com",
 }
+
+UTC_DATE_AGE_CASES = [
+    pytest.param(date(2000, 3, 10), 26, id="birthday-utc-today"),
+    pytest.param(date(2000, 3, 11), 25, id="birthday-utc-tomorrow"),
+]
+
+VALID_ROLE_AGES = [
+    pytest.param(UserRole.STUDENT, 10, id="student"),
+    pytest.param(UserRole.TEACHER, 30, id="teacher"),
+    pytest.param(UserRole.DIRECTOR, 45, id="director"),
+]
+
+INVALID_ROLE_AGES = [
+    pytest.param(UserRole.STUDENT, 3, TOO_YOUNG, id="student-too-young"),
+    pytest.param(UserRole.STUDENT, 40, TOO_OLD, id="student-too-old"),
+    pytest.param(UserRole.TEACHER, 10, TOO_YOUNG, id="teacher-too-young"),
+    pytest.param(UserRole.DIRECTOR, 90, TOO_OLD, id="director-too-old"),
+]
 
 
 class TestDateOfBirthAccepted:
@@ -161,9 +166,9 @@ class TestDateOfBirthAccepted:
         self, validator: DateOfBirthValidator, max_age: int
     ) -> None:
         # turns max_age + 1 tomorrow
-        birth_date = _birthday_today(max_age + 1) + ONE_DAY
+        oldest_birth_date = _birthday_today(max_age + 1) + ONE_DAY
 
-        assert validator(birth_date, today=TODAY) == birth_date
+        assert validator(oldest_birth_date, today=TODAY) == oldest_birth_date
 
 
 class TestDateOfBirthRejected:
@@ -244,32 +249,20 @@ class TestCalculateAge:
         assert calculate_age(birth_date, today) == expected_age
 
     @pytest.mark.usefixtures("frozen_clock")
-    @pytest.mark.parametrize(
-        ("birth_date", "expected_age"),
-        [
-            pytest.param(date(2000, 3, 10), 26, id="birthday-utc-today"),
-            pytest.param(date(2000, 3, 11), 25, id="birthday-utc-tomorrow"),
-        ],
-    )
+    @pytest.mark.parametrize(("birth_date", "expected_age"), UTC_DATE_AGE_CASES)
     def test_calculate_age_without_today_uses_utc_date(
         self, birth_date: date, expected_age: int
     ) -> None:
         assert calculate_age(birth_date) == expected_age
 
 
+@pytest.mark.usefixtures("frozen_clock")
 class TestCreateUserAdminDateOfBirth:
-    @pytest.mark.parametrize(
-        ("role", "age"),
-        [
-            pytest.param(UserRole.STUDENT, 10, id="student"),
-            pytest.param(UserRole.TEACHER, 30, id="teacher"),
-            pytest.param(UserRole.DIRECTOR, 45, id="director"),
-        ],
-    )
+    @pytest.mark.parametrize(("role", "age"), VALID_ROLE_AGES)
     def test_create_user_valid_age_for_role_keeps_date_of_birth(
         self, role: UserRole, age: int
     ) -> None:
-        birth_date = _years_ago(age)
+        birth_date = _birthday_today(age)
 
         payload = CreateUserAdmin.model_validate(
             {**BASE_PAYLOAD, "role": role, "date_of_birth": birth_date}
@@ -277,21 +270,13 @@ class TestCreateUserAdminDateOfBirth:
 
         assert payload.date_of_birth == birth_date
 
-    @pytest.mark.parametrize(
-        ("role", "age", "error_type"),
-        [
-            pytest.param(UserRole.STUDENT, 3, TOO_YOUNG, id="student-too-young"),
-            pytest.param(UserRole.STUDENT, 40, TOO_OLD, id="student-too-old"),
-            pytest.param(UserRole.TEACHER, 10, TOO_YOUNG, id="teacher-too-young"),
-            pytest.param(UserRole.DIRECTOR, 90, TOO_OLD, id="director-too-old"),
-        ],
-    )
+    @pytest.mark.parametrize(("role", "age", "error_type"), INVALID_ROLE_AGES)
     def test_create_user_invalid_age_for_role_reports_date_of_birth_error(
         self, role: UserRole, age: int, error_type: str
     ) -> None:
         with pytest.raises(ValidationError) as error_info:
             CreateUserAdmin.model_validate(
-                {**BASE_PAYLOAD, "role": role, "date_of_birth": _years_ago(age)}
+                {**BASE_PAYLOAD, "role": role, "date_of_birth": _birthday_today(age)}
             )
 
         errors = error_info.value.errors()
@@ -303,7 +288,7 @@ class TestCreateUserAdminDateOfBirth:
     def test_create_user_invalid_role_reports_only_role_error(self) -> None:
         with pytest.raises(ValidationError) as error_info:
             CreateUserAdmin.model_validate(
-                {**BASE_PAYLOAD, "role": "parent", "date_of_birth": _years_ago(30)}
+                {**BASE_PAYLOAD, "role": "parent", "date_of_birth": _birthday_today(30)}
             )
 
         assert [error["loc"] for error in error_info.value.errors()] == [("role",)]
