@@ -5,8 +5,8 @@ from slowapi.util import get_remote_address
 from school_management_system_lite.core.config import get_settings
 
 _STORAGE_OPTIONS = {
-    "socket_connect_timeout": get_settings().REDIS_SOCKET_CONNECT_TIMEOUT,
-    "socket_timeout": get_settings().REDIS_SOCKET_TIMEOUT,
+    "socket_connect_timeout": str(get_settings().REDIS_SOCKET_CONNECT_TIMEOUT),
+    "socket_timeout": str(get_settings().REDIS_SOCKET_TIMEOUT),
 }
 
 
@@ -16,7 +16,7 @@ def get_user_identifier(request: Request) -> str:
     if user_id is None:
         return get_remote_address(request)
 
-    return f"user:{user_id}"
+    return f"users:{user_id}"
 
 
 limiter = Limiter(
