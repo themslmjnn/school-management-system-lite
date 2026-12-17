@@ -9,6 +9,7 @@ from school_management_system_lite.auth.models.session import UserSession
 from school_management_system_lite.auth.utils.security import hash_password
 from school_management_system_lite.core.config import get_settings
 from school_management_system_lite.core.security import generate_token
+from school_management_system_lite.users.models.email_change import UserEmailChange
 from school_management_system_lite.users.models.user import User
 from school_management_system_lite.users.schemas.system_admin import CreateUserAdmin
 from school_management_system_lite.users.utils.enums import UserRole, UserStatus
@@ -108,9 +109,6 @@ def make_create_user_payload(
     fields.update(overrides)
 
     return CreateUserAdmin.model_validate(fields)
-
-
-from school_management_system_lite.users.models.email_change import UserEmailChange
 
 
 async def make_email_change(

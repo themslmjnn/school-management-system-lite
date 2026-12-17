@@ -41,7 +41,7 @@ async def create_user(
         db_session,
         actor_id=authenticated_user.user_id,
         payload=payload,
-        settigns=settings,
+        settings=settings,
     )
 
 
