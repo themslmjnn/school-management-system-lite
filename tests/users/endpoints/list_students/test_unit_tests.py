@@ -1,7 +1,7 @@
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from school_management_system_lite.core.enums import OrderBy
+from school_management_system_lite.core.utils.enums import OrderBy
 from school_management_system_lite.users.schemas.system_admin import UserFiltersAdmin
 from school_management_system_lite.users.services import (
     system_admin as user_admin_service,

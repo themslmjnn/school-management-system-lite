@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.core.utils.enums import OrderBy
 from school_management_system_lite.users.repositories import (
-    base as user_base_repository,
+    user as user_base_repository,
 )
 from school_management_system_lite.users.schemas.system_admin import UserFiltersAdmin
 from school_management_system_lite.users.utils.enums import (

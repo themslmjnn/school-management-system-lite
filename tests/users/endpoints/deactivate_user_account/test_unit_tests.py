@@ -10,8 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from school_management_system_lite.auth.repositories import (
     session as auth_session_repository,
 )
-from school_management_system_lite.core.enums import OrderBy
 from school_management_system_lite.core.redis.cache_keys import UsersCacheKeys
+from school_management_system_lite.core.utils.enums import OrderBy
 from school_management_system_lite.emails import repository as email_repository
 from school_management_system_lite.emails.utils.enums import EmailStatus, EmailType
 from school_management_system_lite.users.models.user import User

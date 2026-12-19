@@ -3,9 +3,9 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from school_management_system_lite.core.enums import OrderBy
+from school_management_system_lite.core.utils.enums import OrderBy
 from school_management_system_lite.users.repositories import (
-    base as user_base_repository,
+    user as user_base_repository,
 )
 from school_management_system_lite.users.schemas.director import UserFiltersDirector
 from school_management_system_lite.users.utils.enums import (

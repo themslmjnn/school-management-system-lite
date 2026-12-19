@@ -17,7 +17,7 @@ from school_management_system_lite.core.email.templates.password_changed_notific
 )
 from school_management_system_lite.emails.utils.enums import EmailType
 from school_management_system_lite.users.repositories import (
-    base as user_base_repository,
+    user as user_base_repository,
 )
 from school_management_system_lite.users.utils import exceptions as user_exceptions
 

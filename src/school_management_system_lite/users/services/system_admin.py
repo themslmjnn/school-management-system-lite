@@ -46,10 +46,10 @@ from school_management_system_lite.emails.models import Email
 from school_management_system_lite.emails.utils.enums import EmailType
 from school_management_system_lite.users.models.user import User
 from school_management_system_lite.users.repositories import (
-    base as user_base_repository,
+    email_change as user_email_change_repository,
 )
 from school_management_system_lite.users.repositories import (
-    email_change as user_email_change_repository,
+    user as user_base_repository,
 )
 from school_management_system_lite.users.schemas import (
     system_admin as user_admin_schemas,

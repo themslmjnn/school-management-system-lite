@@ -18,7 +18,7 @@ from school_management_system_lite.core.exceptions.exceptions import AccessDenie
 from school_management_system_lite.emails.models import Email
 from school_management_system_lite.users.models.user import User
 from school_management_system_lite.users.repositories import (
-    base as user_base_repository,
+    user as user_base_repository,
 )
 from school_management_system_lite.users.services import (
     system_admin as user_admin_service,

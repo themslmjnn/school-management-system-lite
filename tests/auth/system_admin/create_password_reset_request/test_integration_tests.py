@@ -10,7 +10,7 @@ from school_management_system_lite.auth.models.password_reset import UserPasswor
 from school_management_system_lite.auth.repositories import (
     password_reset as auth_password_reset_repository,
 )
-from school_management_system_lite.core.enums import OrderBy
+from school_management_system_lite.core.utils.enums import OrderBy
 from school_management_system_lite.core.security import generate_token
 from school_management_system_lite.emails import repository as email_repository
 from school_management_system_lite.emails.models import Email

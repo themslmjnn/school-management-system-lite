@@ -28,10 +28,10 @@ from school_management_system_lite.emails.models import Email
 from school_management_system_lite.emails.utils.enums import EmailType
 from school_management_system_lite.users.models.email_change import UserEmailChange
 from school_management_system_lite.users.repositories import (
-    base as user_base_repository,
+    email_change as email_change_repository,
 )
 from school_management_system_lite.users.repositories import (
-    email_change as email_change_repository,
+    user as user_base_repository,
 )
 from school_management_system_lite.users.schemas import shared as user_schemas_shared
 from school_management_system_lite.users.utils import exceptions as user_exceptions

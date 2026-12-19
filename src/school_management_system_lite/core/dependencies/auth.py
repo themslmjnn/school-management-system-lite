@@ -15,7 +15,7 @@ from school_management_system_lite.core.dependencies.database import (
 )
 from school_management_system_lite.core.exceptions.exceptions import AccessDeniedError
 from school_management_system_lite.users.repositories import (
-    base as user_base_repository,
+    user as user_base_repository,
 )
 from school_management_system_lite.users.utils.enums import UserRole, UserStatus
 

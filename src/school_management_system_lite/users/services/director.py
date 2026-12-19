@@ -4,7 +4,7 @@ from school_management_system_lite.core.pagination.schemas import PaginatedRespo
 from school_management_system_lite.core.pagination.utils import calculate_has_more
 from school_management_system_lite.core.utils.enums import OrderBy
 from school_management_system_lite.users.repositories import (
-    base as user_base_repository,
+    user as user_base_repository,
 )
 from school_management_system_lite.users.schemas import (
     director as user_schemas_director,

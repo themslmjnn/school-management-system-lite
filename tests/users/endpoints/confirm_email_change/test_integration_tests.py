@@ -20,10 +20,10 @@ from school_management_system_lite.core.email import service as email_service
 from school_management_system_lite.core.email.service import send_email
 from school_management_system_lite.users.models.user import User
 from school_management_system_lite.users.repositories import (
-    base as user_base_repository,
+    email_change as user_email_change_repository,
 )
 from school_management_system_lite.users.repositories import (
-    email_change as user_email_change_repository,
+    user as user_base_repository,
 )
 from school_management_system_lite.users.services import shared as user_service_shared
 from school_management_system_lite.users.utils import exceptions as user_exceptions

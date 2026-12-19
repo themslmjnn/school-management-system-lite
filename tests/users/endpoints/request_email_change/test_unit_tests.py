@@ -8,17 +8,17 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.core.config import get_settings
-from school_management_system_lite.core.enums import OrderBy
 from school_management_system_lite.core.security import verify_token
+from school_management_system_lite.core.utils.enums import OrderBy
 from school_management_system_lite.emails import repository as email_repository
-from school_management_system_lite.emails.utils.enums import EmailStatus, EmailType
 from school_management_system_lite.emails.models import Email
+from school_management_system_lite.emails.utils.enums import EmailStatus, EmailType
 from school_management_system_lite.users.models.email_change import UserEmailChange
 from school_management_system_lite.users.repositories import (
-    base as user_base_repository,
+    email_change as user_email_change_repository,
 )
 from school_management_system_lite.users.repositories import (
-    email_change as user_email_change_repository,
+    user as user_base_repository,
 )
 from school_management_system_lite.users.schemas.shared import UpdateMyEmail
 from school_management_system_lite.users.services import shared as user_service_shared
