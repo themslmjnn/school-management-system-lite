@@ -11,6 +11,7 @@ from school_management_system_lite.groups import repository, schemas
 from school_management_system_lite.groups.enums import GroupSortField
 from school_management_system_lite.groups.exceptions import (
     GroupAlreadyArchivedError,
+    GroupNotArchivedError,
     GroupNotFound,
     handle_duplicate_group_integrity_error,
 )
@@ -165,4 +166,28 @@ class GroupService:
             "group_archived",
             group_id=group_id,
             archived_by=actor_id,
+        )
+
+    @staticmethod
+    async def restore_group(
+        db_session: AsyncSession,
+        actor_id: int,
+        group_id: int,
+    ) -> None:
+        group = await repository.GroupRepository.get_by_id(db_session, group_id)
+        if group is None:
+            raise GroupNotFound()
+
+        if not group.is_archived:
+            raise GroupNotArchivedError()
+
+        group.is_archived = False
+        group.archived_at = None
+
+        await db_session.commit()
+
+        logger.info(
+            "group_restored",
+            group_id=group_id,
+            actor_id=actor_id,
         )
