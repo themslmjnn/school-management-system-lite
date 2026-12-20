@@ -11,11 +11,11 @@ class GroupResponse(BaseModel):
     max_capacity: int
 
 
-class CreateGroup(BaseModel):
-    name: str = Field(min_length=2, max_length=10)
+class CreateGroupAdmin(BaseModel):
+    name: str = Field(max_length=10)
     academic_year: str = Field(max_length=10)
-    grade_level: int
-    max_capacity: int = Field(ge=10, le=35)
+    grade_level: int = Field(ge=1, le=12)
+    max_capacity: int = Field(ge=15, le=35)
 
 
 class UpdateGroup(BaseModel):
