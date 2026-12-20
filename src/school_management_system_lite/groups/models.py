@@ -1,4 +1,6 @@
-from sqlalchemy import ForeignKey, String, UniqueConstraint
+from datetime import datetime
+
+from sqlalchemy import DateTime, ForeignKey, String, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from school_management_system_lite.core.database.base import Base
@@ -12,6 +14,13 @@ class Group(Base):
     grade_level: Mapped[int] = mapped_column(nullable=False)
 
     max_capacity: Mapped[int] = mapped_column(nullable=False, server_default="25")
+
+    is_archived: Mapped[bool] = mapped_column(
+        nullable=False, server_default=text("false")
+    )
+    archived_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
     created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
 
