@@ -22,12 +22,12 @@ def _created_at(day: int) -> datetime:
     return BASE_CREATED_AT + timedelta(days=day)
 
 
-class TestResponseShape:
+class TestSuccessFlow:
     async def test_list_teachers_returns_paginated_shape(
         self, test_db_session: AsyncSession
     ) -> None:
-        await make_user(test_db_session, role=UserRole.TEACHER)
-        await make_user(test_db_session, role=UserRole.TEACHER)
+        first_teacher = await make_user(test_db_session, role=UserRole.TEACHER)
+        second_teacher = await make_user(test_db_session, role=UserRole.TEACHER)
 
         teachers_response = await user_service_director.list_teachers(
             test_db_session,
@@ -38,7 +38,9 @@ class TestResponseShape:
             order=OrderBy.DESC,
         )
 
-        assert len(teachers_response.items) == 2
+        assert sorted(item.id for item in teachers_response.items) == sorted(
+            [first_teacher.id, second_teacher.id]
+        )
         assert teachers_response.total == 2
         assert teachers_response.skip == 0
         assert teachers_response.limit == 10
@@ -63,7 +65,7 @@ class TestResponseShape:
         assert teachers_response.has_more is False
 
 
-class TestPagination:
+class TestHasMore:
     @pytest.mark.parametrize(
         ("skip", "limit", "expected_item_count", "expected_has_more"),
         [
@@ -110,7 +112,7 @@ class TestPagination:
         assert teachers_response.has_more is expected_has_more
 
 
-class TestScope:
+class TestRolesScope:
     async def test_list_teachers_with_mixed_roles_returns_only_teachers(
         self, test_db_session: AsyncSession
     ) -> None:

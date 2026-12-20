@@ -6,20 +6,28 @@ from fastapi import status
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from school_management_system_lite.auth.utils import exceptions as auth_exceptions
+from school_management_system_lite.core.exceptions.exceptions import AccessDeniedError
+from school_management_system_lite.core.pagination.schemas import MAX_LIMIT, MAX_SKIP
 from school_management_system_lite.users.models.user import User
-from school_management_system_lite.users.utils.enums import UserRole
+from school_management_system_lite.users.utils.enums import UserRole, UserStatus
 from tests.factories import make_user
 from tests.helpers import make_auth_header
 
 TEACHERS_URL = "/director/users/teachers"
 BASE_CREATED_AT = datetime(2026, 1, 1, tzinfo=UTC)
+FILTER_MAX_LENGTH = 20
 
 
 def _created_at(day: int) -> datetime:
     return BASE_CREATED_AT + timedelta(days=day)
 
 
-class TestSuccess:
+def _phone_numbers(response_data: dict[str, Any]) -> list[str]:
+    return [item["phone_number"] for item in response_data["items"]]
+
+
+class TestSuccessFlow:
     async def test_list_teachers_with_valid_request_returns_paginated_shape(
         self,
         test_db_session: AsyncSession,
@@ -46,14 +54,12 @@ class TestSuccess:
         item = response_data["items"][0]
 
         assert set(item) == {
-            "id",
             "first_name",
             "last_name",
             "middle_name",
             "phone_number",
             "status",
         }
-        assert item["id"] == teacher.id
         assert item["first_name"] == teacher.first_name
         assert item["last_name"] == teacher.last_name
         assert item["middle_name"] == teacher.middle_name
@@ -69,6 +75,8 @@ class TestSuccess:
             ("first_name", "desc", (0, 2, 1)),
             ("last_name", "asc", (2, 1, 0)),
             ("last_name", "desc", (0, 1, 2)),
+            ("status", "asc", (1, 0, 2)),
+            ("status", "desc", (2, 0, 1)),
         ],
         ids=[
             "created_at-asc",
@@ -77,6 +85,8 @@ class TestSuccess:
             "first_name-desc",
             "last_name-asc",
             "last_name-desc",
+            "status-asc",
+            "status-desc",
         ],
     )
     async def test_list_teachers_with_sort_and_order_returns_sorted_items(
@@ -90,16 +100,22 @@ class TestSuccess:
     ) -> None:
         first_names = ("Camila", "Aziza", "Bella")
         last_names = ("Mirzoev", "Idrisov", "Aliev")
+        statuses = (
+            UserStatus.INACTIVE,
+            UserStatus.ACTIVE,
+            UserStatus.PENDING_ACTIVATION,
+        )
 
         teachers: list[User] = []
 
-        for day, (first_name, last_name) in enumerate(
-            zip(first_names, last_names, strict=True)
+        for day, (first_name, last_name, teacher_status) in enumerate(
+            zip(first_names, last_names, statuses, strict=True)
         ):
             teachers.append(
                 await make_user(
                     test_db_session,
                     role=UserRole.TEACHER,
+                    status=teacher_status,
                     first_name=first_name,
                     last_name=last_name,
                     created_at=_created_at(day),
@@ -115,11 +131,8 @@ class TestSuccess:
         )
 
         assert response.status_code == status.HTTP_200_OK
-
-        returned_ids = [item["id"] for item in response.json()["items"]]
-
-        assert returned_ids == [
-            teachers[position].id for position in expected_positions
+        assert _phone_numbers(response.json()) == [
+            teachers[position].phone_number for position in expected_positions
         ]
 
     async def test_list_teachers_with_skip_and_limit_returns_requested_page(
@@ -146,7 +159,7 @@ class TestSuccess:
 
         response_data = response.json()
 
-        assert [item["id"] for item in response_data["items"]] == [teachers[1].id]
+        assert _phone_numbers(response_data) == [teachers[1].phone_number]
         assert response_data["total"] == 3
         assert response_data["skip"] == 1
         assert response_data["limit"] == 1
@@ -172,9 +185,9 @@ class TestSuccess:
 
         response_data = response.json()
 
-        assert [item["id"] for item in response_data["items"]] == [
-            newer_teacher.id,
-            older_teacher.id,
+        assert _phone_numbers(response_data) == [
+            newer_teacher.phone_number,
+            older_teacher.phone_number,
         ]
         assert response_data["total"] == 2
 
@@ -217,7 +230,46 @@ class TestFilters:
         response_data = response.json()
 
         assert response_data["total"] == 1
-        assert [item["id"] for item in response_data["items"]] == [matching_teacher.id]
+        assert _phone_numbers(response_data) == [matching_teacher.phone_number]
+
+    async def test_list_teachers_with_first_and_last_name_filters_returns_only_teachers_matching_both(
+        self,
+        test_db_session: AsyncSession,
+        integration_client: AsyncClient,
+        director: User,
+    ) -> None:
+        matching_teacher = await make_user(
+            test_db_session,
+            role=UserRole.TEACHER,
+            first_name="Umarali",
+            last_name="Mirzoev",
+        )
+        await make_user(
+            test_db_session,
+            role=UserRole.TEACHER,
+            first_name="Umarali",
+            last_name="Idrisov",
+        )
+        await make_user(
+            test_db_session,
+            role=UserRole.TEACHER,
+            first_name="Shavkat",
+            last_name="Mirzoev",
+        )
+        headers = await make_auth_header(test_db_session, director)
+
+        response = await integration_client.get(
+            TEACHERS_URL,
+            params={"first_name": "umar", "last_name": "mirzo"},
+            headers=headers,
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+
+        response_data = response.json()
+
+        assert response_data["total"] == 1
+        assert _phone_numbers(response_data) == [matching_teacher.phone_number]
 
     @pytest.mark.parametrize(
         ("filter_name", "stored_value", "filter_value"),
@@ -241,8 +293,10 @@ class TestFilters:
         stored_value: str,
         filter_value: str,
     ) -> None:
+        matching_fields: dict[str, Any] = {filter_name: stored_value}
+
         matching_teacher = await make_user(
-            test_db_session, role=UserRole.TEACHER, **{filter_name: stored_value}
+            test_db_session, role=UserRole.TEACHER, **matching_fields
         )
         await make_user(test_db_session, role=UserRole.TEACHER)
         headers = await make_auth_header(test_db_session, director)
@@ -256,7 +310,48 @@ class TestFilters:
         response_data = response.json()
 
         assert response_data["total"] == 1
-        assert [item["id"] for item in response_data["items"]] == [matching_teacher.id]
+        assert _phone_numbers(response_data) == [matching_teacher.phone_number]
+
+    @pytest.mark.parametrize(
+        ("filter_name", "filter_value"),
+        [
+            ("first_name", "abc"),
+            ("first_name", "a" * FILTER_MAX_LENGTH),
+            ("first_name", "  " + "a" * FILTER_MAX_LENGTH + "  "),
+            ("last_name", "abc"),
+            ("last_name", "a" * FILTER_MAX_LENGTH),
+            ("last_name", "  " + "a" * FILTER_MAX_LENGTH + "  "),
+            ("phone_number", "111"),
+            ("phone_number", "1" * FILTER_MAX_LENGTH),
+            ("phone_number", "  " + "1" * FILTER_MAX_LENGTH + "  "),
+        ],
+        ids=[
+            "first_name_min_length",
+            "first_name_max_length",
+            "first_name_max_length_with_padding",
+            "last_name_min_length",
+            "last_name_max_length",
+            "last_name_max_length_with_padding",
+            "phone_number_min_length",
+            "phone_number_max_length",
+            "phone_number_max_length_with_padding",
+        ],
+    )
+    async def test_list_teachers_with_filter_at_length_boundary_returns_200(
+        self,
+        test_db_session: AsyncSession,
+        integration_client: AsyncClient,
+        director: User,
+        filter_name: str,
+        filter_value: str,
+    ) -> None:
+        headers = await make_auth_header(test_db_session, director)
+
+        response = await integration_client.get(
+            TEACHERS_URL, params={filter_name: filter_value}, headers=headers
+        )
+
+        assert response.status_code == status.HTTP_200_OK
 
 
 class TestRejectedRequests:
@@ -264,14 +359,22 @@ class TestRejectedRequests:
         "query_params",
         [
             {"first_name": "ab"},
-            {"first_name": "a" * 11},
+            {"first_name": "a" * (FILTER_MAX_LENGTH + 1)},
             {"first_name": "   "},
+            {"first_name": "umar\x07"},
             {"last_name": "ab"},
-            {"last_name": "a" * 11},
+            {"last_name": "a" * (FILTER_MAX_LENGTH + 1)},
             {"last_name": "   "},
+            {"last_name": "mirzo\x07"},
             {"phone_number": "12"},
-            {"phone_number": "1" * 11},
+            {"phone_number": "1" * (FILTER_MAX_LENGTH + 1)},
             {"phone_number": "   "},
+            {"phone_number": "1 2"},
+            {"phone_number": "+992\x07111"},
+            {"skip": -1},
+            {"skip": MAX_SKIP + 1},
+            {"limit": 0},
+            {"limit": MAX_LIMIT + 1},
             {"sort_by": "password_hash"},
             {"order": "sideways"},
         ],
@@ -279,12 +382,20 @@ class TestRejectedRequests:
             "first_name_too_short",
             "first_name_too_long",
             "first_name_whitespace_only",
+            "first_name_control_character",
             "last_name_too_short",
             "last_name_too_long",
             "last_name_whitespace_only",
+            "last_name_control_character",
             "phone_number_too_short",
             "phone_number_too_long",
             "phone_number_whitespace_only",
+            "phone_number_too_short_after_space_removal",
+            "phone_number_control_character",
+            "skip_negative",
+            "skip_above_max",
+            "limit_zero",
+            "limit_above_max",
             "unknown_sort_by",
             "unknown_order",
         ],
@@ -294,7 +405,7 @@ class TestRejectedRequests:
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
         director: User,
-        query_params: dict[str, str],
+        query_params: dict[str, str | int],
     ) -> None:
         headers = await make_auth_header(test_db_session, director)
 
@@ -306,13 +417,17 @@ class TestRejectedRequests:
         assert response.json()["error_code"] == "VALIDATION_ERROR"
 
 
-class TestAuthentication:
+class TestAuth:
     async def test_list_teachers_without_token_returns_401(
         self, integration_client: AsyncClient
     ) -> None:
         response = await integration_client.get(TEACHERS_URL)
 
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
+        assert (
+            response.json()["error_code"]
+            == auth_exceptions.InvalidAccessTokenError.error_code
+        )
 
     @pytest.mark.parametrize(
         "role",
@@ -331,3 +446,4 @@ class TestAuthentication:
         response = await integration_client.get(TEACHERS_URL, headers=headers)
 
         assert response.status_code == status.HTTP_403_FORBIDDEN
+        assert response.json()["error_code"] == AccessDeniedError.error_code
