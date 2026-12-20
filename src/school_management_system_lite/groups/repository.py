@@ -3,6 +3,7 @@ from collections.abc import Sequence
 from sqlalchemy import Select, cast, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from school_management_system_lite.core.pagination.utils import paginate
 from school_management_system_lite.core.utils.enums import OrderBy
 from school_management_system_lite.groups.enums import GroupSortField
 from school_management_system_lite.groups.models import Group
@@ -54,3 +55,20 @@ def apply_sorting(
         return base_query.order_by(sort_column.desc(), Group.id.desc())
 
     return base_query.order_by(sort_column.asc(), Group.id.asc())
+
+
+async def list_groups(
+    db_session: AsyncSession,
+    *,
+    skip: int = 0,
+    limit: int = 10,
+    filters: GroupFilters,
+    sort_by: GroupFilters = GroupFilters.CREATED_AT,
+    order: OrderBy = OrderBy.DESC,
+) -> tuple[Sequence[Group], int]:
+    stmt = select(Group)
+
+    stmt = apply_filters(stmt, filters)
+    stmt = apply_sorting(stmt, sort_by, order)
+
+    return await paginate(db_session, stmt, skip, limit)
