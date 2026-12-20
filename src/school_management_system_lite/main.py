@@ -26,7 +26,9 @@ from school_management_system_lite.core.redis.client import (
     build_redis_client,
 )
 from school_management_system_lite.emails.router import router as emails_module_routers
-from school_management_system_lite.groups.router import router as groups_module_routers
+from school_management_system_lite.groups.routers import (
+    router as groups_module_routers,
+)
 from school_management_system_lite.subjects.router import (
     router as subjects_module_routers,
 )
@@ -176,8 +178,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(auth_module_routers)
     app.include_router(users_module_routers)
     app.include_router(emails_module_routers)
-    app.include_router(subjects_module_routers)
     app.include_router(groups_module_routers)
+    app.include_router(subjects_module_routers)
 
     return app
 
