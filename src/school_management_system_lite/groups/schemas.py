@@ -18,10 +18,10 @@ class CreateGroupAdmin(BaseModel):
     max_capacity: int = Field(ge=15, le=35)
 
 
-class UpdateGroup(BaseModel):
+class UpdateGroupAdmin(BaseModel):
     name: str | None = Field(min_length=2, max_length=10, default=None)
     academic_year: str | None = Field(max_length=10, default=None)
-    grade_level: int | None = None
+    grade_level: int | None = Field(ge=1, le=12, default=None)
     max_capacity: int | None = Field(ge=10, le=35, default=None)
 
 
