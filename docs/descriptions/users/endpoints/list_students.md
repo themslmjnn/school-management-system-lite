@@ -42,7 +42,9 @@ All of this is optional. Without any of it, the admin gets the first 10 students
 
 The system checks this information before searching:
 
-- Each text filter must be 3 to 20 characters long. A filter made only of spaces is refused.
+- First name and last name filters must be 2 to 20 characters long. Phone number and email filters must be 3 to 20 characters long.
+- A filter that is empty or made only of spaces is refused, so a blank search box should not be sent at all.
+- A filter containing control characters (non-printing characters, such as a null character) is refused.
 - Capital letters don't matter. Extra spaces in names and email are collapsed, and spaces in a phone number are removed.
 - Filters match any part of the value, not only the beginning. Characters like `%`, `_` and `/` are treated as ordinary characters, not as wildcards.
 - When several filters are given, a student must match **all** of them.
@@ -73,7 +75,7 @@ If nobody matches, the admin gets an empty list with a total of 0. This is not a
 |---|---|
 | Not logged in, or the login has expired or is invalid | Refused (unauthorised) |
 | Logged in, but not as a system admin | Refused (access denied) |
-| A filter is too short/long, or only spaces; the sort field or order is not one of the allowed values; skip or limit is outside its range | Refused, with a message saying which parameter is wrong |
+| A filter is empty, only spaces, too short/long, or contains control characters; the sort field or order is not one of the allowed values; skip or limit is outside its range | Refused, with a message saying which parameter is wrong |
 | The admin has sent too many requests too quickly (more than 15 in one minute) | Refused, and they must wait before trying again |
 | An unexpected system problem | A general error. No technical details are shown to the user |
 
@@ -86,8 +88,8 @@ If nobody matches, the admin gets an empty list with a total of 0. This is not a
 
 ## Limitations and trade-offs
 
-- **Paging depth is capped.** Skip can't exceed 1,000 and limit can't exceed 100, so paging reaches at most the first 1,100 results of a search. This is intentional for the project's small data size. To find a student beyond that, narrow the search with filters. On the last reachable page, "more results" can show as true even though the next page can't be requested.
-- **Short names can't be searched.** A text filter needs at least 3 characters, so a student whose whole name has only 2 letters can't be found by that name alone. This is intentional, to prevent overly broad searches. Use another filter, or search by part of another field.
+- **Paging depth is capped.** Skip can't exceed 1,000 and limit can't exceed 100, so paging reaches at most the first 1,100 results of a search. This is intentional for the project's small data size. To find a student beyond that, narrow the search with filters. "More results" is reported as true only when the next page can actually be requested, so on the last reachable page it shows false even if more matching students exist.
+- **Search text length is limited.** Every text filter accepts at most 20 characters, so a full email address or name longer than 20 characters can't be entered whole. This is intentional. Search by a part of the value instead, since filters match any part of it.
 - **The email/phone number filter can't be checked in the results.** Admins can filter by email/phone number, but the list doesn't show emails/phone numbers. To see a student's email/phone number, open their full profile.
 
 [Back to top / Наверх](#top)
@@ -127,7 +129,9 @@ If nobody matches, the admin gets an empty list with a total of 0. This is not a
 
 Перед поиском система проверяет параметры:
 
-- Каждый текстовый фильтр должен содержать от 3 до 20 символов. Фильтр из одних пробелов отклоняется.
+- Фильтры по имени и фамилии должны содержать от 2 до 20 символов. Фильтры по номеру телефона и email должны содержать от 3 до 20 символов.
+- Пустой фильтр или фильтр из одних пробелов отклоняется, поэтому пустое поле поиска лучше вообще не отправлять.
+- Фильтр, содержащий управляющие символы (непечатаемые символы, например нулевой символ), отклоняется.
 - Регистр не учитывается. В имени, фамилии и email повторяющиеся пробелы схлопываются в один, а в номере телефона все пробелы удаляются.
 - Совпадение ищется в любой части значения, а не только в начале. Символы `%`, `_` и `/` считаются обычными символами и не работают как шаблоны.
 - Если указано несколько фильтров, ученик должен подходить под **все** сразу.
@@ -156,23 +160,23 @@ Email, телефон, адрес, дата рождения, роль и дан
 
 | Ситуация | Результат |
 |---|---|
-| Пользователь не вошёл в систему, либо срок входа истёк или токен недействителен | Отказ (доступ запрещён) |
-| Пользователь вошёл, но не как системный администратор | Отказ (нет разрешения) |
-| Фильтр слишком короткий/длинный или состоит из одних пробелов; поле или порядок сортировки не из разрешённых; skip или limit вне допустимого диапазона | Отказ с сообщением, какой параметр указан неверно |
+| Пользователь не вошёл в систему, либо срок входа истёк или токен недействителен | Отказ (не авторизован) |
+| Пользователь вошёл, но не как системный администратор | Отказ (доступ запрещён) |
+| Фильтр пустой, состоит из одних пробелов, слишком короткий/длинный или содержит управляющие символы; поле или порядок сортировки не из разрешённых; skip или limit вне допустимого диапазона | Отказ с сообщением, какой параметр указан неверно |
 | Администратор отправил слишком много запросов за короткое время (больше 15 в минуту) | Отказ, нужно подождать перед повторной попыткой |
 | Непредвиденная ошибка системы | Общая ошибка без технических подробностей |
 
 ## Правила, о которых стоит знать
 
 - В списке только ученики. Директора, учителя и системные администраторы исключены всегда.
-- Фильтра по статусу нет, поэтому бывшие ученики (выпускники, отчисленные, исключённые) и те, кто ещё не активировал аккаунт, показываются вместе с действующими.
+- Фильтра по статусу нет, поэтому бывшие ученики (выпускники, отчисленные по собственному желанию, исключённые) и те, кто ещё не активировал аккаунт, показываются вместе с действующими.
 - Лимит составляет 15 запросов в минуту на одного администратора. Он считается отдельно для каждого, поэтому исчерпав его, один администратор не мешает остальным.
 - У функции нет побочных эффектов: она не отправляет письма и ничего не изменяет.
 
 ## Ограничения
 
-- **Глубина листания ограничена.** Skip не больше 1 000, limit не больше 100, поэтому через список можно дойти максимум до первых 1 100 результатов поиска. Это сделано намеренно: данных в проекте немного. Чтобы найти ученика дальше этой границы, сузьте поиск фильтрами. На последней доступной странице признак «есть ещё результаты» может быть истинным, хотя запросить следующую страницу уже нельзя.
-- **Очень короткие имена найти по имени нельзя.** Текстовый фильтр принимает не меньше 3 символов, поэтому ученика, чьё имя или фамилия состоит из 2 букв, этим фильтром не найти. Так задумано, чтобы поиск не выдавал слишком много случайных совпадений. В таком случае используйте другой фильтр.
+- **Глубина листания ограничена.** Skip не больше 1 000, limit не больше 100, поэтому через список можно дойти максимум до первых 1 100 результатов поиска. Это сделано намеренно: данных в проекте немного. Чтобы найти ученика дальше этой границы, сузьте поиск фильтрами. Признак «есть ещё результаты» становится истинным только тогда, когда следующую страницу действительно можно запросить, поэтому на последней доступной странице он показывает «нет», даже если подходящих учеников больше.
+- **Длина текста поиска ограничена.** Каждый текстовый фильтр принимает не больше 20 символов, поэтому email или имя длиннее 20 символов целиком ввести нельзя. Так задумано. Ищите по части значения: фильтр находит совпадение в любой его части.
 - **Фильтр по email/номер телефона нельзя проверить по выдаче.** Фильтровать по email/номер телефона можно, но в списке email/номер телефона не показывается. Чтобы увидеть email/номер телефона ученика, нужно открыть его полный профиль.
 
 [Back to top / Наверх](#top)
