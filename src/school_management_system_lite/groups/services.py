@@ -1,3 +1,5 @@
+from datetime import UTC, datetime
+
 import structlog
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -8,6 +10,7 @@ from school_management_system_lite.core.utils.enums import OrderBy
 from school_management_system_lite.groups import repository, schemas
 from school_management_system_lite.groups.enums import GroupSortField
 from school_management_system_lite.groups.exceptions import (
+    GroupAlreadyArchivedError,
     GroupNotFound,
     handle_duplicate_group_integrity_error,
 )
@@ -138,4 +141,28 @@ class GroupService:
             "group_updated",
             group_id=group_id,
             actor_id=actor_id,
+        )
+
+    @staticmethod
+    async def archive_group(
+        db_session: AsyncSession,
+        actor_id: int,
+        group_id: int,
+    ) -> None:
+        group = await repository.GroupRepository.get_by_id(db_session, group_id)
+        if group is None:
+            raise GroupNotFound()
+
+        if group.is_archived:
+            raise GroupAlreadyArchivedError()
+
+        group.is_archived = True
+        group.archived_at = datetime.now(UTC)
+
+        await db_session.commit()
+
+        logger.info(
+            "group_archived",
+            group_id=group_id,
+            archived_by=actor_id,
         )

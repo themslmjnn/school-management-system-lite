@@ -74,3 +74,17 @@ async def update_group(
     return await GroupService.update_group(
         db_session, authenticated_user.user_id, group_id, payload
     )
+
+
+@router.patch(
+    "/admin/groups/{group_id}/archive",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def archive_group(
+    db_session: db_session_dep,
+    authenticated_user: require_system_admin,
+    group_id: Annotated[int, Path(ge=1, le=2147483647)],
+) -> dict:
+    return await GroupService.archive_group(
+        db_session, authenticated_user.user_id, group_id
+    )
