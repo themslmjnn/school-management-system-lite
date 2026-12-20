@@ -28,7 +28,7 @@ NON_STUDENT_ROLES = [UserRole.SYSTEM_ADMIN, UserRole.DIRECTOR, UserRole.TEACHER]
 NON_ADMIN_ROLES = [UserRole.DIRECTOR, UserRole.TEACHER, UserRole.STUDENT]
 
 
-class TestSuccess:
+class TestSuccessFlow:
     async def test_get_student_existing_student_returns_200_with_details(
         self,
         test_db_session: AsyncSession,
@@ -195,7 +195,7 @@ class TestPathValidation:
         assert response.json()["error_code"] == VALIDATION_ERROR_CODE
 
 
-class TestRateLimit:
+class TestRateLimiting:
     async def test_get_student_eleventh_request_within_minute_returns_429(
         self,
         test_db_session: AsyncSession,
