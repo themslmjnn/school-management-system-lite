@@ -61,11 +61,13 @@ If the cache is unavailable, the system quietly reads from the database instead.
 | Situation | Result |
 |---|---|
 | Not logged in, or the login has expired or is invalid | Refused (unauthorised) |
+| The admin's own account is deactivated | Refused |
 | Logged in, but not as a system admin | Refused (access denied) |
 | The ID is not a whole number from 1 to 2,147,483,647 | Refused, with a message saying the ID is invalid |
-| No user has this ID | Refused (a custom error is returned) |
-| A user with this ID exists, but is not a student (admin, director, or teacher) | Refused (a custom error is returned) |
+| No user has this ID | Refused (user not found) |
+| A user with this ID exists, but is not a student (admin, director, or teacher) | Refused (user not found) |
 | The admin has sent too many requests too quickly (more than 10 in one minute) | Refused, and they must wait before trying again |
+| A saved copy exists but no longer matches the expected response format | A general error (see Limitations) |
 | An unexpected system problem | A general error, with no technical details shown to the user |
 
 A non-student user and a missing user give exactly the same answer. This function does not reveal whether a staff member or admin exists under that ID. Staff are looked up through their own function.
@@ -74,11 +76,12 @@ A non-student user and a missing user give exactly the same answer. This functio
 
 - Only users with the role student can be found here, whatever their status.
 - Each admin is limited to 10 requests per minute. The limit is per admin, so one admin reaching it doesn't block the others.
-- Requests that end with "user not found" also count toward the limit.
+- Every request counts toward the limit, including requests answered from the cache and requests that end with "user not found".
 
 ## Limitations and trade-offs
 
 - **Data can be up to 15 minutes old if it was changed outside the system's own functions.** The saved copy is deleted when data is changed through the system, but a direct edit in the database does not delete it. In that case the admin could see old data until the copy expires.
+- **A saved copy in the wrong format causes an error instead of a database lookup.** If a saved copy is readable but its contents no longer match the expected response format (for example, after the response format changes), the system does not fall back to the database. The admin gets a general error, and the copy is not repaired automatically. The error continues until the copy expires or is deleted by a change to the student's data. A saved copy that cannot be read at all is ignored, and the database is used instead.
 
 [Back to top / Наверх](#top)
 
@@ -135,24 +138,27 @@ A non-student user and a missing user give exactly the same answer. This functio
 
 | Ситуация | Результат |
 |---|---|
-| Пользователь не вошёл в систему, либо вход истёк или недействителен | Отказ (доступ запрещён) |
-| Пользователь вошёл, но не как системный администратор | Отказ (действие не разрешено) |
+| Пользователь не вошёл в систему, либо вход истёк или недействителен | Отказ (требуется авторизация) |
+| Аккаунт самого администратора деактивирован | Отказ |
+| Пользователь вошёл, но не как системный администратор | Отказ (доступ запрещён) |
 | ID не является целым числом от 1 до 2 147 483 647 | Отказ с сообщением о том, что ID указан неверно |
 | Пользователя с таким ID нет | Отказ (пользователь не найден) |
 | Пользователь с таким ID есть, но он не ученик (админ, директор или учитель) | Отказ (пользователь не найден) |
 | Администратор отправил слишком много запросов за короткое время (более 10 за одну минуту) | Отказ, нужно подождать перед новой попыткой |
+| Сохранённая копия есть, но не соответствует ожидаемому формату ответа | Общая ошибка (см. «Ограничения») |
 | Неожиданная системная проблема | Общая ошибка, технические подробности пользователю не показываются |
 
-Если пользователя с таким ID нет и если он существует, но не ученик, ответ одинаковый. Функция не раскрывает, существует ли под этим ID сотрудник или администратор. Сотрудников ищут отдельной функцией.
+Ответ одинаковый и когда пользователя с таким ID нет, и когда он существует, но не является учеником. Функция не раскрывает, существует ли под этим ID сотрудник или администратор. Сотрудников ищут отдельной функцией.
 
 ## Правила, о которых стоит знать
 
 - Здесь можно найти только пользователей с ролью student, каким бы ни был их статус.
 - Каждый администратор ограничен 10 запросами в минуту. Лимит действует для каждого администратора отдельно, поэтому достижение лимита одним из них не блокирует остальных.
-- Запросы, закончившиеся ответом «пользователь не найден», тоже входят в лимит.
+- В лимит входят все запросы, в том числе те, на которые ответ взят из кеша, и те, что закончились ответом «пользователь не найден».
 
 ## Ограничения
 
 - **Данные могут устареть на срок до 15 минут, если их изменили в обход функций системы.** Сохранённая копия удаляется при изменении данных через систему, но при правке прямо в базе данных она не удаляется. Тогда администратор может видеть старые данные, пока копия не истечёт.
+- **Сохранённая копия в неверном формате вызывает ошибку, а не обращение к базе данных.** Если сохранённую копию удаётся прочитать, но её содержимое не соответствует ожидаемому формату ответа (например, после изменения формата ответа), система не переходит к чтению из базы. Администратор получает общую ошибку, а копия автоматически не исправляется. Ошибка повторяется, пока копия не истечёт или не будет удалена при изменении данных ученика. Копия, которую вообще не удаётся прочитать, игнорируется, и данные берутся из базы.
 
 [Back to top / Наверх](#top)
