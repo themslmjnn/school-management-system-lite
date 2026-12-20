@@ -70,12 +70,3 @@ async def update_group(
     payload: UpdateGroup,
 ):
     return await GroupService.update_group(db_session, group_id, payload)
-
-
-@router.get(
-    "/{group_id}",
-    response_model=GroupResponseDetailed,
-    status_code=status.HTTP_200_OK,
-)
-async def get_group(db_session: db_session_dep, group_id: Annotated[int, Path(ge=1)]):
-    return await GroupService.get_group(db_session, group_id)

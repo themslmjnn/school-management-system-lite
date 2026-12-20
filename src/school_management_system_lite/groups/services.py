@@ -112,11 +112,3 @@ class GroupService:
             raise
 
         return group
-
-    @staticmethod
-    async def get_group(db_session: AsyncSession, group_id: int) -> Group:
-        group = await GroupRepository.get_by_id(db_session, group_id)
-        if group is None:
-            raise GroupNotFound()
-
-        return group
