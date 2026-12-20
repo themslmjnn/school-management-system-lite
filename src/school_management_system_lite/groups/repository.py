@@ -1,8 +1,10 @@
 from collections.abc import Sequence
 
-from sqlalchemy import Select, select
+from sqlalchemy import Select, cast, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from school_management_system_lite.core.utils.enums import OrderBy
+from school_management_system_lite.groups.enums import GroupSortField
 from school_management_system_lite.groups.models import Group
 from school_management_system_lite.groups.schemas import GroupFilters
 
@@ -38,3 +40,17 @@ def apply_filters(base_query: Select[Group], filters: GroupFilters) -> Select[Gr
         base_query = base_query.where(Group.grade_level == filters.grade_level)
 
     return base_query
+
+
+def apply_sorting(
+    base_query: Select[Group], sort_by: GroupSortField, order: OrderBy
+) -> Select[Group]:
+    if sort_by not in GroupSortField:
+        sort_by = GroupSortField.CREATED_AT
+
+    sort_column = getattr(Group, sort_by)
+
+    if order == OrderBy.DESC:
+        return base_query.order_by(sort_column.desc(), Group.id.desc())
+
+    return base_query.order_by(sort_column.asc(), Group.id.asc())
