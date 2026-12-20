@@ -1,20 +1,14 @@
-from datetime import datetime
-
 from pydantic import BaseModel, ConfigDict, Field
 
 
-class GroupResponseBase(BaseModel):
+class GroupResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
     name: str
     academic_year: str
     grade_level: int
-
-
-class GroupResponseDetailed(GroupResponseBase):
     max_capacity: int
-    created_at: datetime
 
 
 class CreateGroup(BaseModel):
