@@ -1,10 +1,12 @@
-from collections.abc import Sequence
-
 import structlog
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from school_management_system_lite.groups import schemas
+from school_management_system_lite.core.pagination.schemas import PaginatedResponse
+from school_management_system_lite.core.pagination.utils import calculate_has_more
+from school_management_system_lite.core.utils.enums import OrderBy
+from school_management_system_lite.groups import repository, schemas
+from school_management_system_lite.groups.enums import GroupSortField
 from school_management_system_lite.groups.exceptions import (
     GroupNotFound,
     handle_duplicate_group_integrity_error,
@@ -61,6 +63,33 @@ class GroupService:
         return new_group
 
     @staticmethod
+    async def list_groups(
+        db_session: AsyncSession,
+        *,
+        skip: int,
+        limit: int,
+        filters: schemas.GroupFilters,
+        sort_by: GroupSortField,
+        order: OrderBy,
+    ) -> PaginatedResponse:
+        groups, total = await repository.list_groups(
+            db_session,
+            skip=skip,
+            limit=limit,
+            filters=filters,
+            sort_by=sort_by,
+            order=order,
+        )
+
+        return PaginatedResponse(
+            items=groups,
+            total=total,
+            skip=skip,
+            limit=limit,
+            has_more=calculate_has_more(skip, limit, total),
+        )
+
+    @staticmethod
     async def update_group(
         db_session: AsyncSession, group_id: int, payload: UpdateGroup
     ) -> Group:
@@ -83,10 +112,6 @@ class GroupService:
             raise
 
         return group
-
-    @staticmethod
-    async def get_groups(db_session: AsyncSession) -> Sequence[Group]:
-        return await GroupRepository.get_groups(db_session)
 
     @staticmethod
     async def get_group(db_session: AsyncSession, group_id: int) -> Group:
