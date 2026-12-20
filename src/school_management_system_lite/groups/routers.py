@@ -9,13 +9,13 @@ from school_management_system_lite.core.dependencies.auth import (
 )
 from school_management_system_lite.core.limiter import get_user_identifier, limiter
 from school_management_system_lite.groups import schemas
-from school_management_system_lite.groups.service import GroupService
+from school_management_system_lite.groups.services import GroupService
 
 router = APIRouter(tags=["Groups Module - System Admin & Director"])
 
 
 @router.post(
-    "/groups",
+    "/admin/groups",
     response_model=schemas.GroupResponse,
     status_code=status.HTTP_201_CREATED,
 )
