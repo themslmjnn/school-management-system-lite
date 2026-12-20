@@ -55,7 +55,7 @@ async def list_groups(
     skip: int = 0,
     limit: int = 10,
     filters: GroupFilters,
-    sort_by: GroupFilters = GroupFilters.CREATED_AT,
+    sort_by: GroupSortField = GroupSortField.CREATED_AT,
     order: OrderBy = OrderBy.DESC,
 ) -> tuple[Sequence[Group], int]:
     stmt = select(Group)

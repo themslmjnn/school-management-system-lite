@@ -71,7 +71,7 @@ async def update_group(
     group_id: Annotated[int, Path(ge=1, le=2147483647)],
     payload: schemas.UpdateGroupAdmin,
 ):
-    return await GroupService.update_group(
+    await GroupService.update_group(
         db_session, authenticated_user.user_id, group_id, payload
     )
 
@@ -84,10 +84,8 @@ async def archive_group(
     db_session: db_session_dep,
     authenticated_user: require_system_admin,
     group_id: Annotated[int, Path(ge=1, le=2147483647)],
-) -> dict:
-    return await GroupService.archive_group(
-        db_session, authenticated_user.user_id, group_id
-    )
+):
+    await GroupService.archive_group(db_session, authenticated_user.user_id, group_id)
 
 
 @router.patch(
