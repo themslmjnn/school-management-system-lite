@@ -87,6 +87,7 @@ If nobody matches, the director gets an empty list with a total of 0. This is no
 ## Limitations and trade-offs
 
 - **Paging depth is capped.** Skip can't exceed 1,000 and limit can't exceed 100, so paging reaches at most the first 1,100 results of a search. This is intentional for the project's small data size. Once the next skip would exceed 1,000, "more results" shows false even if more matching teachers exist; the total still shows the real count. To find a teacher beyond that, narrow the search with filters.
+- **Short names can't be found with the name filters.** A first or last name can be as short as 2 letters, but the name filters need at least 3 characters. A teacher whose first or last name has only 2 letters therefore can't be found with that name filter, because a longer filter never matches a shorter name. To find such a teacher, use another filter (for example, the phone number or the other name) or browse the list.
 
 [Back to top / Наверх](#top)
 
@@ -170,5 +171,6 @@ ID, email, адрес и данные о пароле никогда не воз
 ## Ограничения
 
 - **Глубина просмотра ограничена.** Skip не может превышать 1 000, а limit не может превышать 100, поэтому листание доходит максимум до первых 1 100 результатов поиска. Это сделано намеренно, учитывая небольшой объём данных проекта. Если следующее значение skip превысило бы 1 000, признак «есть ещё результаты» равен false, даже если подходящие учителя ещё есть; общее количество при этом остаётся настоящим. Чтобы найти учителя за этим пределом, нужно сузить поиск фильтрами.
+- **Короткие имена нельзя найти фильтрами по имени.** Имя или фамилия могут состоять всего из 2 букв, но фильтры по имени требуют не менее 3 символов. Поэтому учителя, у которого имя или фамилия состоит из 2 букв, нельзя найти этим фильтром: более длинный фильтр не совпадёт с более коротким именем. Чтобы найти такого учителя, используйте другой фильтр (например, по номеру телефона или по другой части имени) или просмотрите список.
 
 [Back to top / Наверх](#top)
