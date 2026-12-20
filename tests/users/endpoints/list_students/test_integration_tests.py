@@ -23,12 +23,28 @@ FILTER_FIELDS = ["first_name", "last_name", "phone_number", "email"]
 
 NON_ADMIN_ROLES = [UserRole.DIRECTOR, UserRole.TEACHER, UserRole.STUDENT]
 
+FILTER_MAX_LENGTH = 20
+
+FILTER_LENGTH_BOUNDARIES = [
+    pytest.param(filter_field, filter_length, id=f"{filter_field}_{boundary}")
+    for filter_field, min_length in (
+        ("first_name", 2),
+        ("last_name", 2),
+        ("phone_number", 3),
+        ("email", 3),
+    )
+    for boundary, filter_length in (
+        ("min_length", min_length),
+        ("max_length", FILTER_MAX_LENGTH),
+    )
+]
+
 
 async def _get_students(client: AsyncClient, headers: dict[str, str]) -> Response:
     return await client.get(STUDENTS_URL, headers=headers)
 
 
-class TestSuccess:
+class TestSuccessFlow:
     async def test_list_students_returns_paginated_response(
         self,
         test_db_session: AsyncSession,
@@ -279,6 +295,12 @@ class TestQueryWiring:
         await make_user(
             test_db_session,
             role=UserRole.STUDENT,
+            first_name="Umarxon",
+            last_name="Karimov",
+        )
+        await make_user(
+            test_db_session,
+            role=UserRole.STUDENT,
             first_name="Shavkat",
             last_name="Mirzoev",
         )
@@ -306,6 +328,52 @@ class TestQueryWiring:
         assert response_data["skip"] == 1
         assert response_data["limit"] == 1
         assert response_data["has_more"] is True
+
+    @pytest.mark.parametrize(
+        "wildcard_value", ["%%%", "___"], ids=["percent", "underscore"]
+    )
+    @pytest.mark.parametrize("filter_field", FILTER_FIELDS, ids=FILTER_FIELDS)
+    async def test_list_students_with_wildcard_filter_matches_literally_returns_no_students(
+        self,
+        test_db_session: AsyncSession,
+        integration_client: AsyncClient,
+        system_admin: User,
+        filter_field: str,
+        wildcard_value: str,
+    ) -> None:
+        await make_user(test_db_session, role=UserRole.STUDENT)
+        headers = await make_auth_header(test_db_session, system_admin)
+
+        response = await integration_client.get(
+            STUDENTS_URL, params={filter_field: wildcard_value}, headers=headers
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        assert response.json()["items"] == []
+        assert response.json()["total"] == 0
+
+    async def test_list_students_with_spaced_phone_filter_matches_stored_number(
+        self,
+        test_db_session: AsyncSession,
+        integration_client: AsyncClient,
+        system_admin: User,
+    ) -> None:
+        matching_student = await make_user(
+            test_db_session, role=UserRole.STUDENT, phone_number="+992111111111"
+        )
+        await make_user(
+            test_db_session, role=UserRole.STUDENT, phone_number="+992222222222"
+        )
+        headers = await make_auth_header(test_db_session, system_admin)
+
+        response = await integration_client.get(
+            STUDENTS_URL, params={"phone_number": "992 111"}, headers=headers
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        assert [item["id"] for item in response.json()["items"]] == [
+            matching_student.id
+        ]
 
 
 class TestValidation:
@@ -335,8 +403,8 @@ class TestValidation:
             pytest.param({"skip": 1_001}, id="skip_above_cap"),
             pytest.param({"limit": 0}, id="limit_below_min"),
             pytest.param({"limit": 101}, id="limit_above_max"),
-            pytest.param({"first_name": "ab"}, id="first_name_too_short"),
-            pytest.param({"last_name": "ab"}, id="last_name_too_short"),
+            pytest.param({"first_name": "a"}, id="first_name_too_short"),
+            pytest.param({"last_name": "a"}, id="last_name_too_short"),
             pytest.param({"phone_number": "12"}, id="phone_number_too_short"),
             pytest.param({"email": "ab"}, id="email_too_short"),
             pytest.param({"first_name": "a" * 21}, id="first_name_too_long"),
@@ -388,26 +456,40 @@ class TestValidation:
             assert response.json()[key] == value
 
     @pytest.mark.parametrize(
-        "filter_value",
-        ["a" * 3, "a" * 20],
-        ids=["min_length", "max_length"],
+        ("filter_field", "filter_length"), FILTER_LENGTH_BOUNDARIES
     )
-    @pytest.mark.parametrize("filter_field", FILTER_FIELDS, ids=FILTER_FIELDS)
     async def test_list_students_with_boundary_filter_length_returns_200(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
         system_admin: User,
         filter_field: str,
-        filter_value: str,
+        filter_length: int,
     ) -> None:
         headers = await make_auth_header(test_db_session, system_admin)
 
         response = await integration_client.get(
-            STUDENTS_URL, params={filter_field: filter_value}, headers=headers
+            STUDENTS_URL, params={filter_field: "a" * filter_length}, headers=headers
         )
 
         assert response.status_code == status.HTTP_200_OK
+
+    @pytest.mark.parametrize("filter_field", FILTER_FIELDS, ids=FILTER_FIELDS)
+    async def test_list_students_with_control_character_filter_raises_422(
+        self,
+        test_db_session: AsyncSession,
+        integration_client: AsyncClient,
+        system_admin: User,
+        filter_field: str,
+    ) -> None:
+        headers = await make_auth_header(test_db_session, system_admin)
+
+        response = await integration_client.get(
+            STUDENTS_URL, params={filter_field: "abc\x00def"}, headers=headers
+        )
+
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+        assert response.json()["error_code"] == VALIDATION_ERROR_CODE
 
 
 class TestRateLimiting:
