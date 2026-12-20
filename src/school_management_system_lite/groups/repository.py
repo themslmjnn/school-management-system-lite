@@ -13,19 +13,11 @@ from school_management_system_lite.groups.schemas import GroupFilters
 class GroupRepository:
     @staticmethod
     async def get_by_id(db_session: AsyncSession, group_id: int) -> Group | None:
-        query = select(Group).where(Group.id == group_id)
+        stmt = select(Group).where(Group.id == group_id)
 
-        result = await db_session.execute(query)
+        result = await db_session.execute(stmt)
 
         return result.scalar_one_or_none()
-
-    @staticmethod
-    async def get_groups(db_session: AsyncSession) -> Sequence[Group]:
-        query = select(Group)
-
-        result = await db_session.execute(query)
-
-        return result.scalars().all()
 
 
 def apply_filters(base_query: Select[Group], filters: GroupFilters) -> Select[Group]:
