@@ -22,6 +22,12 @@ class GroupAlreadyArchivedError(AppException):
     error_code = "GROUP_ALREADY_ARCHIVED"
 
 
+class GroupNotArchivedError(AppException):
+    status_code = status.HTTP_409_CONFLICT
+    detail = "Group is not archived"
+    error_code = "GROUP_NOT_ARCHIVED"
+
+
 def handle_duplicate_group_integrity_error(exc: IntegrityError) -> None:
     if "uq_groups_name_academic_year" in str(exc.orig):
         raise GroupAlreadyExists()
