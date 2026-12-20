@@ -31,7 +31,7 @@ STAFF_STATUSES = [
 ]
 
 
-class TestSuccess:
+class TestSuccessFlow:
     @pytest.mark.parametrize(
         "staff_status",
         STAFF_STATUSES,

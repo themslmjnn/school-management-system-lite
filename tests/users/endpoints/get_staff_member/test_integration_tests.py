@@ -29,7 +29,7 @@ NON_STAFF_ROLES = [UserRole.SYSTEM_ADMIN, UserRole.STUDENT]
 NON_ADMIN_ROLES = [UserRole.DIRECTOR, UserRole.TEACHER, UserRole.STUDENT]
 
 
-class TestSuccess:
+class TestSuccessFlow:
     @pytest.mark.parametrize(
         "role",
         STAFF_ROLES,
@@ -200,7 +200,7 @@ class TestPathValidation:
         assert response.json()["error_code"] == VALIDATION_ERROR_CODE
 
 
-class TestRateLimit:
+class TestRateLimiting:
     async def test_get_staff_member_eleventh_request_within_minute_returns_429(
         self,
         test_db_session: AsyncSession,
