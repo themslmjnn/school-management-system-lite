@@ -1,28 +1,35 @@
 from collections.abc import Sequence
 from typing import Annotated
 
-from fastapi import APIRouter, Path, status
+from fastapi import APIRouter, Path, Request, Response, status
 
-from school_management_system_lite.core.dependencies.auth import db_session_dep
-from school_management_system_lite.groups.schemas import (
-    CreateGroup,
-    GroupResponseBase,
-    GroupResponseDetailed,
-    UpdateGroup,
+from school_management_system_lite.core.dependencies.auth import (
+    db_session_dep,
+    require_system_admin,
 )
+from school_management_system_lite.core.limiter import get_user_identifier, limiter
+from school_management_system_lite.groups import schemas
 from school_management_system_lite.groups.service import GroupService
 
-router = APIRouter(
-    prefix="/groups",
-    tags=["Groups"],
-)
+router = APIRouter(tags=["Groups Module - System Admin & Director"])
 
 
 @router.post(
-    "", response_model=GroupResponseDetailed, status_code=status.HTTP_201_CREATED
+    "/groups",
+    response_model=schemas.GroupResponse,
+    status_code=status.HTTP_201_CREATED,
 )
-async def create_group(db_session: db_session_dep, payload: CreateGroup):
-    return await GroupService.create_group(db_session, payload)
+@limiter.limit("7/minute", key_func=get_user_identifier)
+async def create_group(
+    request: Request,
+    response: Response,
+    db_session: db_session_dep,
+    authenticated_user: require_system_admin,
+    payload: schemas.CreateGroupAdmin,
+):
+    return await GroupService.create_group(
+        db_session, authenticated_user.user_id, payload
+    )
 
 
 @router.patch(
