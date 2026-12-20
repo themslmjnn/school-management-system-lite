@@ -61,12 +61,16 @@ async def list_groups(
     )
 
 
-@router.patch(
-    "/{group_id}", response_model=GroupResponseDetailed, status_code=status.HTTP_200_OK
-)
+@router.patch("/admin/groups/{group_id}", status_code=status.HTTP_204_NO_CONTENT)
+@limiter.limit("7/minute", key_func=get_user_identifier)
 async def update_group(
+    request: Request,
+    response: Response,
     db_session: db_session_dep,
-    group_id: Annotated[int, Path(ge=1)],
-    payload: UpdateGroup,
+    authenticated_user: require_system_admin,
+    group_id: Annotated[int, Path(ge=1, le=2147483647)],
+    payload: schemas.UpdateGroupAdmin,
 ):
-    return await GroupService.update_group(db_session, group_id, payload)
+    return await GroupService.update_group(
+        db_session, authenticated_user.user_id, group_id, payload
+    )
