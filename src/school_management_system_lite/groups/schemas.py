@@ -1,7 +1,9 @@
+from datetime import datetime
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
-class GroupResponse(BaseModel):
+class GroupResponseBase(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -9,6 +11,12 @@ class GroupResponse(BaseModel):
     academic_year: str
     grade_level: int
     max_capacity: int
+
+
+class GroupResponseAdminDetailed(GroupResponseBase):
+    is_archived: bool
+    archived_at: datetime | None
+    created_by: int | None
 
 
 class CreateGroupAdmin(BaseModel):
