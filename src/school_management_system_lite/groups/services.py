@@ -11,14 +11,14 @@ from school_management_system_lite.core.redis.cache_keys import GroupsCacheKeys
 from school_management_system_lite.core.redis.wrappers import get_cache, set_cache
 from school_management_system_lite.core.utils.enums import OrderBy
 from school_management_system_lite.groups import repository, schemas
-from school_management_system_lite.groups.enums import GroupSortField
-from school_management_system_lite.groups.exceptions import (
+from school_management_system_lite.groups.models import Group
+from school_management_system_lite.groups.utils.enums import GroupSortField
+from school_management_system_lite.groups.utils.exceptions import (
     GroupAlreadyArchivedError,
     GroupNotArchivedError,
     GroupNotFoundError,
     handle_duplicate_group_integrity_error,
 )
-from school_management_system_lite.groups.models import Group
 from school_management_system_lite.users.utils.helpers import (
     get_integrity_error_constraint_name,
 )

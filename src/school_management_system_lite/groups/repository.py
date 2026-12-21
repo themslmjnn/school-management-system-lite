@@ -5,9 +5,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.core.pagination.utils import paginate
 from school_management_system_lite.core.utils.enums import OrderBy
-from school_management_system_lite.groups.enums import GroupSortField
 from school_management_system_lite.groups.models import Group
 from school_management_system_lite.groups.schemas import GroupFilters
+from school_management_system_lite.groups.utils.enums import GroupSortField
 
 
 async def get_by_id(db_session: AsyncSession, group_id: int) -> Group | None:
