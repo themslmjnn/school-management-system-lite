@@ -29,6 +29,8 @@ class EmailResponseAdminDetailed(EmailResponseAdminBase):
 class EmailFiltersAdmin(BaseModel):
     recipient_email: str | None = Field(min_length=3, max_length=20, default=None)
     subject: str | None = Field(min_length=5, max_length=30, default=None)
+    email_type: EmailType | None = Field(default=None)
+    status: EmailStatus | None = Field(default=None)
 
     @field_validator("recipient_email", "subject", mode="before")
     @classmethod
