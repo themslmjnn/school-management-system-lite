@@ -28,12 +28,6 @@ async def logout(
     db_session: AsyncSession,
     authenticated_user: CurrentUser,
 ) -> None:
-    user = await user_base_repository.get_by_id(
-        db_session, user_id=authenticated_user.user_id
-    )
-    if user is None:
-        raise user_exceptions.UserNotFoundError()
-
     await auth_session_repository.increment_access_token_version(
         db_session, authenticated_user.user_id
     )
