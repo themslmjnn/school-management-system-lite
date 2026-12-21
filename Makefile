@@ -7,10 +7,10 @@ format:
 check-format:
 	uv run ruff format --check .
 
-lint-all:
+lint:
 	uv run ruff check .
 
-typecheck-all:
+typecheck:
 	uv run mypy .
 
 mig-auto:
