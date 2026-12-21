@@ -1,12 +1,19 @@
 from collections.abc import Sequence
 from typing import Annotated
 
-from fastapi import APIRouter, Path, Request, Response, status
+from fastapi import APIRouter, Path, Query, Request, Response, status
 
-from school_management_system_lite.core.dependencies.auth import require_system_admin
+from school_management_system_lite.core.dependencies.auth import (
+    require_system_admin,
+    require_system_admin_and_director,
+)
 from school_management_system_lite.core.dependencies.database import db_session_dep
+from school_management_system_lite.core.dependencies.pagination import pagination_dep
 from school_management_system_lite.core.limiter import get_user_identifier, limiter
+from school_management_system_lite.core.pagination.schemas import PaginatedResponse
+from school_management_system_lite.core.utils.enums import OrderBy
 from school_management_system_lite.subjects import schemas, services
+from school_management_system_lite.subjects.utils.enums import SubjectSortField
 
 router = APIRouter(tags=["Subjects Module - System Admin & Director"])
 
@@ -28,6 +35,32 @@ async def create_subject(
         db_session,
         actor_id=authenticated_user.user_id,
         payload=payload,
+    )
+
+
+@router.get(
+    "/groups",
+    response_model=PaginatedResponse[schemas.SubjectResponseBase],
+    status_code=status.HTTP_200_OK,
+)
+@limiter.limit("15/minute", key_func=get_user_identifier)
+async def list_subjects(
+    request: Request,
+    response: Response,
+    db_session: db_session_dep,
+    _authenticated_user: require_system_admin_and_director,
+    pagination: pagination_dep,
+    filters: Annotated[schemas.SubjectFilters, Query()],
+    sort_by: SubjectSortField = SubjectSortField.CREATED_AT,
+    order: OrderBy = OrderBy.DESC,
+):
+    return await services.list_subjects(
+        db_session,
+        skip=pagination.skip,
+        limit=pagination.limit,
+        filters=filters,
+        sort_by=sort_by,
+        order=order,
     )
 
 

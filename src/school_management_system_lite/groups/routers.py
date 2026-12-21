@@ -5,6 +5,7 @@ from fastapi import APIRouter, Path, Query, Request, Response, status
 from school_management_system_lite.core.dependencies.auth import (
     db_session_dep,
     require_system_admin,
+    require_system_admin_and_director,
 )
 from school_management_system_lite.core.dependencies.pagination import pagination_dep
 from school_management_system_lite.core.dependencies.redis import redis_client_dep
@@ -47,7 +48,7 @@ async def list_groups(
     request: Request,
     response: Response,
     db_session: db_session_dep,
-    _authenticated_user: require_system_admin,
+    _authenticated_user: require_system_admin_and_director,
     pagination: pagination_dep,
     filters: Annotated[schemas.GroupFilters, Query()],
     sort_by: GroupSortField = GroupSortField.CREATED_AT,

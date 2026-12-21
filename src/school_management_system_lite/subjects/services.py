@@ -5,7 +5,10 @@ import structlog
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from school_management_system_lite.subjects import schemas
+from school_management_system_lite.core.pagination.schemas import PaginatedResponse
+from school_management_system_lite.core.pagination.utils import calculate_has_more
+from school_management_system_lite.core.utils.enums import OrderBy
+from school_management_system_lite.subjects import repository, schemas
 from school_management_system_lite.subjects.exceptions import (
     SubjectAlreadyArchivedError,
     SubjectNotArchivedError,
@@ -14,6 +17,7 @@ from school_management_system_lite.subjects.exceptions import (
 )
 from school_management_system_lite.subjects.models import Subject
 from school_management_system_lite.subjects.repository import SubjectRepository
+from school_management_system_lite.subjects.utils.enums import SubjectSortField
 from school_management_system_lite.users.utils.helpers import (
     get_integrity_error_constraint_name,
 )
@@ -62,6 +66,33 @@ async def create_subject(
     )
 
     return new_subject
+
+
+async def list_subjects(
+    db_session: AsyncSession,
+    *,
+    skip: int,
+    limit: int,
+    filters: schemas.SubjectFilters,
+    sort_by: SubjectSortField,
+    order: OrderBy,
+) -> PaginatedResponse:
+    subjects, total = await repository.list_subjects(
+        db_session,
+        skip=skip,
+        limit=limit,
+        filters=filters,
+        sort_by=sort_by,
+        order=order,
+    )
+
+    return PaginatedResponse(
+        items=subjects,
+        total=total,
+        skip=skip,
+        limit=limit,
+        has_more=calculate_has_more(skip, limit, total),
+    )
 
 
 class SubjectService:
