@@ -285,7 +285,9 @@ async def reset_password(db_session: AsyncSession, payload: ResetPassword) -> No
 
     user.password_hash = await hash_password(payload.new_password)
 
-    await db_session.delete(user.password_reset)
+    await auth_password_reset_repository.delete_by_user_id(db_session, user_id)
+    await auth_session_repository.increment_access_token_version(db_session, user_id)
+
     await db_session.commit()
 
     send_email_in_background(
