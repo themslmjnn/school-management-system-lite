@@ -42,6 +42,8 @@ async def get_by_recipient_email(
 
     if order_by == OrderBy.DESC:
         stmt = stmt.order_by(Email.created_at.desc())
+    else:
+        stmt = stmt.order_by(Email.created_at.asc())
 
     result = await db_session.execute(stmt)
 
