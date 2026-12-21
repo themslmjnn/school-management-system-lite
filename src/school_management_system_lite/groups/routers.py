@@ -52,7 +52,7 @@ async def list_groups(
     sort_by: GroupSortField = GroupSortField.CREATED_AT,
     order: OrderBy = OrderBy.DESC,
 ):
-    return await GroupService.list_groups(
+    return await services.list_groups(
         db_session,
         skip=pagination.skip,
         limit=pagination.limit,

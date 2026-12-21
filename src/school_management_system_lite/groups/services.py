@@ -65,34 +65,34 @@ async def create_group(
     return new_group
 
 
+async def list_groups(
+    db_session: AsyncSession,
+    *,
+    skip: int,
+    limit: int,
+    filters: schemas.GroupFilters,
+    sort_by: GroupSortField,
+    order: OrderBy,
+) -> PaginatedResponse:
+    groups, total = await repository.list_groups(
+        db_session,
+        skip=skip,
+        limit=limit,
+        filters=filters,
+        sort_by=sort_by,
+        order=order,
+    )
+
+    return PaginatedResponse(
+        items=groups,
+        total=total,
+        skip=skip,
+        limit=limit,
+        has_more=calculate_has_more(skip, limit, total),
+    )
+
+
 class GroupService:
-    @staticmethod
-    async def list_groups(
-        db_session: AsyncSession,
-        *,
-        skip: int,
-        limit: int,
-        filters: schemas.GroupFilters,
-        sort_by: GroupSortField,
-        order: OrderBy,
-    ) -> PaginatedResponse:
-        groups, total = await repository.list_groups(
-            db_session,
-            skip=skip,
-            limit=limit,
-            filters=filters,
-            sort_by=sort_by,
-            order=order,
-        )
-
-        return PaginatedResponse(
-            items=groups,
-            total=total,
-            skip=skip,
-            limit=limit,
-            has_more=calculate_has_more(skip, limit, total),
-        )
-
     @staticmethod
     async def update_group(
         db_session: AsyncSession,
