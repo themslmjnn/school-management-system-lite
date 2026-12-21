@@ -25,12 +25,14 @@ from school_management_system_lite.users.utils.exceptions import (
 from tests.factories import make_user
 from tests.helpers import make_auth_header
 
-pytestmark = pytest.mark.usefixtures("test_redis_client")
+pytestmark = pytest.mark.usefixtures("test_redis_client", "limiter_on")
 
 NEW_EMAIL = "updated_email@gmail.com"
 OVERRIDE_EMAIL_SUBJECT = "Your email address has been updated"
 
 UNKNOWN_USER_ID = 999999
+
+RATE_LIMIT_PER_MINUTE = 7
 
 NON_ADMIN_ROLES = (UserRole.DIRECTOR, UserRole.TEACHER, UserRole.STUDENT)
 TARGETABLE_ROLES = (UserRole.DIRECTOR, UserRole.TEACHER, UserRole.STUDENT)
@@ -44,8 +46,16 @@ EXISTING_AND_TARGET_ROLE_PAIRS = [
     for existing_role, target_role in itertools.product(TARGETABLE_ROLES, repeat=2)
 ]
 
+INVALID_BODIES = [
+    pytest.param({"email": "not-an-email"}, "body -> email", id="invalid_email"),
+    pytest.param({}, "body -> email", id="missing_email"),
+    pytest.param(
+        {"email": NEW_EMAIL, "role": "teacher"}, "body -> role", id="extra_field"
+    ),
+]
 
-class TestSuccess:
+
+class TestSuccessFlow:
     async def test_update_email_as_system_admin_returns_204_and_saves_email(
         self,
         test_db_session: AsyncSession,
@@ -208,7 +218,7 @@ class TestAuth:
         assert response.json()["error_code"] == AccessDeniedError.error_code
 
 
-class TestDBConstraints:
+class TestDBConstraintsHandling:
     @pytest.mark.parametrize(
         ["existing_role", "target_role"], EXISTING_AND_TARGET_ROLE_PAIRS
     )
@@ -331,3 +341,93 @@ class TestPathValidation:
         assert response_body["error_code"] == "VALIDATION_ERROR"
         assert response_body["detail"] == "Request validation failed"
         assert response_body["errors"][0]["field"] == "path -> user_id"
+
+
+class TestBodyValidation:
+    @pytest.mark.parametrize(["request_body", "error_field"], INVALID_BODIES)
+    async def test_update_email_with_invalid_body_returns_422(
+        self,
+        test_db_session: AsyncSession,
+        integration_client: AsyncClient,
+        system_admin: User,
+        request_body: dict[str, str],
+        error_field: str,
+    ) -> None:
+        target_user = await make_user(test_db_session, role=UserRole.TEACHER)
+        admin_headers = await make_auth_header(test_db_session, system_admin)
+        original_email = target_user.email
+
+        response = await integration_client.patch(
+            f"/admin/users/{target_user.id}/email",
+            headers=admin_headers,
+            json=request_body,
+        )
+
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+
+        response_body = response.json()
+
+        assert response_body["error_code"] == "VALIDATION_ERROR"
+        assert response_body["errors"][0]["field"] == error_field
+
+        await test_db_session.refresh(target_user)
+
+        assert target_user.email == original_email
+
+
+class TestRateLimiting:
+    async def test_update_email_over_rate_limit_returns_429(
+        self,
+        test_db_session: AsyncSession,
+        integration_client: AsyncClient,
+        system_admin: User,
+    ) -> None:
+        target_user = await make_user(test_db_session, role=UserRole.TEACHER)
+        admin_headers = await make_auth_header(test_db_session, system_admin)
+
+        for _ in range(RATE_LIMIT_PER_MINUTE):
+            allowed_response = await integration_client.patch(
+                f"/admin/users/{target_user.id}/email",
+                headers=admin_headers,
+                json={"email": NEW_EMAIL},
+            )
+
+            assert allowed_response.status_code == status.HTTP_204_NO_CONTENT
+
+        limited_response = await integration_client.patch(
+            f"/admin/users/{target_user.id}/email",
+            headers=admin_headers,
+            json={"email": NEW_EMAIL},
+        )
+
+        assert limited_response.status_code == status.HTTP_429_TOO_MANY_REQUESTS
+        assert limited_response.json()["error_code"] == "RATE_LIMIT_EXCEEDED"
+        assert "Retry-After" in limited_response.headers
+
+    async def test_update_email_after_another_admin_hits_limit_returns_204(
+        self,
+        test_db_session: AsyncSession,
+        integration_client: AsyncClient,
+        system_admin: User,
+    ) -> None:
+        other_admin = await make_user(test_db_session, role=UserRole.SYSTEM_ADMIN)
+        target_user = await make_user(test_db_session, role=UserRole.TEACHER)
+        admin_headers = await make_auth_header(test_db_session, system_admin)
+        other_admin_headers = await make_auth_header(test_db_session, other_admin)
+
+        for _ in range(RATE_LIMIT_PER_MINUTE + 1):
+            exhausting_response = await integration_client.patch(
+                f"/admin/users/{target_user.id}/email",
+                headers=admin_headers,
+                json={"email": NEW_EMAIL},
+            )
+
+        assert exhausting_response.status_code == status.HTTP_429_TOO_MANY_REQUESTS
+
+        response = await integration_client.patch(
+            f"/admin/users/{target_user.id}/email",
+            headers=other_admin_headers,
+            json={"email": NEW_EMAIL},
+        )
+
+        assert response.status_code == status.HTTP_204_NO_CONTENT

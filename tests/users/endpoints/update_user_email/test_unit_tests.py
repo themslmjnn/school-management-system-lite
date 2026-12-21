@@ -1,5 +1,6 @@
 import itertools
 from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from unittest.mock import AsyncMock
 
@@ -8,14 +9,27 @@ from redis.asyncio import Redis
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from school_management_system_lite.auth.models.password_reset import (
+    UserPasswordReset,
+)
+from school_management_system_lite.auth.repositories import (
+    activation as auth_activation_repository,
+)
+from school_management_system_lite.auth.repositories import (
+    password_reset as auth_password_reset_repository,
+)
 from school_management_system_lite.auth.repositories import (
     session as auth_session_repository,
 )
 from school_management_system_lite.core.redis.cache_keys import UsersCacheKeys
+from school_management_system_lite.core.security import generate_token
 from school_management_system_lite.core.utils.enums import OrderBy
 from school_management_system_lite.emails import repository as email_repository
 from school_management_system_lite.emails.utils.enums import EmailStatus, EmailType
 from school_management_system_lite.users.models.user import User
+from school_management_system_lite.users.repositories import (
+    email_change as user_email_change_repository,
+)
 from school_management_system_lite.users.schemas.system_admin import (
     UpdateUserEmailAdmin,
 )
@@ -27,7 +41,7 @@ from school_management_system_lite.users.utils.exceptions import (
     EmailAlreadyTakenError,
     UserNotFoundError,
 )
-from tests.factories import make_user
+from tests.factories import make_email_change, make_user
 
 NEW_EMAIL = "updated_email@gmail.com"
 OVERRIDE_EMAIL_SUBJECT = "Your email address has been updated"
@@ -63,6 +77,37 @@ def _unchanged_fields(user: User) -> dict[str, Any]:
     }
 
 
+async def _make_user_with_pending_rows(test_db_session: AsyncSession) -> User:
+    user = await make_user(
+        test_db_session,
+        role=UserRole.TEACHER,
+        status=UserStatus.PENDING_ACTIVATION,
+    )
+    await make_email_change(test_db_session, user)
+
+    _, password_reset_token_hash = generate_token()
+    test_db_session.add(
+        UserPasswordReset(
+            user_id=user.id,
+            password_reset_token_hash=password_reset_token_hash,
+            password_reset_token_expires_at=datetime.now(UTC) + timedelta(minutes=15),
+        )
+    )
+    await test_db_session.flush()
+
+    return user
+
+
+async def _get_pending_rows(
+    test_db_session: AsyncSession, user_id: int
+) -> tuple[object, ...]:
+    return (
+        await user_email_change_repository.get_by_user_id(test_db_session, user_id),
+        await auth_activation_repository.get_by_user_id(test_db_session, user_id),
+        await auth_password_reset_repository.get_by_user_id(test_db_session, user_id),
+    )
+
+
 @pytest.fixture
 def update_email(test_db_session: AsyncSession, system_admin: User) -> UpdateEmail:
     system_admin_id = system_admin.id
@@ -77,15 +122,15 @@ def update_email(test_db_session: AsyncSession, system_admin: User) -> UpdateEma
         await user_service_admin.update_user_email(
             test_db_session,
             redis_client,
-            actor_id,
-            user_id,
-            UpdateUserEmailAdmin(email=new_email),
+            actor_id=actor_id,
+            user_id=user_id,
+            payload=UpdateUserEmailAdmin(email=new_email),
         )
 
     return _update_email
 
 
-class TestSuccess:
+class TestSuccessFlow:
     @pytest.mark.parametrize(
         "target_role",
         TARGETABLE_ROLES,
@@ -153,7 +198,7 @@ class TestSuccess:
         update_email: UpdateEmail,
         mock_users_delete_cache_admin: AsyncMock,
     ) -> None:
-        target_user = await make_user(test_db_session, role=UserRole.TEACHER)
+        target_user = await _make_user_with_pending_rows(test_db_session)
         user_session = await auth_session_repository.get_by_user_id(
             test_db_session, target_user.id
         )
@@ -168,6 +213,7 @@ class TestSuccess:
         queued_emails = await email_repository.get_by_recipient_email(
             test_db_session, original_email, order_by=OrderBy.DESC
         )
+        pending_rows = await _get_pending_rows(test_db_session, target_user.id)
 
         await test_db_session.refresh(target_user)
         await test_db_session.refresh(user_session)
@@ -175,6 +221,7 @@ class TestSuccess:
         assert target_user.email == original_email
         assert user_session.access_token_version == original_token_version
         assert len(queued_emails) == 0
+        assert all(pending_rows)
 
         mock_users_delete_cache_admin.assert_not_awaited()
 
@@ -209,6 +256,35 @@ class TestEmailRows:
         assert queued_email.status == EmailStatus.PENDING
         assert queued_email.triggered_by == system_admin.id
         assert NEW_EMAIL in queued_email.html_body
+
+
+class TestPendingRows:
+    async def test_update_email_for_user_with_pending_rows_deletes_them(
+        self,
+        test_db_session: AsyncSession,
+        update_email: UpdateEmail,
+    ) -> None:
+        target_user = await _make_user_with_pending_rows(test_db_session)
+
+        await update_email(target_user.id)
+
+        pending_rows = await _get_pending_rows(test_db_session, target_user.id)
+
+        assert pending_rows == (None, None, None)
+
+    async def test_update_email_for_target_user_keeps_other_users_pending_rows(
+        self,
+        test_db_session: AsyncSession,
+        update_email: UpdateEmail,
+    ) -> None:
+        target_user = await _make_user_with_pending_rows(test_db_session)
+        other_user = await _make_user_with_pending_rows(test_db_session)
+
+        await update_email(target_user.id)
+
+        other_pending_rows = await _get_pending_rows(test_db_session, other_user.id)
+
+        assert all(other_pending_rows)
 
 
 class TestSessionInvalidation:
@@ -279,7 +355,7 @@ class TestCacheHandling:
         }
 
 
-class TestDBConstraints:
+class TestDBConstraintsHandling:
     @pytest.mark.parametrize(
         ["existing_role", "target_role"], EXISTING_AND_TARGET_ROLE_PAIRS
     )
@@ -353,6 +429,23 @@ class TestFailureHandling:
         assert user_session.access_token_version == original_token_version
 
         mock_users_delete_cache_admin.assert_not_awaited()
+
+    async def test_update_email_with_failed_commit_keeps_pending_rows(
+        self,
+        test_db_session: AsyncSession,
+        update_email: UpdateEmail,
+    ) -> None:
+        target_user = await _make_user_with_pending_rows(test_db_session)
+        target_user_id = target_user.id
+
+        await test_db_session.commit()
+
+        with pytest.raises(IntegrityError, match="fk_emails_triggered_by_users"):
+            await update_email(target_user_id, actor_id=UNKNOWN_USER_ID)
+
+        pending_rows = await _get_pending_rows(test_db_session, target_user_id)
+
+        assert all(pending_rows)
 
 
 class TestEligibleUsers:
