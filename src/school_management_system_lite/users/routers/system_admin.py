@@ -105,7 +105,12 @@ async def list_students(
     order: OrderBy = OrderBy.DESC,
 ):
     return await user_admin_service.list_students(
-        db_session, pagination.skip, pagination.limit, filters, sort_by, order
+        db_session,
+        skip=pagination.skip,
+        limit=pagination.limit,
+        filters=filters,
+        sort_by=sort_by,
+        order=order,
     )
 
 
@@ -143,9 +148,9 @@ async def update_user_identity(
     return await user_admin_service.update_user_identity(
         db_session,
         redis_client,
-        authenticated_user.user_id,
-        user_id,
-        payload,
+        actor_id=authenticated_user.user_id,
+        user_id=user_id,
+        payload=payload,
     )
 
 
@@ -164,7 +169,11 @@ async def update_user_email(
     payload: user_admin_schemas.UpdateUserEmailAdmin,
 ):
     return await user_admin_service.update_user_email(
-        db_session, redis_client, authenticated_user.user_id, user_id, payload
+        db_session,
+        redis_client,
+        actor_id=authenticated_user.user_id,
+        user_id=user_id,
+        payload=payload,
     )
 
 
@@ -181,7 +190,10 @@ async def deactivate_user_account(
     user_id: Annotated[int, Path(ge=1, le=2147483647)],
 ):
     await user_admin_service.deactivate_user_account(
-        db_session, redis_client, authenticated_user.user_id, user_id
+        db_session,
+        redis_client,
+        actor_id=authenticated_user.user_id,
+        user_id=user_id,
     )
 
 
@@ -198,5 +210,8 @@ async def reactivate_user_account(
     user_id: Annotated[int, Path(ge=1, le=2147483647)],
 ):
     await user_admin_service.reactivate_user_account(
-        db_session, redis_client, authenticated_user.user_id, user_id
+        db_session,
+        redis_client,
+        actor_id=authenticated_user.user_id,
+        user_id=user_id,
     )

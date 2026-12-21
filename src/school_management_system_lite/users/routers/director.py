@@ -36,7 +36,12 @@ async def list_teachers(
     order: OrderBy = OrderBy.DESC,
 ):
     return await user_director_service.list_teachers(
-        db_session, pagination.skip, pagination.limit, filters, sort_by, order
+        db_session,
+        skip=pagination.skip,
+        limit=pagination.limit,
+        filters=filters,
+        sort_by=sort_by,
+        order=order,
     )
 
 
@@ -57,5 +62,10 @@ async def list_students(
     order: OrderBy = OrderBy.DESC,
 ):
     return await user_director_service.list_students(
-        db_session, pagination.skip, pagination.limit, filters, sort_by, order
+        db_session,
+        skip=pagination.skip,
+        limit=pagination.limit,
+        filters=filters,
+        sort_by=sort_by,
+        order=order,
     )

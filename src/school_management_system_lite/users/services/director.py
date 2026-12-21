@@ -18,6 +18,7 @@ from school_management_system_lite.users.utils.enums import UserSortField
 
 async def list_teachers(
     db_session: AsyncSession,
+    *,
     skip: int,
     limit: int,
     filters: user_schemas_director.UserFiltersDirector,
@@ -45,6 +46,7 @@ async def list_teachers(
 
 async def list_students(
     db_session: AsyncSession,
+    *,
     skip: int,
     limit: int,
     filters: user_schemas_director.UserFiltersDirector,

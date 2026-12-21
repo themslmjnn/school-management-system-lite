@@ -201,6 +201,7 @@ async def get_staff_member(
 
 async def list_students(
     db_session: AsyncSession,
+    *,
     skip: int,
     limit: int,
     filters: user_admin_schemas.UserFiltersAdmin,
@@ -253,6 +254,7 @@ async def get_student(
 async def update_user_identity(
     db_session: AsyncSession,
     redis_client: Redis | None,
+    *,
     actor_id: int,
     user_id: int,
     payload: user_admin_schemas.UpdateUserIdentityAdmin,
@@ -322,6 +324,7 @@ async def update_user_identity(
 async def update_user_email(
     db_session: AsyncSession,
     redis_client: Redis | None,
+    *,
     actor_id: int,
     user_id: int,
     payload: user_admin_schemas.UpdateUserEmailAdmin,
@@ -399,6 +402,7 @@ async def update_user_email(
 async def deactivate_user_account(
     db_session: AsyncSession,
     redis_client: Redis | None,
+    *,
     actor_id: int,
     user_id: int,
 ) -> None:
@@ -462,6 +466,7 @@ async def deactivate_user_account(
 async def reactivate_user_account(
     db_session: AsyncSession,
     redis_client: Redis | None,
+    *,
     actor_id: int,
     user_id: int,
 ) -> None:
