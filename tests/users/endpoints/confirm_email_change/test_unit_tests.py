@@ -10,6 +10,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.auth.repositories import (
+    activation as auth_activation_repository,
+)
+from school_management_system_lite.auth.repositories import (
+    password_reset as auth_password_reset_repository,
+)
+from school_management_system_lite.auth.repositories import (
     session as auth_session_repository,
 )
 from school_management_system_lite.core.email import service as email_service
@@ -24,7 +30,12 @@ from school_management_system_lite.users.schemas import shared as user_schemas_s
 from school_management_system_lite.users.services import shared as user_service_shared
 from school_management_system_lite.users.utils import exceptions as user_exceptions
 from school_management_system_lite.users.utils.enums import UserRole, UserStatus
-from tests.factories import make_email_change, make_user
+from tests.factories import (
+    make_activation,
+    make_email_change,
+    make_password_reset,
+    make_user,
+)
 
 pytestmark = pytest.mark.usefixtures(
     "mock_users_delete_cache_shared", "mock_send_email_changed_notification"
@@ -55,6 +66,8 @@ class _UserState:
     pending_new_email: str | None
     pending_token_hash: str | None
     pending_expires_at: datetime | None
+    has_password_reset: bool
+    has_activation: bool
 
 
 async def _read_state(test_db_session: AsyncSession, user_id: int) -> _UserState:
@@ -65,6 +78,12 @@ async def _read_state(test_db_session: AsyncSession, user_id: int) -> _UserState
         test_db_session, user_id
     )
     email_change = await user_email_change_repository.get_by_user_id(
+        test_db_session, user_id
+    )
+    password_reset = await auth_password_reset_repository.get_by_user_id(
+        test_db_session, user_id
+    )
+    activation = await auth_activation_repository.get_by_user_id(
         test_db_session, user_id
     )
 
@@ -84,6 +103,8 @@ async def _read_state(test_db_session: AsyncSession, user_id: int) -> _UserState
         pending_expires_at=(
             email_change.email_change_token_expires_at if email_change else None
         ),
+        has_password_reset=password_reset is not None,
+        has_activation=activation is not None,
     )
 
 
@@ -109,7 +130,7 @@ def _assert_no_side_effects(
     mock_notification.assert_not_called()
 
 
-class TestSuccess:
+class TestSuccessFlow:
     @pytest.mark.parametrize(
         "user_status",
         CONFIRMABLE_STATUSES,
@@ -181,6 +202,8 @@ class TestSuccess:
         _, raw_token = await make_email_change(test_db_session, student)
 
         await make_email_change(test_db_session, teacher)
+        await make_password_reset(test_db_session, student)
+        await make_password_reset(test_db_session, teacher)
         await test_db_session.commit()
 
         other_state_before = await _read_state(test_db_session, other_user_id)
@@ -190,10 +213,41 @@ class TestSuccess:
         other_state = await _read_state(test_db_session, other_user_id)
         state = await _read_state(test_db_session, user_id)
 
-        state = await _read_state(test_db_session, user_id)
-
         assert other_state == other_state_before
         assert state.pending_new_email is None
+        assert not state.has_password_reset
+
+    async def test_confirm_email_change_valid_token_deletes_pending_password_reset(
+        self, test_db_session: AsyncSession, student: User
+    ) -> None:
+        user_id = student.id
+
+        _, raw_token = await make_email_change(test_db_session, student)
+
+        await make_password_reset(test_db_session, student)
+        await test_db_session.commit()
+
+        await _confirm(test_db_session, raw_token)
+
+        state = await _read_state(test_db_session, user_id)
+
+        assert not state.has_password_reset
+
+    async def test_confirm_email_change_valid_token_deletes_pending_activation(
+        self, test_db_session: AsyncSession, student: User
+    ) -> None:
+        user_id = student.id
+
+        _, raw_token = await make_email_change(test_db_session, student)
+
+        await make_activation(test_db_session, student)
+        await test_db_session.commit()
+
+        await _confirm(test_db_session, raw_token)
+
+        state = await _read_state(test_db_session, user_id)
+
+        assert not state.has_activation
 
 
 class TestSideEffects:
@@ -246,7 +300,7 @@ class TestSideEffects:
         )
 
 
-class TestDBConstraints:
+class TestDBConstraintsHandling:
     @pytest.mark.parametrize(
         ("owner_role", "requester_role"),
         ROLE_PAIRS,
@@ -272,6 +326,8 @@ class TestDBConstraints:
             test_db_session, requester, new_email=taken_email
         )
 
+        await make_password_reset(test_db_session, requester)
+        await make_activation(test_db_session, requester)
         await test_db_session.commit()
 
         state_before = await _read_state(test_db_session, requester_id)
@@ -301,6 +357,8 @@ class TestFailureHandling:
 
         _, raw_token = await make_email_change(test_db_session, student)
 
+        await make_password_reset(test_db_session, student)
+        await make_activation(test_db_session, student)
         await test_db_session.commit()
 
         state_before = await _read_state(test_db_session, user_id)

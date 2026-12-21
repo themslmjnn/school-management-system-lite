@@ -13,6 +13,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.auth.repositories import (
+    activation as auth_activation_repository,
+)
+from school_management_system_lite.auth.repositories import (
+    password_reset as auth_password_reset_repository,
+)
+from school_management_system_lite.auth.repositories import (
     session as auth_session_repository,
 )
 from school_management_system_lite.auth.utils import exceptions as auth_exceptions
@@ -28,7 +34,12 @@ from school_management_system_lite.users.repositories import (
 from school_management_system_lite.users.services import shared as user_service_shared
 from school_management_system_lite.users.utils import exceptions as user_exceptions
 from school_management_system_lite.users.utils.enums import UserRole, UserStatus
-from tests.factories import make_email_change, make_user
+from tests.factories import (
+    make_activation,
+    make_email_change,
+    make_password_reset,
+    make_user,
+)
 from tests.helpers import make_auth_header
 
 CONFIRM_URL = "/users/me/email-confirmation"
@@ -62,11 +73,8 @@ class _UserState:
     pending_new_email: str | None
     pending_token_hash: str | None
     pending_expires_at: datetime | None
-
-
-@pytest.fixture(autouse=True)
-def mock_send_email(mocker: MockerFixture) -> AsyncMock:
-    return mocker.patch(SEND_EMAIL_PATH, autospec=True)
+    has_password_reset: bool
+    has_activation: bool
 
 
 async def _read_state(test_db_session: AsyncSession, user_id: int) -> _UserState:
@@ -77,6 +85,12 @@ async def _read_state(test_db_session: AsyncSession, user_id: int) -> _UserState
         test_db_session, user_id
     )
     email_change = await user_email_change_repository.get_by_user_id(
+        test_db_session, user_id
+    )
+    password_reset = await auth_password_reset_repository.get_by_user_id(
+        test_db_session, user_id
+    )
+    activation = await auth_activation_repository.get_by_user_id(
         test_db_session, user_id
     )
 
@@ -94,7 +108,14 @@ async def _read_state(test_db_session: AsyncSession, user_id: int) -> _UserState
         pending_expires_at=(
             email_change.email_change_token_expires_at if email_change else None
         ),
+        has_password_reset=password_reset is not None,
+        has_activation=activation is not None,
     )
+
+
+@pytest.fixture(autouse=True)
+def mock_send_email(mocker: MockerFixture) -> AsyncMock:
+    return mocker.patch(SEND_EMAIL_PATH, autospec=True)
 
 
 async def _create_pending_change(
@@ -128,7 +149,7 @@ async def _wait_for_background_emails() -> None:
         await asyncio.gather(*pending_tasks)
 
 
-class TestSuccess:
+class TestSuccessFlow:
     @pytest.mark.parametrize(
         "role", ALL_ROLES, ids=[role.name.lower() for role in ALL_ROLES]
     )
@@ -196,6 +217,26 @@ class TestSuccess:
             == auth_exceptions.InvalidAccessTokenError.error_code
         )
 
+    async def test_confirm_email_change_success_removes_pending_password_reset_and_activation(
+        self,
+        integration_client: AsyncClient,
+        test_db_session: AsyncSession,
+        student: User,
+    ) -> None:
+        user_id = student.id
+
+        await make_password_reset(test_db_session, student)
+        await make_activation(test_db_session, student)
+        raw_token = await _create_pending_change(test_db_session, student)
+
+        response = await _confirm_token(integration_client, raw_token)
+
+        state = await _read_state(test_db_session, user_id)
+
+        assert response.status_code == status.HTTP_204_NO_CONTENT
+        assert not state.has_password_reset
+        assert not state.has_activation
+
 
 class TestSideEffects:
     async def test_confirm_email_change_with_redis_removes_admin_and_self_cache(
@@ -204,6 +245,7 @@ class TestSideEffects:
         test_db_session: AsyncSession,
         test_redis_client: Redis,
         student: User,
+        teacher: User,
     ) -> None:
         user_id = student.id
         cache_keys = user_service_shared.UsersCacheKeys
@@ -212,7 +254,7 @@ class TestSideEffects:
             cache_keys.staff_detailed_response_key_admin(user_id),
             cache_keys.detailed_response_key_self(user_id),
         ]
-        kept_key = cache_keys.detailed_response_key_staff(user_id)
+        kept_key = cache_keys.detailed_response_key_self(teacher.id)
 
         for cache_key in [*removed_keys, kept_key]:
             await test_redis_client.set(cache_key, "{}")
@@ -290,7 +332,7 @@ class TestSideEffects:
         assert state.email == NEW_EMAIL
 
 
-class TestDBConstraints:
+class TestDBConstraintsHandling:
     async def test_confirm_email_change_email_taken_returns_409_and_keeps_request(
         self,
         integration_client: AsyncClient,
@@ -300,6 +342,9 @@ class TestDBConstraints:
     ) -> None:
         user_id = student.id
         taken_email = teacher.email
+
+        await make_password_reset(test_db_session, student)
+        await make_activation(test_db_session, student)
         raw_token = await _create_pending_change(
             test_db_session, student, new_email=taken_email
         )
@@ -327,6 +372,9 @@ class TestFailureHandling:
         student: User,
     ) -> None:
         user_id = student.id
+
+        await make_password_reset(test_db_session, student)
+        await make_activation(test_db_session, student)
         raw_token = await _create_pending_change(test_db_session, student)
 
         state_before = await _read_state(test_db_session, user_id)
