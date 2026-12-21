@@ -29,7 +29,7 @@ async def _use_up_rate_limit(client: AsyncClient, headers: dict[str, str]) -> li
     ]
 
 
-class TestSuccess:
+class TestSuccessFlow:
     @pytest.mark.parametrize(
         "role",
         ALL_ROLES,
@@ -128,7 +128,7 @@ class TestAuth:
         )
 
 
-class TestRateLimit:
+class TestRateLimiting:
     async def test_get_my_profile_eleventh_request_within_minute_returns_429(
         self,
         test_db_session: AsyncSession,

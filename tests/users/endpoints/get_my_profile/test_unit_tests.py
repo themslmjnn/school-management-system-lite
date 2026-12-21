@@ -31,7 +31,7 @@ def redis_stand_in() -> AsyncMock:
     return AsyncMock(spec=Redis)
 
 
-class TestSuccess:
+class TestSuccessFlow:
     @pytest.mark.parametrize(
         "role",
         ALL_ROLES,
@@ -117,6 +117,24 @@ class TestCaching:
         assert response == user_schemas_shared.UserSelfResponseDetailed.model_validate(
             cached_payload
         )
+
+    async def test_get_my_profile_after_another_user_is_cached_returns_own_profile(
+        self,
+        test_db_session: AsyncSession,
+        test_redis_client: Redis,
+        teacher: User,
+        director: User,
+    ) -> None:
+        await user_service_shared.get_my_profile(
+            test_db_session, test_redis_client, teacher.id
+        )
+
+        response = await user_service_shared.get_my_profile(
+            test_db_session, test_redis_client, director.id
+        )
+
+        assert response.email == director.email
+        assert response.phone_number == director.phone_number
 
 
 class TestFailureHandling:
