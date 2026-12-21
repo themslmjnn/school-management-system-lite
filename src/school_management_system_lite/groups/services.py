@@ -168,27 +168,26 @@ async def archive_group(
     )
 
 
-class GroupService:
-    @staticmethod
-    async def restore_group(
-        db_session: AsyncSession,
-        actor_id: int,
-        group_id: int,
-    ) -> None:
-        group = await repository.GroupRepository.get_by_id(db_session, group_id)
-        if group is None:
-            raise GroupNotFound()
+async def restore_group(
+    db_session: AsyncSession,
+    *,
+    actor_id: int,
+    group_id: int,
+) -> None:
+    group = await repository.GroupRepository.get_by_id(db_session, group_id)
+    if group is None:
+        raise GroupNotFound()
 
-        if not group.is_archived:
-            raise GroupNotArchivedError()
+    if not group.is_archived:
+        raise GroupNotArchivedError()
 
-        group.is_archived = False
-        group.archived_at = None
+    group.is_archived = False
+    group.archived_at = None
 
-        await db_session.commit()
+    await db_session.commit()
 
-        logger.info(
-            "group_restored",
-            group_id=group_id,
-            actor_id=actor_id,
-        )
+    logger.info(
+        "group_restored",
+        group_id=group_id,
+        actor_id=actor_id,
+    )

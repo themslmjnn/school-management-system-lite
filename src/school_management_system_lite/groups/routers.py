@@ -102,9 +102,14 @@ async def archive_group(
 @router.patch(
     "/admin/groups/{group_id}/restore", status_code=status.HTTP_204_NO_CONTENT
 )
+@limiter.limit("5/minute", key_func=get_user_identifier)
 async def restore_group(
+    request: Request,
+    response: Response,
     db_session: db_session_dep,
     authenticated_user: require_system_admin,
     group_id: Annotated[int, Path(ge=1, le=2147483647)],
 ):
-    await GroupService.restore_group(db_session, authenticated_user.user_id, group_id)
+    await services.restore_group(
+        db_session, actor_id=authenticated_user.user_id, group_id=group_id
+    )
