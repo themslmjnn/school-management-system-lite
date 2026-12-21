@@ -22,3 +22,9 @@ class GroupsCacheKeys:
     @staticmethod
     def detailed_response_key_admin(group_id: int) -> str:
         return f"admin:groups:{group_id}:response:detailed"
+
+
+class SubjectsCacheKeys:
+    @staticmethod
+    def detailed_response_key_admin(subject_id: int) -> str:
+        return f"admin:subjects:{subject_id}:response:detailed"
