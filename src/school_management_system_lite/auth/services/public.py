@@ -196,7 +196,9 @@ async def activate_account(
 async def forgot_password(
     db_session: AsyncSession, payload: ForgotPassword, settings: Settings
 ) -> None:
-    user = await user_base_repository.get_by_email(db_session, payload.email)
+    user = await user_base_repository.get_by_email(
+        db_session, email=normalize_email(payload.email)
+    )
     if user is None:
         logger.warning(
             "password_reset_request_failed",
