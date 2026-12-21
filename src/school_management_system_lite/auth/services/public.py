@@ -28,7 +28,6 @@ from school_management_system_lite.auth.utils.helpers import (
 )
 from school_management_system_lite.auth.utils.security import (
     hash_password,
-    sha256,
     verify_password,
 )
 from school_management_system_lite.core.config import Settings
@@ -44,7 +43,7 @@ from school_management_system_lite.core.email.templates.password_changed_notific
 )
 from school_management_system_lite.core.redis.cache_keys import UsersCacheKeys
 from school_management_system_lite.core.redis.wrappers import delete_cache
-from school_management_system_lite.core.security import generate_token
+from school_management_system_lite.core.security import generate_token, sha256
 from school_management_system_lite.emails.models import Email
 from school_management_system_lite.emails.utils.enums import EmailType
 from school_management_system_lite.users.repositories import (
@@ -107,10 +106,13 @@ async def login(
     user_session.ip_address = ip_address
     user_session.user_agent = normalize_user_agent(user_agent)
 
+    user_role = user.role
+    session_id = user_session.id
+
     access_token = auth_tokens.create_access_token(
         user_id=user_id,
-        role=user.role,
-        session_id=user_session.id,
+        role=user_role,
+        session_id=session_id,
         access_token_version=user_session.access_token_version,
         settings=settings,
     )
@@ -120,8 +122,8 @@ async def login(
     logger.info(
         "user_logged_in",
         user_id=user_id,
-        role=user.role,
-        session_id=user_session.id,
+        role=user_role,
+        session_id=session_id,
     )
 
     return LoginResponse(access_token=access_token, token_type="bearer")

@@ -1,4 +1,3 @@
-import hashlib
 import secrets
 
 import bcrypt
@@ -9,10 +8,6 @@ from school_management_system_lite.auth.utils.constants import PASSWORD_MAX_BYTE
 _DUMMY_HASH = bcrypt.hashpw(
     secrets.token_urlsafe(16).encode(), bcrypt.gensalt()
 ).decode()
-
-
-def sha256(value: str) -> str:
-    return hashlib.sha256(value.encode()).hexdigest()
 
 
 def _hash_password_sync(password: str) -> str:
