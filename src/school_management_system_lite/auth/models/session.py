@@ -1,6 +1,4 @@
-from datetime import datetime
-
-from sqlalchemy import DateTime, ForeignKey, String
+from sqlalchemy import ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from school_management_system_lite.auth.utils.constants import USER_AGENT_MAX_LENGTH
@@ -21,8 +19,4 @@ class UserSession(Base):
     ip_address: Mapped[str | None] = mapped_column(String(45), nullable=True)
     user_agent: Mapped[str | None] = mapped_column(
         String(USER_AGENT_MAX_LENGTH), nullable=True
-    )
-
-    last_active_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
     )
