@@ -60,6 +60,9 @@ async def authenticate_user(
     if user is None:
         raise auth_exceptions.InvalidAccessTokenError()
 
+    if user_session.user_id != user_id:
+        raise auth_exceptions.InvalidAccessTokenError()
+
     if user_session.access_token_version != access_token_version:
         raise auth_exceptions.InvalidAccessTokenError()
 
