@@ -9,6 +9,7 @@ from school_management_system_lite.core.dependencies.auth import (
 )
 from school_management_system_lite.core.dependencies.database import db_session_dep
 from school_management_system_lite.core.dependencies.pagination import pagination_dep
+from school_management_system_lite.core.dependencies.redis import redis_client_dep
 from school_management_system_lite.core.limiter import get_user_identifier, limiter
 from school_management_system_lite.core.pagination.schemas import PaginatedResponse
 from school_management_system_lite.core.utils.enums import OrderBy
@@ -39,7 +40,7 @@ async def create_subject(
 
 
 @router.get(
-    "/groups",
+    "/subjects",
     response_model=PaginatedResponse[schemas.SubjectResponseBase],
     status_code=status.HTTP_200_OK,
 )
@@ -62,6 +63,20 @@ async def list_subjects(
         sort_by=sort_by,
         order=order,
     )
+
+
+@router.get(
+    "/admin/subjects/{subject_id}",
+    response_model=schemas.SubjectResponseAdminDetailed,
+    status_code=status.HTTP_200_OK,
+)
+async def get_subject(
+    db_session: db_session_dep,
+    redis_client: redis_client_dep,
+    _authenticated_user: require_system_admin,
+    subject_id: Annotated[int, Path(ge=1, le=2147483647)],
+):
+    return await services.get_subject(db_session, redis_client, subject_id)
 
 
 @router.patch(
