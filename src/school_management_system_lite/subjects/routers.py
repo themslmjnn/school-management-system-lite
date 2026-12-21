@@ -86,12 +86,21 @@ async def get_subject(
     "/admin/subjects/{subject_id}",
     status_code=status.HTTP_204_NO_CONTENT,
 )
+@limiter.limit("7/minute", key_func=get_user_identifier)
 async def update_subject(
+    request: Request,
+    response: Response,
     db_session: db_session_dep,
+    authenticated_user: require_system_admin,
     subject_id: Annotated[int, Path(ge=1)],
-    payload: UpdateSubject,
+    payload: schemas.UpdateSubjectAdmin,
 ):
-    return await SubjectService.update_subject(db_session, subject_id, payload)
+    return await services.update_subject(
+        db_session,
+        actor_id=authenticated_user.user_id,
+        subject_id=subject_id,
+        payload=payload,
+    )
 
 
 @router.patch("/{subject_id}/archive", status_code=status.HTTP_204_NO_CONTENT)
