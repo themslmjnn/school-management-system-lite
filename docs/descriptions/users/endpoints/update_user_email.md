@@ -17,7 +17,7 @@
 
 ## What it does
 
-Lets a **system admin** replace a user's email address directly, without any confirmation from the user. The user's current login stops working immediately, and a notification is sent to the **old** email address saying that an administrator changed the address. The notification contains the new address.
+Lets a **system admin** replace a user's email address directly, without any confirmation from the user. The user's current login stops working immediately, any pending links are cancelled, and a notification is sent to the **old** email address saying that an administrator changed the address. The notification contains the new address.
 
 This is the admin override. A user changing their own email goes through a separate flow, with a confirmation link.
 
@@ -35,8 +35,8 @@ The admin sends one field, the new email address. It is required.
 
 The system checks and cleans the value before saving anything:
 
+- It can be at most 50 characters long, counting any surrounding spaces.
 - Surrounding spaces are removed, and the address is converted to lowercase.
-- It can be at most 50 characters long.
 - It must contain exactly one "@" and use English characters only.
 - Before the "@", only English letters, digits, "_", "." and "-" are allowed. A dot or hyphen can't be first, last, or repeated next to another one.
 - After the "@", a domain such as "school.edu" is required.
@@ -47,14 +47,15 @@ Any other field in the request is refused.
 
 1. The new address is compared with the current one. If they are the same, the request ends here (see "When nothing changes").
 2. The new address is saved, and the user's current login is invalidated. They must log in again.
-3. A notification email is placed in the email queue, addressed to the user's old address.
-4. The saved (cached) profile views of this user are cleared, so the next time they are requested they show the new address. If the cache is unavailable, the update still works.
+3. The user's pending email change request, password reset link, and activation link are cancelled.
+4. A notification email is placed in the email queue, addressed to the user's old address.
+5. The saved (cached) profile views of this user are cleared, so the next time they are requested they show the new address. If the cache is unavailable, the update still works.
 
-Steps 2 and 3 happen together with saving the address. If saving fails, nothing is changed and no email is queued. A successful update returns no content.
+Steps 2 to 4 happen together. If saving fails, nothing is changed, no links are cancelled, and no email is queued. A successful update returns no content.
 
 ## When nothing changes
 
-If the admin sends the user's current address (in any letter case), the request still succeeds. In that case nothing is saved, the login is not invalidated, no cache is cleared, and no email is queued.
+If the admin sends the user's current address (in any letter case), the request still succeeds. In that case nothing is saved, the login is not invalidated, no links are cancelled, no cache is cleared, and no email is queued.
 
 ## Email delivery
 
@@ -68,12 +69,13 @@ The notification goes through the normal email queue. It is sent in the backgrou
 | Situation | Result |
 |---|---|
 | Not logged in, or the login has expired or is invalid | Refused (access denied) |
+| The admin's own account has been deactivated | Refused (access denied) |
 | Logged in, but not as a system admin | Refused (not allowed) |
 | The user doesn't exist, or is a system admin | Refused (user not found) |
 | The new email already belongs to another user | Refused (email already taken) |
 | The email is badly formatted or too long, or an unknown field is sent | Refused, with a message saying which field is wrong |
 | The user ID in the address is not a whole number from 1 to 2147483647 | Refused, with a message about the ID |
-| The admin has sent too many requests too quickly (more than 7 in one minute, including requests that fail) | Refused, and they must wait before trying again |
+| The admin has sent too many requests too quickly (more than 7 in one minute) | Refused, and they must wait before trying again |
 | An unexpected system problem | A general error. Nothing is saved, and no technical details are shown |
 
 In every refused case, nothing is changed and no email is queued.
@@ -81,15 +83,16 @@ In every refused case, nothing is changed and no email is queued.
 ## Rules to be aware of
 
 - Emails must be unique across all users, whatever their role or status, including system admins and accounts still pending activation.
-- Each admin is limited to 7 requests per minute. Every request counts, including ones that end in an error.
-- The user's login is invalidated even if they are not currently logged in. Nothing else about their account changes.
+- Each admin is limited to 7 requests per minute. Successful requests count, including those that change nothing, and so do "user not found" and "email already taken". Requests refused because of login, role, or invalid input don't count.
+- The user's login is invalidated even if they are not currently logged in.
+- Changes to the same user are processed one at a time. If two admins send different addresses at the same moment, the second one is applied after the first, and its notification goes to the address the first one set.
 
 ## Limitations and trade-offs
 
-- **Pending links are not cancelled.** An email change the user requested earlier, a password reset link, and an activation link are not cancelled by the override. Anything already sent to the old address stays valid until it expires. In particular, a user who confirms an earlier email change request afterwards replaces the admin's address. This was a deliberate decision.
-- **Users pending activation.** Their activation link was sent to the old address. The override doesn't send a new one. The admin can use "resend activation email" afterwards.
+- **Users pending activation.** Their activation link is cancelled and no new one is sent automatically. They can't activate until an admin uses "resend activation email". This is intended.
+- **Cancelled links are not replaced.** A user who was resetting their password, or changing their own email, has to start again.
+- **Cached profile.** If clearing the cache fails, the old address may still be shown until the cached copy expires.
 - **No dedicated history.** The system logs that an admin changed a user's email, but the log doesn't store the old and new addresses. The queued notification (old address as recipient, new address in the body) is the only record.
-- **Simultaneous edits.** If two admins change the same user's email at the same moment, the last save wins. Each of them still queues a notification, and the second one may go to an address that was already replaced.
 - **System admin accounts can't be edited** with this function.
 
 [Back to top / Наверх](#top)
@@ -104,7 +107,7 @@ In every refused case, nothing is changed and no email is queued.
 
 ## Что делает
 
-Позволяет **системному администратору** напрямую заменить адрес электронной почты пользователя, без подтверждения со стороны пользователя. Текущий вход пользователя в систему сразу перестаёт действовать, а на **старый** адрес отправляется уведомление о том, что администратор изменил почту. В уведомлении указан новый адрес.
+Позволяет **системному администратору** напрямую заменить адрес электронной почты пользователя, без подтверждения со стороны пользователя. Текущий вход пользователя в систему сразу перестаёт действовать, ожидающие ссылки отменяются, а на **старый** адрес отправляется уведомление о том, что администратор изменил почту. В уведомлении указан новый адрес.
 
 Это принудительная замена администратором. Когда пользователь меняет почту сам, используется отдельная процедура со ссылкой подтверждения.
 
@@ -114,7 +117,7 @@ In every refused case, nothing is changed and no email is queued.
 
 Функция работает с учениками, учителями и директорами. Аккаунты системных администраторов она менять не может, в том числе аккаунт самого администратора. Для этой функции такие аккаунты считаются несуществующими.
 
-Статус пользователя не важен: изменить почту можно у любого (ожидает активации, активен, неактивен, выпускник, отчислен и так далее).
+Статус пользователя не важен: изменить почту можно у любого (ожидает активации, активен, неактивен, выпускник, выбыл или отчислен).
 
 ## Входные данные
 
@@ -122,8 +125,8 @@ In every refused case, nothing is changed and no email is queued.
 
 Перед сохранением система проверяет и приводит значение в порядок:
 
+- Длина не больше 50 символов с учётом пробелов по краям.
 - Пробелы по краям убираются, адрес переводится в нижний регистр.
-- Длина не больше 50 символов.
 - Должен быть ровно один символ «@», только английские символы.
 - До «@» допускаются английские буквы, цифры, «_», «.» и «-». Точка или дефис не могут стоять первыми, последними или повторяться подряд.
 - После «@» нужен домен, например «school.edu».
@@ -134,14 +137,15 @@ In every refused case, nothing is changed and no email is queued.
 
 1. Новый адрес сравнивается с текущим. Если они совпадают, запрос на этом завершается (см. «Если менять нечего»).
 2. Новый адрес сохраняется, текущий вход пользователя аннулируется. Ему нужно войти заново.
-3. Уведомление ставится в очередь писем и адресуется на старый адрес пользователя.
-4. Сохранённые в кэше представления профиля этого пользователя удаляются, поэтому при следующем запросе показывается новый адрес. Если кэш недоступен, изменение всё равно проходит.
+3. Ожидающий запрос на смену почты, ссылка сброса пароля и ссылка активации пользователя отменяются.
+4. Уведомление ставится в очередь писем и адресуется на старый адрес пользователя.
+5. Сохранённые в кэше представления профиля этого пользователя удаляются, поэтому при следующем запросе показывается новый адрес. Если кэш недоступен, изменение всё равно проходит.
 
-Шаги 2 и 3 выполняются вместе с сохранением адреса. Если сохранить не удалось, не изменится ничего и письмо не будет поставлено в очередь. В ответ на успешный запрос ничего не возвращается.
+Шаги 2–4 выполняются вместе. Если сохранить не удалось, не изменится ничего, ссылки не отменятся и письмо не будет поставлено в очередь. В ответ на успешный запрос ничего не возвращается.
 
 ## Если менять нечего
 
-Если администратор прислал текущий адрес пользователя (в любом регистре), запрос всё равно считается успешным. При этом ничего не сохраняется, вход не аннулируется, кэш не очищается и письмо в очередь не ставится.
+Если администратор прислал текущий адрес пользователя (в любом регистре), запрос всё равно считается успешным. При этом ничего не сохраняется, вход не аннулируется, ссылки не отменяются, кэш не очищается и письмо в очередь не ставится.
 
 ## Отправка письма
 
@@ -155,12 +159,13 @@ In every refused case, nothing is changed and no email is queued.
 | Ситуация | Результат |
 |---|---|
 | Пользователь не вошёл в систему, либо вход истёк или недействителен | Отказ (доступ запрещён) |
+| Аккаунт самого администратора деактивирован | Отказ (доступ запрещён) |
 | Пользователь вошёл, но не как системный администратор | Отказ (действие не разрешено) |
 | Такого пользователя нет, либо это системный администратор | Отказ (пользователь не найден) |
 | Новый адрес уже принадлежит другому пользователю | Отказ (адрес электронной почты уже занят) |
 | Адрес в неверном формате или слишком длинный, либо прислано неизвестное поле | Отказ с сообщением о том, какое поле указано неверно |
 | ID пользователя в адресе запроса не является целым числом от 1 до 2147483647 | Отказ с сообщением об ошибке в ID |
-| Администратор отправил слишком много запросов за короткое время (более 7 за одну минуту, включая запросы, завершившиеся ошибкой) | Отказ, нужно подождать перед новой попыткой |
+| Администратор отправил слишком много запросов за короткое время (более 7 за одну минуту) | Отказ, нужно подождать перед новой попыткой |
 | Неожиданная системная проблема | Общая ошибка. Ничего не сохраняется, технические подробности не показываются |
 
 Во всех случаях отказа данные не меняются и письмо в очередь не ставится.
@@ -168,15 +173,16 @@ In every refused case, nothing is changed and no email is queued.
 ## Правила, о которых стоит знать
 
 - Адрес электронной почты должен быть уникальным среди всех пользователей независимо от роли и статуса, включая системных администраторов и аккаунты, ожидающие активации.
-- Каждый администратор ограничен 7 запросами в минуту. Считается каждый запрос, в том числе завершившийся ошибкой.
-- Вход пользователя аннулируется, даже если он сейчас не в системе. Больше ничего в его аккаунте не меняется.
+- Каждый администратор ограничен 7 запросами в минуту. Считаются успешные запросы, в том числе ничего не меняющие, а также отказы «пользователь не найден» и «адрес уже занят». Отказы из-за входа, роли или неверных входных данных не считаются.
+- Вход пользователя аннулируется, даже если он сейчас не в системе.
+- Изменения одного и того же пользователя выполняются по очереди. Если два администратора одновременно отправят разные адреса, второй применится после первого, а его уведомление уйдёт на адрес, установленный первым.
 
 ## Ограничения
 
-- **Ранее отправленные ссылки не отменяются.** Ранее созданный пользователем запрос на смену почты, ссылка сброса пароля и ссылка активации не отменяются при замене. Всё, что уже отправлено на старый адрес, действует до истечения срока. В частности, если пользователь после замены подтвердит свой прежний запрос на смену почты, адрес, заданный администратором, будет заменён. Это осознанное решение.
-- **Пользователи, ожидающие активации.** Ссылка активации была отправлена на старый адрес, а при замене новая не отправляется. После замены администратор может воспользоваться повторной отправкой письма активации.
+- **Пользователи, ожидающие активации.** Их ссылка активации отменяется, а новая автоматически не отправляется. Они не смогут активировать аккаунт, пока администратор не отправит письмо активации повторно. Так задумано.
+- **Отменённые ссылки не заменяются.** Пользователю, который сбрасывал пароль или менял свою почту, придётся начать заново.
+- **Профиль в кэше.** Если очистить кэш не удалось, старый адрес может показываться, пока не истечёт срок кэшированной копии.
 - **Нет отдельной истории изменений.** Система записывает в журнал сам факт изменения почты администратором, но не хранит старый и новый адреса. Единственная запись об этом — поставленное в очередь уведомление (старый адрес в получателе, новый в тексте).
-- **Одновременное редактирование.** Если два администратора одновременно меняют почту одного пользователя, сохранится последнее изменение. Каждый из них всё равно поставит в очередь уведомление, и второе может уйти на адрес, который уже заменён.
 - **Аккаунты системных администраторов** этой функцией изменить нельзя.
 
 [Back to top / Наверх](#top)
