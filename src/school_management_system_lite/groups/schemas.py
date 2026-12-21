@@ -17,6 +17,7 @@ class GroupResponseAdminDetailed(GroupResponseBase):
     is_archived: bool
     archived_at: datetime | None
     created_by: int | None
+    created_at: datetime | None
 
 
 class CreateGroupAdmin(BaseModel):

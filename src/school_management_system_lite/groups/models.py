@@ -1,6 +1,7 @@
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, String, UniqueConstraint, text
+import sqlalchemy
+from sqlalchemy import DateTime, ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from school_management_system_lite.core.database.base import Base
@@ -16,7 +17,7 @@ class Group(Base):
     max_capacity: Mapped[int] = mapped_column(nullable=False, server_default="25")
 
     is_archived: Mapped[bool] = mapped_column(
-        nullable=False, server_default=text("false")
+        nullable=False, server_default=sqlalchemy.false()
     )
     archived_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
