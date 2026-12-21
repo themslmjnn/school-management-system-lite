@@ -4,13 +4,13 @@ from sqlalchemy.exc import IntegrityError
 from school_management_system_lite.core.exceptions.handlers import AppException
 
 
-class GroupNotFound(AppException):
+class GroupNotFoundError(AppException):
     status_code = status.HTTP_404_NOT_FOUND
     detail = "Group not found"
     error_code = "GROUP_NOT_FOUND"
 
 
-class GroupAlreadyExists(AppException):
+class GroupAlreadyExistsError(AppException):
     status_code = status.HTTP_409_CONFLICT
     detail = "Group with this name and academic year already exists"
     error_code = "GROUP_ALREADY_EXISTS"
@@ -30,4 +30,4 @@ class GroupNotArchivedError(AppException):
 
 def handle_duplicate_group_integrity_error(exc: IntegrityError) -> None:
     if "uq_groups_name_academic_year" in str(exc.orig):
-        raise GroupAlreadyExists()
+        raise GroupAlreadyExistsError()
