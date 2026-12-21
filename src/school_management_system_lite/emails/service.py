@@ -3,6 +3,7 @@ from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.core.pagination.schemas import PaginatedResponse
+from school_management_system_lite.core.pagination.utils import calculate_has_more
 from school_management_system_lite.core.redis.cache_keys import EmailsCacheKeys
 from school_management_system_lite.core.redis.wrappers import get_cache, set_cache
 from school_management_system_lite.core.utils.enums import OrderBy
@@ -19,6 +20,7 @@ logger = structlog.get_logger(__name__)
 
 async def list_emails(
     db_session: AsyncSession,
+    *,
     skip: int,
     limit: int,
     filters: EmailFiltersAdmin,
@@ -39,12 +41,14 @@ async def list_emails(
         total=total,
         skip=skip,
         limit=limit,
-        has_more=skip + limit < total,
+        has_more=calculate_has_more(skip, limit, total),
     )
 
 
 async def get_email(
-    db_session: AsyncSession, redis_client: Redis | None, email_id: int
+    db_session: AsyncSession,
+    redis_client: Redis | None,
+    email_id: int,
 ) -> EmailResponseAdminDetailed:
     cache_key = EmailsCacheKeys.detailed_response_key_admin(email_id)
 

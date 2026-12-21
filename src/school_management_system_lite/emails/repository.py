@@ -110,7 +110,7 @@ def apply_sorting(
 
     sort_column = getattr(Email, sort_by)
 
-    if sort_by == EmailSortField.STATUS:
+    if sort_by in (EmailSortField.STATUS, EmailSortField.EMAIL_TYPE):
         sort_column = cast(sort_column, String)
 
     if order == OrderBy.DESC:
