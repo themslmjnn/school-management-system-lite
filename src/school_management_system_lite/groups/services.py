@@ -92,58 +92,58 @@ async def list_groups(
     )
 
 
-class GroupService:
-    @staticmethod
-    async def update_group(
-        db_session: AsyncSession,
-        actor_id: int,
-        group_id: int,
-        payload: schemas.UpdateGroupAdmin,
-    ) -> None:
-        group = await GroupRepository.get_by_id(db_session, group_id)
-        if group is None:
-            raise GroupNotFound()
+async def update_group(
+    db_session: AsyncSession,
+    actor_id: int,
+    group_id: int,
+    payload: schemas.UpdateGroupAdmin,
+) -> None:
+    group = await GroupRepository.get_by_id(db_session, group_id)
+    if group is None:
+        raise GroupNotFound()
 
-        if not payload.model_dump(exclude_unset=True):
+    if not payload.model_dump(exclude_unset=True):
+        return
+
+    try:
+        is_new_value = False
+
+        for field, value in payload.model_dump(exclude_unset=True).items():
+            if getattr(group, field) != value:
+                setattr(group, field, value)
+
+                is_new_value = True
+
+        if not is_new_value:
             return
 
-        try:
-            is_new_value = False
+        await db_session.commit()
 
-            for field, value in payload.model_dump(exclude_unset=True).items():
-                if getattr(group, field) != value:
-                    setattr(group, field, value)
+    except IntegrityError as exc:
+        await db_session.rollback()
 
-                    is_new_value = True
+        constraint_name = get_integrity_error_constraint_name(exc)
 
-            if not is_new_value:
-                return
-
-            await db_session.commit()
-
-        except IntegrityError as exc:
-            await db_session.rollback()
-
-            constraint_name = get_integrity_error_constraint_name(exc)
-
-            logger.warning(
-                "updating_group_failed",
-                failure_reason="integrity_error",
-                constraint_name=constraint_name,
-                group_id=group_id,
-                requested_by=actor_id,
-            )
-
-            handle_duplicate_group_integrity_error(exc)
-
-            raise
-
-        logger.info(
-            "group_updated",
+        logger.warning(
+            "updating_group_failed",
+            failure_reason="integrity_error",
+            constraint_name=constraint_name,
             group_id=group_id,
-            actor_id=actor_id,
+            requested_by=actor_id,
         )
 
+        handle_duplicate_group_integrity_error(exc)
+
+        raise
+
+    logger.info(
+        "group_updated",
+        group_id=group_id,
+        actor_id=actor_id,
+    )
+
+
+class GroupService:
     @staticmethod
     async def archive_group(
         db_session: AsyncSession,

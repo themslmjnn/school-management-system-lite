@@ -72,8 +72,11 @@ async def update_group(
     group_id: Annotated[int, Path(ge=1, le=2147483647)],
     payload: schemas.UpdateGroupAdmin,
 ):
-    await GroupService.update_group(
-        db_session, authenticated_user.user_id, group_id, payload
+    await services.update_group(
+        db_session,
+        actor_id=authenticated_user.user_id,
+        group_id=group_id,
+        payload=payload,
     )
 
 
