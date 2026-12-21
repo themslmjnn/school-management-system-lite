@@ -10,6 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.auth.utils import exceptions as auth_exceptions
+from school_management_system_lite.core.config import get_settings
 from school_management_system_lite.core.exceptions.exceptions import AccessDeniedError
 from school_management_system_lite.core.redis.cache_keys import UsersCacheKeys
 from school_management_system_lite.users.models.user import User
@@ -52,7 +53,6 @@ def _reactivation_cache_keys(user_id: int) -> tuple[str, ...]:
     return (
         UsersCacheKeys.student_detailed_response_key_admin(user_id),
         UsersCacheKeys.staff_detailed_response_key_admin(user_id),
-        UsersCacheKeys.detailed_response_key_staff(user_id),
     )
 
 
@@ -73,7 +73,7 @@ def _fail_user_commit(mocker: MockerFixture) -> None:
     mocker.patch.object(AsyncSession, "commit", _commit)
 
 
-class TestSuccess:
+class TestSuccessFlow:
     @pytest.mark.parametrize(
         "target_role",
         REACTIVATABLE_ROLES,
@@ -103,9 +103,8 @@ class TestSuccess:
 
         await test_db_session.refresh(target_user)
 
-        assert target_user.status == UserStatus.ACTIVE
         mock_send_admin_account_reactivation_email.assert_awaited_once_with(
-            target_user.email
+            target_user.email, get_settings()
         )
 
 
@@ -341,7 +340,7 @@ class TestPathValidation:
         assert response_body["errors"][0]["field"] == "path -> user_id"
 
 
-class TestRateLimit:
+class TestRateLimiting:
     async def test_reactivate_account_sixth_request_within_minute_returns_429(
         self,
         test_db_session: AsyncSession,

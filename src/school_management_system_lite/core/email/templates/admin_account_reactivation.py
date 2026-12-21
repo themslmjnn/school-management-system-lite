@@ -2,7 +2,9 @@ from school_management_system_lite.core.config import Settings
 from school_management_system_lite.core.email.service import send_email
 
 
-async def send_admin_account_reactivation_email(to_email: str, settings: Settings) -> None:
+async def send_admin_account_reactivation_email(
+    to_email: str, settings: Settings
+) -> None:
     login_link = f"{settings.APP_URL}/auth/login"
 
     subject = "Your SMS Lite account has been reactivated"

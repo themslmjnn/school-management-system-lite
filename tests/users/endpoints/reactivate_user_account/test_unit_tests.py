@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from school_management_system_lite.auth.repositories import (
     session as auth_session_repository,
 )
+from school_management_system_lite.core.config import get_settings
 from school_management_system_lite.core.redis.cache_keys import UsersCacheKeys
 from school_management_system_lite.users.models.user import User
 from school_management_system_lite.users.services import (
@@ -49,7 +50,6 @@ def _reactivation_cache_keys(user_id: int) -> tuple[str, ...]:
     return (
         UsersCacheKeys.student_detailed_response_key_admin(user_id),
         UsersCacheKeys.staff_detailed_response_key_admin(user_id),
-        UsersCacheKeys.detailed_response_key_staff(user_id),
     )
 
 
@@ -65,7 +65,7 @@ def _make_failing_redis_client() -> AsyncMock:
     return redis_client
 
 
-class TestSuccess:
+class TestSuccessFlow:
     @pytest.mark.parametrize(("role", "target_status"), ELIGIBLE_USERS)
     async def test_reactivate_account_of_eligible_user_sets_status_active(
         self,
@@ -79,7 +79,11 @@ class TestSuccess:
         original_password_hash = target_user.password_hash
 
         await user_service_admin.reactivate_user_account(
-            test_db_session, None, system_admin.id, target_user.id
+            test_db_session,
+            None,
+            actor_id=system_admin.id,
+            user_id=target_user.id,
+            settings=get_settings(),
         )
 
         await test_db_session.refresh(target_user)
@@ -89,7 +93,7 @@ class TestSuccess:
         assert target_user.password_hash == original_password_hash
 
 
-class TestEmail:
+class TestEmailSending:
     async def test_reactivate_account_of_inactive_user_sends_reactivation_email(
         self,
         test_db_session: AsyncSession,
@@ -101,12 +105,16 @@ class TestEmail:
         )
 
         await user_service_admin.reactivate_user_account(
-            test_db_session, None, system_admin.id, target_user.id
+            test_db_session,
+            None,
+            actor_id=system_admin.id,
+            user_id=target_user.id,
+            settings=get_settings(),
         )
         await asyncio.sleep(0)
 
         mock_send_admin_account_reactivation_email.assert_awaited_once_with(
-            target_user.email
+            target_user.email, get_settings()
         )
 
 
@@ -123,10 +131,16 @@ class TestSessionHandling:
         target_session = await auth_session_repository.get_by_user_id(
             test_db_session, target_user.id
         )
+
+        assert target_session is not None
         token_version_before = target_session.access_token_version
 
         await user_service_admin.reactivate_user_account(
-            test_db_session, None, system_admin.id, target_user.id
+            test_db_session,
+            None,
+            actor_id=system_admin.id,
+            user_id=target_user.id,
+            settings=get_settings(),
         )
 
         await test_db_session.refresh(target_session)
@@ -135,7 +149,7 @@ class TestSessionHandling:
 
 
 class TestCacheHandling:
-    async def test_reactivate_account_of_inactive_user_deletes_admin_and_staff_keys(
+    async def test_reactivate_account_of_inactive_user_deletes_admin_detail_keys(
         self,
         test_db_session: AsyncSession,
         test_redis_client: Redis,
@@ -150,7 +164,11 @@ class TestCacheHandling:
         await _seed_cache(test_redis_client, cache_keys)
 
         await user_service_admin.reactivate_user_account(
-            test_db_session, test_redis_client, system_admin.id, target_user.id
+            test_db_session,
+            test_redis_client,
+            actor_id=system_admin.id,
+            user_id=target_user.id,
+            settings=get_settings(),
         )
 
         assert await test_redis_client.exists(*cache_keys) == 0
@@ -175,7 +193,11 @@ class TestCacheHandling:
         await _seed_cache(test_redis_client, kept_cache_keys)
 
         await user_service_admin.reactivate_user_account(
-            test_db_session, test_redis_client, system_admin.id, target_user.id
+            test_db_session,
+            test_redis_client,
+            actor_id=system_admin.id,
+            user_id=target_user.id,
+            settings=get_settings(),
         )
 
         assert await test_redis_client.exists(*kept_cache_keys) == len(kept_cache_keys)
@@ -198,7 +220,11 @@ class TestCacheHandling:
 
         with pytest.raises(expected_exception):
             await user_service_admin.reactivate_user_account(
-                test_db_session, test_redis_client, system_admin.id, target_user.id
+                test_db_session,
+                test_redis_client,
+                actor_id=system_admin.id,
+                user_id=target_user.id,
+                settings=get_settings(),
             )
 
         assert await test_redis_client.exists(*cache_keys) == len(cache_keys)
@@ -226,7 +252,11 @@ class TestFailureHandling:
 
         with pytest.raises(SQLAlchemyError):
             await user_service_admin.reactivate_user_account(
-                test_db_session, test_redis_client, system_admin.id, target_user.id
+                test_db_session,
+                test_redis_client,
+                actor_id=system_admin.id,
+                user_id=target_user.id,
+                settings=get_settings(),
             )
 
         assert await test_redis_client.exists(*cache_keys) == len(cache_keys)
@@ -245,8 +275,9 @@ class TestFailureHandling:
         await user_service_admin.reactivate_user_account(
             test_db_session,
             _make_failing_redis_client(),
-            system_admin.id,
-            target_user.id,
+            actor_id=system_admin.id,
+            user_id=target_user.id,
+            settings=get_settings(),
         )
 
         await test_db_session.refresh(target_user)
@@ -267,7 +298,11 @@ class TestFailureHandling:
         )
 
         await user_service_admin.reactivate_user_account(
-            test_db_session, None, system_admin.id, target_user.id
+            test_db_session,
+            None,
+            actor_id=system_admin.id,
+            user_id=target_user.id,
+            settings=get_settings(),
         )
         await asyncio.sleep(0)
 
@@ -277,7 +312,7 @@ class TestFailureHandling:
         assert target_user.status == UserStatus.ACTIVE
 
 
-class TestEligibleUsers:
+class TestUserRestrictions:
     async def test_reactivate_account_of_own_admin_raises_not_found(
         self,
         test_db_session: AsyncSession,
@@ -286,7 +321,11 @@ class TestEligibleUsers:
     ) -> None:
         with pytest.raises(UserNotFoundError):
             await user_service_admin.reactivate_user_account(
-                test_db_session, None, system_admin.id, system_admin.id
+                test_db_session,
+                None,
+                actor_id=system_admin.id,
+                user_id=system_admin.id,
+                settings=get_settings(),
             )
 
         mock_send_admin_account_reactivation_email.assert_not_called()
@@ -303,7 +342,11 @@ class TestEligibleUsers:
 
         with pytest.raises(UserNotFoundError):
             await user_service_admin.reactivate_user_account(
-                test_db_session, None, system_admin.id, other_admin.id
+                test_db_session,
+                None,
+                actor_id=system_admin.id,
+                user_id=other_admin.id,
+                settings=get_settings(),
             )
 
         await test_db_session.refresh(other_admin)
@@ -319,13 +362,17 @@ class TestEligibleUsers:
     ) -> None:
         with pytest.raises(UserNotFoundError):
             await user_service_admin.reactivate_user_account(
-                test_db_session, None, system_admin.id, UNKNOWN_USER_ID
+                test_db_session,
+                None,
+                actor_id=system_admin.id,
+                user_id=UNKNOWN_USER_ID,
+                settings=get_settings(),
             )
 
         mock_send_admin_account_reactivation_email.assert_not_called()
 
 
-class TestEligibleStatuses:
+class TestStatusRestrictions:
     @pytest.mark.parametrize(
         ("target_status", "expected_exception"), INELIGIBLE_STATUSES
     )
@@ -341,7 +388,11 @@ class TestEligibleStatuses:
 
         with pytest.raises(expected_exception):
             await user_service_admin.reactivate_user_account(
-                test_db_session, None, system_admin.id, target_user.id
+                test_db_session,
+                None,
+                actor_id=system_admin.id,
+                user_id=target_user.id,
+                settings=get_settings(),
             )
 
         await test_db_session.refresh(target_user)
