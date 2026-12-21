@@ -12,6 +12,8 @@ class GroupResponse(BaseModel):
 
 
 class CreateGroupAdmin(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     name: str = Field(max_length=10)
     academic_year: str = Field(max_length=10)
     grade_level: int = Field(ge=1, le=12)
@@ -19,6 +21,8 @@ class CreateGroupAdmin(BaseModel):
 
 
 class UpdateGroupAdmin(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     name: str | None = Field(min_length=2, max_length=10, default=None)
     academic_year: str | None = Field(max_length=10, default=None)
     grade_level: int | None = Field(ge=1, le=12, default=None)
