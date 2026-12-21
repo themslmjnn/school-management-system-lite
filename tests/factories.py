@@ -5,6 +5,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.auth.models.activation import UserActivation
+from school_management_system_lite.auth.models.password_reset import UserPasswordReset
 from school_management_system_lite.auth.models.session import UserSession
 from school_management_system_lite.auth.utils.security import hash_password
 from school_management_system_lite.core.config import get_settings
@@ -137,3 +138,38 @@ async def make_email_change(
     await test_db_session.flush()
 
     return email_change, raw_token
+
+
+async def make_activation(test_db_session: AsyncSession, user: User) -> UserActivation:
+    _, token_hash = generate_token()
+
+    activation = UserActivation(
+        user_id=user.id,
+        activation_token_hash=token_hash,
+        activation_token_expires_at=(
+            datetime.now(UTC)
+            + timedelta(hours=get_settings().ACTIVATION_TOKEN_EXPIRES_HOURS)
+        ),
+    )
+
+    test_db_session.add(activation)
+    await test_db_session.flush()
+
+    return activation
+
+
+async def make_password_reset(
+    test_db_session: AsyncSession, user: User
+) -> UserPasswordReset:
+    _, token_hash = generate_token()
+
+    password_reset = UserPasswordReset(
+        user_id=user.id,
+        password_reset_token_hash=token_hash,
+        password_reset_token_expires_at=datetime.now(UTC) + timedelta(minutes=15),
+    )
+
+    test_db_session.add(password_reset)
+    await test_db_session.flush()
+
+    return password_reset
