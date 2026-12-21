@@ -7,6 +7,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.auth.repositories import (
+    activation as auth_activation_repository,
+)
+from school_management_system_lite.auth.repositories import (
+    password_reset as auth_password_reset_repository,
+)
+from school_management_system_lite.auth.repositories import (
     session as auth_session_repository,
 )
 from school_management_system_lite.core.config import Settings
@@ -166,7 +172,9 @@ async def confirm_email_change(
         old_email = user.email
         user.email = new_email
 
-        await db_session.delete(email_change)
+        await email_change_repository.delete_by_user_id(db_session, user_id)
+        await auth_activation_repository.delete_by_user_id(db_session, user_id)
+        await auth_password_reset_repository.delete_by_user_id(db_session, user_id)
 
         await auth_session_repository.increment_access_token_version(
             db_session, user_id
