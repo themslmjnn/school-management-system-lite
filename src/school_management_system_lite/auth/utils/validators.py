@@ -30,6 +30,12 @@ def validate_password(password: str) -> str:
             "Password must contain at least one uppercase English letter",
         )
 
+    if not any(char in string.ascii_lowercase for char in password):
+        raise PydanticCustomError(
+            "password_no_lowercase",
+            "Password must contain at least one lowercase English letter",
+        )
+
     if not any(char in string.digits for char in password):
         raise PydanticCustomError(
             "password_no_digit",
