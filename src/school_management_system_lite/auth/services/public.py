@@ -98,7 +98,7 @@ async def login(
         raise auth_exceptions.InvalidCredentialsError()
 
     user_session = (
-        await auth_session_repository.create_or_increment_access_token_version(
+        await auth_session_repository.upsert_or_increment_access_token_version(
             db_session,
             user_id=user_id,
         )

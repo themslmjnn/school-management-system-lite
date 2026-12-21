@@ -1,3 +1,5 @@
+from datetime import UTC, datetime
+
 from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -33,7 +35,7 @@ async def increment_access_token_version(
     await db_session.execute(stmt)
 
 
-async def create_or_increment_access_token_version(
+async def upsert_or_increment_access_token_version(
     db_session: AsyncSession,
     user_id: int,
 ) -> UserSession:
@@ -46,6 +48,7 @@ async def create_or_increment_access_token_version(
         index_elements=[UserSession.user_id],
         set_={
             "access_token_version": (UserSession.access_token_version + 1),
+            "updated_at": datetime.now(UTC),
         },
     ).returning(UserSession)
 
