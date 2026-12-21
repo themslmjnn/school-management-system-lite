@@ -84,12 +84,19 @@ async def update_group(
     "/admin/groups/{group_id}/archive",
     status_code=status.HTTP_204_NO_CONTENT,
 )
+@limiter.limit("5/minute", key_func=get_user_identifier)
 async def archive_group(
+    request: Request,
+    response: Response,
     db_session: db_session_dep,
     authenticated_user: require_system_admin,
     group_id: Annotated[int, Path(ge=1, le=2147483647)],
 ):
-    await GroupService.archive_group(db_session, authenticated_user.user_id, group_id)
+    await services.archive_group(
+        db_session,
+        actor_id=authenticated_user.user_id,
+        group_id=group_id,
+    )
 
 
 @router.patch(
