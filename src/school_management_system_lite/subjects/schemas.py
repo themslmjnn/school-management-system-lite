@@ -33,3 +33,8 @@ class UpdateSubjectAdmin(BaseModel):
     name: str | None = Field(min_length=5, max_length=100, default=None)
     code: str | None = Field(min_length=3, max_length=20, default=None)
     description: str | None = Field(max_length=500, default=None)
+
+
+class SubjectFilters(BaseModel):
+    name: str | None = Field(min_length=2, max_length=10, default=None)
+    code: str | None = Field(min_length=2, max_length=10, default=None)
