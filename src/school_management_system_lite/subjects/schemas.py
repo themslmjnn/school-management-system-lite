@@ -11,20 +11,25 @@ class SubjectResponseBase(BaseModel):
     code: str
 
 
-class SubjectResponseDetailed(SubjectResponseBase):
+class SubjectResponseAdminDetailed(SubjectResponseBase):
     description: str | None
     is_archived: bool
     archived_at: datetime | None
+    created_by: int | None
     created_at: datetime
 
 
 class CreateSubject(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     name: str = Field(min_length=5, max_length=100)
     code: str = Field(min_length=3, max_length=20)
     description: str | None = Field(max_length=500, default=None)
 
 
 class UpdateSubject(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     name: str | None = Field(min_length=5, max_length=100, default=None)
     code: str | None = Field(min_length=3, max_length=20, default=None)
     description: str | None = Field(max_length=500, default=None)
