@@ -45,8 +45,8 @@ Email, role, date of birth, status, and password can't be changed with this func
 
 The system checks the new values before saving anything:
 
-- Names must be 2 to 30 characters of English letters, up to three words. A word may contain one hyphen or apostrophe between letters. Capitalization is fixed automatically (for example, "anna-maria" becomes "Anna-Maria").
-- The phone number must start with "+" and have 8 to 15 digits. Single spaces between digits are allowed and are removed when saved.
+- Names must be 2 to 30 characters long: up to three words of English letters, each with at least 2 letters. A word may contain one hyphen or apostrophe between letters. Extra spaces are tidied up and capitalization is fixed automatically (for example, "anna-maria" becomes "Anna-Maria").
+- The phone number must start with "+" and have 8 to 15 digits, the first of which is not 0. Single spaces between digits are allowed and are removed when saved.
 - The address must be 15 to 150 characters and must not contain control characters. Extra spaces are tidied up.
 
 ## Success flow
@@ -61,6 +61,7 @@ All saved changes happen together. If saving fails, nothing is changed.
 ## When nothing changes
 
 If the admin sends no fields, or sends values equal to the current ones, the request still succeeds. In that case nothing is saved, no cache is cleared, and no email is sent.
+Values are compared after tidying, so a phone number that differs only by spaces counts as unchanged.
 
 ## Email delivery
 
@@ -71,12 +72,13 @@ This email is a simple "fire and forget" notification. It is not placed in the e
 | Situation | Result |
 |---|---|
 | Not logged in, or the login has expired or is invalid | Refused (unauthorised) |
+| The admin's own account is inactive | Refused (account is inactive) |
 | Logged in, but not as a system admin | Refused (access denied) |
 | The user doesn't exist, or is a system admin | Refused (user not found) |
 | A value is badly formatted, a field that can't be cleared is sent as empty, or an unknown field (such as email or role) is sent | Refused, with a message saying which field is wrong |
 | The user ID in the address is not a whole number from 1 to 2147483647 | Refused, with a message about the ID |
 | The new phone number already belongs to another user | Refused (phone number already taken) |
-| The admin has sent too many requests too quickly (more than 7 in one minute, including requests that fail) | Refused, and they must wait before trying again |
+| The admin has sent too many requests too quickly (more than 7 in one minute) | Refused, and they must wait before trying again |
 | An unexpected system problem | A general error. Nothing is saved, and no technical details are shown |
 
 In every refused case, nothing is changed and no email is sent.
@@ -84,7 +86,7 @@ In every refused case, nothing is changed and no email is sent.
 ## Rules to be aware of
 
 - Phone numbers must be unique across all users, whatever their role, including system admins.
-- Each admin is limited to 7 requests per minute. Every request counts, including ones that end in an error. The limit is per admin, so one admin reaching it doesn't block the others.
+- Each admin is limited to 7 requests per minute. Requests that succeed, change nothing, or end in "user not found", "phone number already taken" or an unexpected error all count. Requests refused for login, role or badly formatted input don't count. The limit is per admin, so one admin reaching it doesn't block the others.
 - The notification email goes to the user's current email, even if the account is not active yet.
 
 ## Limitations and trade-offs
@@ -93,6 +95,8 @@ In every refused case, nothing is changed and no email is sent.
 - **No history of what changed.** The system logs that an admin changed a user's details, but it doesn't store the old and new values.
 - **Simultaneous edits.** If two admins change the same field of the same user at the same moment, the last save wins. Changes to different fields don't overwrite each other.
 - **System admin accounts can't be edited** with this function.
+- **Old data can stay visible for a while.** If clearing the cache fails, or a profile is read at the very moment of the update, the old details may be shown until the cached copy expires.
+- **Intentional capitals are lost.** Name capitalization is rewritten, so "McDonald" is saved as "Mcdonald".
 
 [Back to top / Наверх](#top)
 
@@ -134,8 +138,8 @@ In every refused case, nothing is changed and no email is sent.
 
 Перед сохранением система проверяет новые значения:
 
-- Имя, фамилия и отчество: от 2 до 30 символов, только английские буквы, не больше трёх слов. Внутри слова допускается один дефис или апостроф между буквами. Заглавные буквы расставляются автоматически (например, «anna-maria» станет «Anna-Maria»).
-- Номер телефона начинается с «+» и содержит от 8 до 15 цифр. Одиночные пробелы между цифрами допускаются, при сохранении они убираются.
+- Имя, фамилия и отчество: от 2 до 30 символов, не больше трёх слов из английских букв, в каждом слове не меньше 2 букв. Внутри слова допускается один дефис или апостроф между буквами. Лишние пробелы убираются, а заглавные буквы расставляются автоматически (например, «anna-maria» станет «Anna-Maria»).
+- Номер телефона начинается с «+» и содержит от 8 до 15 цифр, первая из которых не 0. Одиночные пробелы между цифрами допускаются, при сохранении они убираются.
 - Адрес: от 15 до 150 символов, без управляющих символов. Лишние пробелы убираются.
 
 ## Успешный сценарий
@@ -150,6 +154,7 @@ In every refused case, nothing is changed and no email is sent.
 ## Если менять нечего
 
 Если администратор не прислал ни одного поля или прислал значения, совпадающие с текущими, запрос всё равно считается успешным. При этом ничего не сохраняется, кэш не очищается и письмо не отправляется.
+Значения сравниваются после приведения к единому виду, поэтому номер телефона, отличающийся только пробелами, считается прежним.
 
 ## Отправка письма
 
@@ -159,13 +164,14 @@ In every refused case, nothing is changed and no email is sent.
 
 | Ситуация | Результат |
 |---|---|
-| Пользователь не вошёл в систему, либо вход истёк или недействителен | Отказ (доступ запрещён) |
-| Пользователь вошёл, но не как системный администратор | Отказ (действие не разрешено) |
+| Пользователь не вошёл в систему, либо вход истёк или недействителен | Отказ (требуется авторизация) |
+| Аккаунт самого администратора неактивен | Отказ (аккаунт неактивен) |
+| Пользователь вошёл, но не как системный администратор | Отказ (доступ запрещён) |
 | Такого пользователя нет, либо это системный администратор | Отказ (пользователь не найден) |
 | Значение в неверном формате, поле, которое нельзя очистить, прислано пустым, либо прислано неизвестное поле (например, email или role) | Отказ с сообщением о том, какое поле указано неверно |
 | ID пользователя в адресе запроса не является целым числом от 1 до 2147483647 | Отказ с сообщением об ошибке в ID |
 | Новый номер телефона уже принадлежит другому пользователю | Отказ (номер телефона уже занят) |
-| Администратор отправил слишком много запросов за короткое время (более 7 за одну минуту, включая запросы, завершившиеся ошибкой) | Отказ, нужно подождать перед новой попыткой |
+| Администратор отправил слишком много запросов за короткое время (более 7 за одну минуту) | Отказ, нужно подождать перед новой попыткой |
 | Неожиданная системная проблема | Общая ошибка. Ничего не сохраняется, технические подробности не показываются |
 
 Во всех случаях отказа данные не меняются и письмо не отправляется.
@@ -173,7 +179,7 @@ In every refused case, nothing is changed and no email is sent.
 ## Правила, о которых стоит знать
 
 - Номер телефона должен быть уникальным среди всех пользователей независимо от роли, включая системных администраторов.
-- Каждый администратор ограничен 7 запросами в минуту. Считается каждый запрос, в том числе завершившийся ошибкой. Лимит действует на каждого администратора отдельно, поэтому достижение лимита одним администратором не блокирует других.
+- Каждый администратор ограничен 7 запросами в минуту. Считаются успешные запросы, запросы без изменений, а также завершившиеся ошибкой «пользователь не найден», «номер телефона уже занят» или неожиданной ошибкой. Запросы, отклонённые из-за входа, роли или неверного формата данных, не считаются. Лимит действует на каждого администратора отдельно, поэтому достижение лимита одним администратором не блокирует других.
 - Уведомление уходит на текущую почту пользователя, даже если аккаунт ещё не активирован.
 
 ## Ограничения
@@ -182,5 +188,7 @@ In every refused case, nothing is changed and no email is sent.
 - **Нет истории изменений.** Система записывает в журнал сам факт изменения данных администратором, но не хранит старые и новые значения.
 - **Одновременное редактирование.** Если два администратора одновременно меняют одно и то же поле одного пользователя, сохранится последнее изменение. Изменения разных полей друг друга не затирают.
 - **Аккаунты системных администраторов** этой функцией изменить нельзя.
+- **Старые данные могут отображаться ещё некоторое время.** Если очистить кэш не удалось или профиль читают в момент изменения, старые данные могут показываться, пока не истечёт срок хранения копии в кэше.
+- **Намеренные заглавные буквы теряются.** Регистр в именах переписывается, поэтому «McDonald» сохранится как «Mcdonald».
 
 [Back to top / Наверх](#top)
