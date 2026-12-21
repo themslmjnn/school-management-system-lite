@@ -51,7 +51,6 @@ def _deactivation_cache_keys(user_id: int) -> tuple[str, ...]:
     return (
         UsersCacheKeys.student_detailed_response_key_admin(user_id),
         UsersCacheKeys.staff_detailed_response_key_admin(user_id),
-        UsersCacheKeys.detailed_response_key_staff(user_id),
     )
 
 
@@ -67,7 +66,7 @@ def _make_failing_redis_client() -> AsyncMock:
     return redis_client
 
 
-class TestSuccess:
+class TestSuccessFlow:
     @pytest.mark.parametrize(("role", "target_status"), ELIGIBLE_USERS)
     async def test_deactivate_user_account_of_eligible_user_sets_status_inactive(
         self,
@@ -80,7 +79,7 @@ class TestSuccess:
         original_password_hash = target_user.password_hash
 
         await user_service_admin.deactivate_user_account(
-            test_db_session, None, system_admin.id, target_user.id
+            test_db_session, None, actor_id=system_admin.id, user_id=target_user.id
         )
 
         await test_db_session.refresh(target_user)
@@ -88,6 +87,26 @@ class TestSuccess:
         assert target_user.status == UserStatus.INACTIVE
         assert target_user.role == role
         assert target_user.password_hash == original_password_hash
+
+    async def test_deactivate_user_account_of_user_without_session_sets_status_inactive(
+        self,
+        test_db_session: AsyncSession,
+        system_admin: User,
+        teacher: User,
+    ) -> None:
+        target_session = await auth_session_repository.get_by_user_id(
+            test_db_session, teacher.id
+        )
+        await test_db_session.delete(target_session)
+        await test_db_session.flush()
+
+        await user_service_admin.deactivate_user_account(
+            test_db_session, None, actor_id=system_admin.id, user_id=teacher.id
+        )
+
+        await test_db_session.refresh(teacher)
+
+        assert teacher.status == UserStatus.INACTIVE
 
 
 class TestEmailRow:
@@ -102,7 +121,7 @@ class TestEmailRow:
         )
 
         await user_service_admin.deactivate_user_account(
-            test_db_session, None, system_admin.id, teacher.id
+            test_db_session, None, actor_id=system_admin.id, user_id=teacher.id
         )
 
         queued_emails = await email_repository.get_by_recipient_email(
@@ -131,19 +150,45 @@ class TestSessionInvalidation:
         target_session = await auth_session_repository.get_by_user_id(
             test_db_session, teacher.id
         )
+
+        assert target_session is not None
         token_version_before = target_session.access_token_version
 
         await user_service_admin.deactivate_user_account(
-            test_db_session, None, system_admin.id, teacher.id
+            test_db_session, None, actor_id=system_admin.id, user_id=teacher.id
         )
 
         await test_db_session.refresh(target_session)
 
+        assert target_session is not None
         assert target_session.access_token_version == token_version_before + 1
+
+    async def test_deactivate_user_account_of_active_user_keeps_other_users_token_version(
+        self,
+        test_db_session: AsyncSession,
+        system_admin: User,
+        teacher: User,
+        student: User,
+    ) -> None:
+        other_session = await auth_session_repository.get_by_user_id(
+            test_db_session, student.id
+        )
+
+        assert other_session is not None
+        token_version_before = other_session.access_token_version
+
+        await user_service_admin.deactivate_user_account(
+            test_db_session, None, actor_id=system_admin.id, user_id=teacher.id
+        )
+
+        await test_db_session.refresh(other_session)
+
+        assert other_session is not None
+        assert other_session.access_token_version == token_version_before
 
 
 class TestCacheHandling:
-    async def test_deactivate_user_account_of_active_user_deletes_admin_and_staff_keys(
+    async def test_deactivate_user_account_of_active_user_deletes_admin_detail_keys(
         self,
         test_db_session: AsyncSession,
         test_redis_client: Redis,
@@ -155,7 +200,10 @@ class TestCacheHandling:
         await _seed_cache(test_redis_client, cache_keys)
 
         await user_service_admin.deactivate_user_account(
-            test_db_session, test_redis_client, system_admin.id, teacher.id
+            test_db_session,
+            test_redis_client,
+            actor_id=system_admin.id,
+            user_id=teacher.id,
         )
 
         assert await test_redis_client.exists(*cache_keys) == 0
@@ -177,7 +225,10 @@ class TestCacheHandling:
         await _seed_cache(test_redis_client, kept_cache_keys)
 
         await user_service_admin.deactivate_user_account(
-            test_db_session, test_redis_client, system_admin.id, teacher.id
+            test_db_session,
+            test_redis_client,
+            actor_id=system_admin.id,
+            user_id=teacher.id,
         )
 
         assert await test_redis_client.exists(*kept_cache_keys) == len(kept_cache_keys)
@@ -200,7 +251,10 @@ class TestCacheHandling:
 
         with pytest.raises(expected_exception):
             await user_service_admin.deactivate_user_account(
-                test_db_session, test_redis_client, system_admin.id, target_user.id
+                test_db_session,
+                test_redis_client,
+                actor_id=system_admin.id,
+                user_id=target_user.id,
             )
 
         assert await test_redis_client.exists(*cache_keys) == len(cache_keys)
@@ -225,7 +279,10 @@ class TestFailureHandling:
 
         with pytest.raises(SQLAlchemyError):
             await user_service_admin.deactivate_user_account(
-                test_db_session, test_redis_client, system_admin.id, teacher.id
+                test_db_session,
+                test_redis_client,
+                actor_id=system_admin.id,
+                user_id=teacher.id,
             )
 
         assert await test_redis_client.exists(*cache_keys) == len(cache_keys)
@@ -239,8 +296,8 @@ class TestFailureHandling:
         await user_service_admin.deactivate_user_account(
             test_db_session,
             _make_failing_redis_client(),
-            system_admin.id,
-            teacher.id,
+            actor_id=system_admin.id,
+            user_id=teacher.id,
         )
 
         await test_db_session.refresh(teacher)
@@ -256,7 +313,10 @@ class TestEligibleUsers:
     ) -> None:
         with pytest.raises(UserNotFoundError):
             await user_service_admin.deactivate_user_account(
-                test_db_session, None, system_admin.id, system_admin.id
+                test_db_session,
+                None,
+                actor_id=system_admin.id,
+                user_id=system_admin.id,
             )
 
         await test_db_session.refresh(system_admin)
@@ -277,7 +337,10 @@ class TestEligibleUsers:
 
         with pytest.raises(UserNotFoundError):
             await user_service_admin.deactivate_user_account(
-                test_db_session, None, system_admin.id, other_admin.id
+                test_db_session,
+                None,
+                actor_id=system_admin.id,
+                user_id=other_admin.id,
             )
 
         await test_db_session.refresh(other_admin)
@@ -296,7 +359,10 @@ class TestEligibleUsers:
     ) -> None:
         with pytest.raises(UserNotFoundError):
             await user_service_admin.deactivate_user_account(
-                test_db_session, None, system_admin.id, UNKNOWN_USER_ID
+                test_db_session,
+                None,
+                actor_id=system_admin.id,
+                user_id=UNKNOWN_USER_ID,
             )
 
 
@@ -315,11 +381,16 @@ class TestEligibleStatuses:
         target_session = await auth_session_repository.get_by_user_id(
             test_db_session, target_user.id
         )
+
+        assert target_session is not None
         token_version_before = target_session.access_token_version
 
         with pytest.raises(expected_exception):
             await user_service_admin.deactivate_user_account(
-                test_db_session, None, system_admin.id, target_user.id
+                test_db_session,
+                None,
+                actor_id=system_admin.id,
+                user_id=target_user.id,
             )
 
         await test_db_session.refresh(target_user)
@@ -330,5 +401,7 @@ class TestEligibleStatuses:
         )
 
         assert target_user.status == target_status
+
+        assert target_session is not None
         assert target_session.access_token_version == token_version_before
         assert len(queued_emails) == 0

@@ -57,7 +57,6 @@ def _deactivation_cache_keys(user_id: int) -> tuple[str, ...]:
     return (
         UsersCacheKeys.student_detailed_response_key_admin(user_id),
         UsersCacheKeys.staff_detailed_response_key_admin(user_id),
-        UsersCacheKeys.detailed_response_key_staff(user_id),
     )
 
 
@@ -219,6 +218,8 @@ class TestFailureHandling:
         target_session = await auth_session_repository.get_by_user_id(
             test_db_session, teacher.id
         )
+
+        assert target_session is not None
         token_version_before = target_session.access_token_version
 
         await test_db_session.commit()
@@ -240,6 +241,8 @@ class TestFailureHandling:
         )
 
         assert teacher.status == UserStatus.ACTIVE
+
+        assert target_session is not None
         assert target_session.access_token_version == token_version_before
         assert len(queued_emails) == 0
 
