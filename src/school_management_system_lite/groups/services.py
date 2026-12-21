@@ -1,22 +1,24 @@
 from datetime import UTC, datetime
 
 import structlog
+from redis.asyncio import Redis
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.core.pagination.schemas import PaginatedResponse
 from school_management_system_lite.core.pagination.utils import calculate_has_more
+from school_management_system_lite.core.redis.cache_keys import GroupsCacheKeys
+from school_management_system_lite.core.redis.wrappers import get_cache, set_cache
 from school_management_system_lite.core.utils.enums import OrderBy
 from school_management_system_lite.groups import repository, schemas
 from school_management_system_lite.groups.enums import GroupSortField
 from school_management_system_lite.groups.exceptions import (
     GroupAlreadyArchivedError,
     GroupNotArchivedError,
-    GroupNotFound,
+    GroupNotFoundError,
     handle_duplicate_group_integrity_error,
 )
 from school_management_system_lite.groups.models import Group
-from school_management_system_lite.groups.repository import GroupRepository
 from school_management_system_lite.users.utils.helpers import (
     get_integrity_error_constraint_name,
 )
@@ -90,6 +92,28 @@ async def list_groups(
         limit=limit,
         has_more=calculate_has_more(skip, limit, total),
     )
+
+
+async def get_group(
+    db_session: AsyncSession,
+    redis_client: Redis | None,
+    group_id: int,
+) -> schemas.GroupResponseAdminDetailed:
+    cache_key = GroupsCacheKeys.detailed_response_key_admin(group_id)
+
+    cached_value = await get_cache(redis_client, cache_key)
+    if cached_value is not None:
+        return schemas.GroupResponseAdminDetailed.model_validate(cached_value)
+
+    group = await repository.get_by_id(db_session, group_id)
+    if group is None:
+        raise GroupNotFoundError()
+
+    response = schemas.GroupResponseAdminDetailed.model_validate(group)
+
+    await set_cache(redis_client, cache_key, response.model_dump(mode="json"), ttl=900)
+
+    return response
 
 
 async def update_group(

@@ -7,6 +7,7 @@ from school_management_system_lite.core.dependencies.auth import (
     require_system_admin,
 )
 from school_management_system_lite.core.dependencies.pagination import pagination_dep
+from school_management_system_lite.core.dependencies.redis import redis_client_dep
 from school_management_system_lite.core.limiter import get_user_identifier, limiter
 from school_management_system_lite.core.pagination.schemas import PaginatedResponse
 from school_management_system_lite.core.utils.enums import OrderBy
@@ -18,7 +19,7 @@ router = APIRouter(tags=["Groups Module - System Admin & Director"])
 
 @router.post(
     "/admin/groups",
-    response_model=schemas.GroupResponse,
+    response_model=schemas.GroupResponseAdminDetailed,
     status_code=status.HTTP_201_CREATED,
 )
 @limiter.limit("7/minute", key_func=get_user_identifier)
@@ -38,7 +39,7 @@ async def create_group(
 
 @router.get(
     "/groups",
-    response_model=PaginatedResponse[schemas.GroupResponse],
+    response_model=PaginatedResponse[schemas.GroupResponseBase],
     status_code=status.HTTP_200_OK,
 )
 @limiter.limit("15/minute", key_func=get_user_identifier)
@@ -60,6 +61,20 @@ async def list_groups(
         sort_by=sort_by,
         order=order,
     )
+
+
+@router.get(
+    "/admin/groups/{group_id}",
+    response_model=schemas.GroupResponseAdminDetailed,
+    status_code=status.HTTP_200_OK,
+)
+async def get_group(
+    db_session: db_session_dep,
+    redis_client: redis_client_dep,
+    _authenticated_user: require_system_admin,
+    group_id: Annotated[int, Path(ge=1, le=2147483647)],
+):
+    return await services.get_group(db_session, redis_client, group_id)
 
 
 @router.patch("/admin/groups/{group_id}", status_code=status.HTTP_204_NO_CONTENT)
