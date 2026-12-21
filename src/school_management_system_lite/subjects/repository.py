@@ -10,41 +10,31 @@ from school_management_system_lite.subjects.schemas import SubjectFilters
 from school_management_system_lite.subjects.utils.enums import SubjectSortField
 
 
-class SubjectRepository:
-    @staticmethod
-    async def get_by_id(db_session: AsyncSession, subject_id: int) -> Subject | None:
-        query = select(Subject).where(Subject.id == subject_id)
+async def get_by_id(db_session: AsyncSession, subject_id: int) -> Subject | None:
+    stmt = select(Subject).where(Subject.id == subject_id)
 
-        result = await db_session.execute(query)
+    result = await db_session.execute(stmt)
 
-        return result.scalar_one_or_none()
-
-    @staticmethod
-    async def get_subjects(db_session: AsyncSession) -> Sequence[Subject]:
-        query = select(Subject)
-
-        result = await db_session.execute(query)
-
-        return result.scalars().all()
+    return result.scalar_one_or_none()
 
 
 def apply_filters(
-    base_query: Select[Subject], filters: SubjectFilters
+    base_stmt: Select[Subject], filters: SubjectFilters
 ) -> Select[Subject]:
     if filters.name:
-        base_query = base_query.where(
+        base_stmt = base_stmt.where(
             Subject.name.icontains(filters.name, autoescape=True)
         )
     if filters.code:
-        base_query = base_query.where(
+        base_stmt = base_stmt.where(
             Subject.code.icontains(filters.code, autoescape=True)
         )
 
-    return base_query
+    return base_stmt
 
 
 def apply_sorting(
-    base_query: Select[Subject], sort_by: SubjectSortField, order: OrderBy
+    base_stmt: Select[Subject], sort_by: SubjectSortField, order: OrderBy
 ) -> Select[Subject]:
     if sort_by not in SubjectSortField:
         sort_by = SubjectSortField.CREATED_AT
@@ -52,9 +42,9 @@ def apply_sorting(
     sort_column = getattr(Subject, sort_by)
 
     if order == OrderBy.DESC:
-        return base_query.order_by(sort_column.desc(), Subject.id.desc())
+        return base_stmt.order_by(sort_column.desc(), Subject.id.desc())
 
-    return base_query.order_by(sort_column.asc(), Subject.id.asc())
+    return base_stmt.order_by(sort_column.asc(), Subject.id.asc())
 
 
 async def list_subjects(
