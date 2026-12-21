@@ -246,7 +246,7 @@ async def forgot_password(
 
     logger.info(
         "password_reset_requested",
-        credentials_id=user,
+        user_id=user_id,
     )
 
 
