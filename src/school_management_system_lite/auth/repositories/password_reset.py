@@ -49,7 +49,7 @@ async def insert_or_upsert_password_reset_row(
     db_session: AsyncSession,
     user_id: int,
     password_reset_token_hash: str,
-    password_reset_token_expires_at,
+    password_reset_token_expires_at: datetime,
 ) -> None:
     stmt = insert(UserPasswordReset).values(
         user_id=user_id,

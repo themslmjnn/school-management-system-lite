@@ -46,7 +46,7 @@ async def insert_or_upsert_activation_row(
     db_session: AsyncSession,
     user_id: int,
     activation_token_hash: str,
-    activation_token_expires_at,
+    activation_token_expires_at: datetime,
 ) -> None:
     stmt = insert(UserActivation).values(
         user_id=user_id,
