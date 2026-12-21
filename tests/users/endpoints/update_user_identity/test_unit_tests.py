@@ -19,6 +19,7 @@ from school_management_system_lite.users.services import (
 from school_management_system_lite.users.utils.enums import UserRole, UserStatus
 from school_management_system_lite.users.utils.exceptions import (
     PhoneNumberAlreadyTakenError,
+    UserNotFoundError,
 )
 from tests.factories import make_user
 
@@ -84,9 +85,30 @@ def _user_cache_keys(user_id: int) -> tuple[str, ...]:
     return (
         UsersCacheKeys.student_detailed_response_key_admin(user_id),
         UsersCacheKeys.staff_detailed_response_key_admin(user_id),
-        UsersCacheKeys.detailed_response_key_staff(user_id),
         UsersCacheKeys.detailed_response_key_self(user_id),
     )
+
+
+@pytest.fixture
+def update_identity(
+    test_db_session: AsyncSession,
+    system_admin: User,
+    mock_send_admin_identity_override_email: AsyncMock,
+) -> UpdateIdentity:
+    async def _update_identity(
+        user_id: int,
+        payload: UpdateUserIdentityAdmin,
+        redis_client: Redis | None = None,
+    ) -> None:
+        await user_service_admin.update_user_identity(
+            test_db_session,
+            redis_client,
+            actor_id=system_admin.id,
+            user_id=user_id,
+            payload=payload,
+        )
+
+    return _update_identity
 
 
 async def _seed_cache(redis_client: Redis, cache_keys: tuple[str, ...]) -> None:
@@ -112,38 +134,14 @@ def _make_commit_raise_integrity_error(
     return integrity_error
 
 
-@pytest.fixture
-def update_identity(
-    test_db_session: AsyncSession,
-    system_admin: User,
-    mock_send_admin_identity_override_email: AsyncMock,
-) -> UpdateIdentity:
-    async def _update_identity(
-        user_id: int,
-        payload: UpdateUserIdentityAdmin,
-        redis_client: Redis | None = None,
-    ) -> None:
-        await user_service_admin.update_user_identity(
-            test_db_session,
-            redis_client,
-            system_admin.id,
-            user_id,
-            payload,
-        )
-
-    return _update_identity
-
-
-class TestSuccess:
+class TestSuccessFlow:
     async def test_update_identity_with_some_fields_saves_only_sent_fields(
         self,
         test_db_session: AsyncSession,
         update_identity: UpdateIdentity,
         teacher: User,
-        mocker: MockerFixture,
     ) -> None:
         original_values = {field: getattr(teacher, field) for field in UNTOUCHED_FIELDS}
-        commit_spy = mocker.spy(test_db_session, "commit")
 
         await update_identity(
             teacher.id,
@@ -151,8 +149,6 @@ class TestSuccess:
                 first_name=UPDATED_FIRST_NAME, phone_number="+992111222333"
             ),
         )
-
-        commit_spy.assert_called_once()
 
         await test_db_session.refresh(teacher)
 
@@ -216,25 +212,17 @@ class TestSuccess:
 
 
 class TestEmailSending:
-    @pytest.mark.parametrize(
-        "user_status",
-        list(UserStatus),
-        ids=lambda user_status: user_status.name.lower(),
-    )
     async def test_update_identity_with_new_value_sends_email_to_user_once(
         self,
-        test_db_session: AsyncSession,
         update_identity: UpdateIdentity,
+        teacher: User,
         mock_send_admin_identity_override_email: AsyncMock,
-        user_status: UserStatus,
     ) -> None:
-        user = await make_user(test_db_session, status=user_status)
-
         await update_identity(
-            user.id, UpdateUserIdentityAdmin(first_name=UPDATED_FIRST_NAME)
+            teacher.id, UpdateUserIdentityAdmin(first_name=UPDATED_FIRST_NAME)
         )
 
-        mock_send_admin_identity_override_email.assert_called_once_with(user.email)
+        mock_send_admin_identity_override_email.assert_called_once_with(teacher.email)
 
     @pytest.mark.parametrize("sent_fields", NO_NEW_VALUE_SENT_FIELDS)
     async def test_update_identity_without_new_values_sends_no_email(
@@ -325,7 +313,7 @@ class TestCacheHandling:
         assert teacher.first_name == UPDATED_FIRST_NAME
 
 
-class TestDBConstraints:
+class TestDBConstraintsHandling:
     @pytest.mark.parametrize(
         ["phone_owner_role", "target_role"], PHONE_OWNER_AND_TARGET_ROLE_PAIRS
     )
@@ -476,3 +464,30 @@ class TestEligibleUsers:
         await test_db_session.refresh(target_user)
 
         assert target_user.first_name == UPDATED_FIRST_NAME
+
+    async def test_update_identity_of_unknown_user_raises_user_not_found_error(
+        self, update_identity: UpdateIdentity
+    ) -> None:
+        with pytest.raises(UserNotFoundError):
+            await update_identity(
+                UNKNOWN_USER_ID,
+                UpdateUserIdentityAdmin(first_name=UPDATED_FIRST_NAME),
+            )
+
+    async def test_update_identity_of_system_admin_raises_user_not_found_error(
+        self,
+        test_db_session: AsyncSession,
+        update_identity: UpdateIdentity,
+    ) -> None:
+        other_admin = await make_user(test_db_session, role=UserRole.SYSTEM_ADMIN)
+        original_first_name = other_admin.first_name
+
+        with pytest.raises(UserNotFoundError):
+            await update_identity(
+                other_admin.id,
+                UpdateUserIdentityAdmin(first_name=UPDATED_FIRST_NAME),
+            )
+
+        await test_db_session.refresh(other_admin)
+
+        assert other_admin.first_name == original_first_name

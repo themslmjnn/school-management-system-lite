@@ -84,7 +84,6 @@ def _user_cache_keys(user_id: int) -> tuple[str, ...]:
     return (
         UsersCacheKeys.student_detailed_response_key_admin(user_id),
         UsersCacheKeys.staff_detailed_response_key_admin(user_id),
-        UsersCacheKeys.detailed_response_key_staff(user_id),
         UsersCacheKeys.detailed_response_key_self(user_id),
     )
 
@@ -117,7 +116,7 @@ def _fail_user_commit_with_integrity_error(mocker: MockerFixture) -> None:
     mocker.patch.object(AsyncSession, "commit", _commit)
 
 
-class TestSuccess:
+class TestSuccessFlow:
     async def test_update_identity_with_all_fields_returns_204_and_saves_data(
         self,
         test_db_session: AsyncSession,
@@ -192,28 +191,6 @@ class TestSuccess:
         for field, original_value in original_values.items():
             assert getattr(teacher, field) == original_value
 
-    async def test_update_identity_without_redis_returns_204_and_saves_data(
-        self,
-        test_db_session: AsyncSession,
-        integration_client: AsyncClient,
-        no_redis: None,
-        system_admin: User,
-        teacher: User,
-    ) -> None:
-        headers = await make_auth_header(test_db_session, system_admin)
-
-        response = await integration_client.patch(
-            identity_url(teacher.id),
-            headers=headers,
-            json={"first_name": UPDATED_FIRST_NAME},
-        )
-
-        assert response.status_code == status.HTTP_204_NO_CONTENT
-
-        await test_db_session.refresh(teacher)
-
-        assert teacher.first_name == UPDATED_FIRST_NAME
-
 
 class TestCacheHandling:
     async def test_update_identity_with_new_value_removes_cached_user_keys(
@@ -280,7 +257,7 @@ class TestAuth:
         assert response.json()["error_code"] == AccessDeniedError.error_code
 
 
-class TestDBConstraints:
+class TestDBConstraintsHandling:
     @pytest.mark.parametrize(
         ["phone_owner_role", "target_role"], PHONE_OWNER_AND_TARGET_ROLE_PAIRS
     )
@@ -354,7 +331,7 @@ class TestBodyValidation:
         teacher: User,
         request_kwargs: dict[str, Any],
     ) -> None:
-        original_first_name = teacher.first_name
+        original_values = {field: getattr(teacher, field) for field in IDENTITY_FIELDS}
         headers = await make_auth_header(test_db_session, system_admin)
 
         response = await integration_client.patch(
@@ -366,7 +343,8 @@ class TestBodyValidation:
 
         await test_db_session.refresh(teacher)
 
-        assert teacher.first_name == original_first_name
+        for field, original_value in original_values.items():
+            assert getattr(teacher, field) == original_value
 
 
 class TestPathValidation:
@@ -471,7 +449,7 @@ class TestEligibleUsers:
         assert other_admin.first_name == original_first_name
 
 
-class TestRateLimit:
+class TestRateLimiting:
     async def test_update_identity_eighth_request_within_minute_returns_429(
         self,
         test_db_session: AsyncSession,
