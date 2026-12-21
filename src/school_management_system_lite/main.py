@@ -9,6 +9,9 @@ from redis.exceptions import RedisError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from school_management_system_lite.academics.student_lifecycle.routers import (
+    router as student_lifecycle_routers,
+)
 from school_management_system_lite.auth.routers import router as auth_module_routers
 from school_management_system_lite.core.config import Settings, get_settings
 from school_management_system_lite.core.database.connection import (
@@ -180,6 +183,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(emails_module_routers)
     app.include_router(groups_module_routers)
     app.include_router(subjects_module_routers)
+    app.include_router(student_lifecycle_routers)
 
     return app
 
