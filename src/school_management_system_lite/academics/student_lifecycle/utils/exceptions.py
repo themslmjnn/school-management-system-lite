@@ -13,3 +13,9 @@ class UserAlreadyWithdrawnError(AppException):
     status_code = status.HTTP_409_CONFLICT
     detail = "User is already withdrawn"
     error_code = "USER_ALREADY_WITHDRAWN"
+
+
+class UserAlreadyExpelledError(AppException):
+    status_code = status.HTTP_409_CONFLICT
+    detail = "User is already expelled"
+    error_code = "USER_ALREADY_EXPELLED"
