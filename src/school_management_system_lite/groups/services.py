@@ -24,48 +24,48 @@ from school_management_system_lite.users.utils.helpers import (
 logger = structlog.get_logger(__name__)
 
 
-class GroupService:
-    @staticmethod
-    async def create_group(
-        db_session: AsyncSession, actor_id: int, payload: schemas.CreateGroupAdmin
-    ) -> Group:
-        try:
-            new_group = Group(
-                name=payload.name,
-                academic_year=payload.academic_year,
-                grade_level=payload.grade_level,
-                max_capacity=payload.max_capacity,
-                created_by=actor_id,
-            )
-
-            db_session.add(new_group)
-            await db_session.commit()
-            await db_session.refresh(new_group)
-
-        except IntegrityError as exc:
-            await db_session.rollback()
-
-            constaint_name = get_integrity_error_constraint_name(exc)
-
-            logger.warning(
-                "group_creation_failed",
-                failure_reason="integrity_error",
-                constaint_name=constaint_name,
-                requested_by=actor_id,
-            )
-
-            handle_duplicate_group_integrity_error(exc)
-
-            raise
-
-        logger.info(
-            "group_created",
-            group_id=new_group.id,
+async def create_group(
+    db_session: AsyncSession, *, actor_id: int, payload: schemas.CreateGroupAdmin
+) -> Group:
+    try:
+        new_group = Group(
+            name=payload.name,
+            academic_year=payload.academic_year,
+            grade_level=payload.grade_level,
+            max_capacity=payload.max_capacity,
             created_by=actor_id,
         )
 
-        return new_group
+        db_session.add(new_group)
+        await db_session.commit()
+        await db_session.refresh(new_group)
 
+    except IntegrityError as exc:
+        await db_session.rollback()
+
+        constaint_name = get_integrity_error_constraint_name(exc)
+
+        logger.warning(
+            "group_creation_failed",
+            failure_reason="integrity_error",
+            constaint_name=constaint_name,
+            requested_by=actor_id,
+        )
+
+        handle_duplicate_group_integrity_error(exc)
+
+        raise
+
+    logger.info(
+        "group_created",
+        group_id=new_group.id,
+        created_by=actor_id,
+    )
+
+    return new_group
+
+
+class GroupService:
     @staticmethod
     async def list_groups(
         db_session: AsyncSession,

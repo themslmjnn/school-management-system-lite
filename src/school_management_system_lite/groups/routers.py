@@ -10,9 +10,8 @@ from school_management_system_lite.core.dependencies.pagination import paginatio
 from school_management_system_lite.core.limiter import get_user_identifier, limiter
 from school_management_system_lite.core.pagination.schemas import PaginatedResponse
 from school_management_system_lite.core.utils.enums import OrderBy
-from school_management_system_lite.groups import schemas
+from school_management_system_lite.groups import schemas, services
 from school_management_system_lite.groups.enums import GroupSortField
-from school_management_system_lite.groups.services import GroupService
 
 router = APIRouter(tags=["Groups Module - System Admin & Director"])
 
@@ -30,8 +29,10 @@ async def create_group(
     authenticated_user: require_system_admin,
     payload: schemas.CreateGroupAdmin,
 ):
-    return await GroupService.create_group(
-        db_session, authenticated_user.user_id, payload
+    return await services.create_group(
+        db_session,
+        actor_id=authenticated_user.user_id,
+        payload=payload,
     )
 
 

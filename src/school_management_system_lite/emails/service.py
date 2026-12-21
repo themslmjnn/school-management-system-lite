@@ -56,11 +56,11 @@ async def get_email(
     if cached_value is not None:
         return EmailResponseAdminDetailed.model_validate(cached_value)
 
-    emails = await email_repository.get_by_id(db_session, email_id)
-    if emails is None:
+    email = await email_repository.get_by_id(db_session, email_id)
+    if email is None:
         raise EmailNotFoundError()
 
-    response = EmailResponseAdminDetailed.model_validate(emails)
+    response = EmailResponseAdminDetailed.model_validate(email)
 
     await set_cache(redis_client, cache_key, response.model_dump(mode="json"), ttl=900)
 
