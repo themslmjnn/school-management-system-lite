@@ -1,5 +1,4 @@
 from fastapi import status
-from sqlalchemy.exc import IntegrityError
 
 from school_management_system_lite.core.exceptions.handlers import AppException
 
@@ -28,6 +27,6 @@ class GroupNotArchivedError(AppException):
     error_code = "GROUP_NOT_ARCHIVED"
 
 
-def handle_duplicate_group_integrity_error(exc: IntegrityError) -> None:
-    if "uq_groups_name_academic_year" in str(exc.orig):
+def handle_duplicate_group_integrity_error(constraint_name: str | None) -> None:
+    if constraint_name == "uq_groups_name_academic_year":
         raise GroupAlreadyExistsError()

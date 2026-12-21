@@ -122,9 +122,9 @@ async def update_group(
     group_id: int,
     payload: schemas.UpdateGroupAdmin,
 ) -> None:
-    group = await GroupRepository.get_by_id(db_session, group_id)
+    group = await repository.get_by_id(db_session, group_id)
     if group is None:
-        raise GroupNotFound()
+        raise GroupNotFoundError()
 
     if not payload.model_dump(exclude_unset=True):
         return
@@ -156,7 +156,7 @@ async def update_group(
             requested_by=actor_id,
         )
 
-        handle_duplicate_group_integrity_error(exc)
+        handle_duplicate_group_integrity_error(constraint_name)
 
         raise
 
@@ -173,9 +173,9 @@ async def archive_group(
     actor_id: int,
     group_id: int,
 ) -> None:
-    group = await repository.GroupRepository.get_by_id(db_session, group_id)
+    group = await repository.get_by_id(db_session, group_id)
     if group is None:
-        raise GroupNotFound()
+        raise GroupNotFoundError()
 
     if group.is_archived:
         raise GroupAlreadyArchivedError()
@@ -198,9 +198,9 @@ async def restore_group(
     actor_id: int,
     group_id: int,
 ) -> None:
-    group = await repository.GroupRepository.get_by_id(db_session, group_id)
+    group = await repository.get_by_id(db_session, group_id)
     if group is None:
-        raise GroupNotFound()
+        raise GroupNotFoundError()
 
     if not group.is_archived:
         raise GroupNotArchivedError()
