@@ -7,3 +7,9 @@ class UserAlreadyGraduatedError(AppException):
     status_code = status.HTTP_409_CONFLICT
     detail = "User is already graduated"
     error_code = "USER_ALREADY_GRADUATED"
+
+
+class UserAlreadyWithdrawnError(AppException):
+    status_code = status.HTTP_409_CONFLICT
+    detail = "User is already withdrawn"
+    error_code = "USER_ALREADY_WITHDRAWN"

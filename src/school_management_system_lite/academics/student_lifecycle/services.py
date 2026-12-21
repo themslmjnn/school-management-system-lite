@@ -3,6 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.academics.student_lifecycle.utils.exceptions import (
     UserAlreadyGraduatedError,
+    UserAlreadyWithdrawnError,
 )
 from school_management_system_lite.users.repositories import user as user_repository
 from school_management_system_lite.users.utils.constants import STUDENT_ROLE
@@ -33,6 +34,32 @@ async def graduate_student(
 
     logger.info(
         "user_graduated",
+        user_id=user_id,
+        actor_id=actor_id,
+    )
+
+
+async def withdraw_student(
+    db_session: AsyncSession,
+    *,
+    actor_id: int,
+    user_id: int,
+) -> None:
+    user = await user_repository.get_by_id(
+        db_session, user_id=user_id, allowed_roles=STUDENT_ROLE, lock_row=True
+    )
+    if user is None:
+        raise UserNotFoundError()
+
+    if user.status == UserStatus.WITHDRAWN:
+        raise UserAlreadyWithdrawnError()
+
+    user.status = UserStatus.WITHDRAWN
+
+    await db_session.commit()
+
+    logger.info(
+        "user_withdrawn",
         user_id=user_id,
         actor_id=actor_id,
     )
