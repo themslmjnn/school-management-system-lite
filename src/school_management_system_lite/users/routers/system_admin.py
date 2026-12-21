@@ -208,10 +208,12 @@ async def reactivate_user_account(
     redis_client: redis_client_dep,
     authenticated_user: require_system_admin,
     user_id: Annotated[int, Path(ge=1, le=2147483647)],
+    settings: Annotated[Settings, Depends(get_settings)],
 ):
     await user_admin_service.reactivate_user_account(
         db_session,
         redis_client,
         actor_id=authenticated_user.user_id,
         user_id=user_id,
+        settings=settings,
     )

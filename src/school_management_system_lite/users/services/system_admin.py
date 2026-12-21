@@ -472,6 +472,7 @@ async def reactivate_user_account(
     *,
     actor_id: int,
     user_id: int,
+    settings: Settings,
 ) -> None:
     user = await user_base_repository.get_by_id(
         db_session, user_id=user_id, excluded_roles=SYSTEM_ADMIN_ROLE, lock_row=True
@@ -512,7 +513,7 @@ async def reactivate_user_account(
     )
 
     send_email_in_background(
-        send_admin_account_reactivation_email(user_email),
+        send_admin_account_reactivation_email(user_email, settings),
         email_type=EmailType.ADMIN_ACCOUNT_REACTIVATION,
     )
 
