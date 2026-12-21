@@ -10,7 +10,7 @@ from school_management_system_lite.auth.repositories import (
     password_reset as auth_password_reset_repository,
 )
 from school_management_system_lite.auth.utils.exceptions import (
-    ResendActivationEmailDenied,
+    ResendActivationEmailDeniedError,
 )
 from school_management_system_lite.core.config import Settings
 from school_management_system_lite.core.email.templates.account_activation import (
@@ -111,7 +111,7 @@ async def resend_activation_email(
             requested_by=actor_id,
         )
 
-        raise ResendActivationEmailDenied()
+        raise ResendActivationEmailDeniedError()
 
     raw_activation_token, activation_token_hash = generate_token()
     activation_token_expires_at = datetime.now(UTC) + timedelta(

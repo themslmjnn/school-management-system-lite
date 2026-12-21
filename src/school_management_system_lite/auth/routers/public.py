@@ -11,7 +11,7 @@ from school_management_system_lite.auth.schemas.public import (
 )
 from school_management_system_lite.auth.services import public as auth_service_public
 from school_management_system_lite.core.config import Settings, get_settings
-from school_management_system_lite.core.dependencies.auth import db_session_dep
+from school_management_system_lite.core.dependencies.database import db_session_dep
 from school_management_system_lite.core.dependencies.redis import redis_client_dep
 from school_management_system_lite.core.limiter import limiter
 
