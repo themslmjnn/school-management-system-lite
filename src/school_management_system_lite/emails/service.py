@@ -1,3 +1,4 @@
+import structlog
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -10,8 +11,10 @@ from school_management_system_lite.emails.schemas import (
     EmailFiltersAdmin,
     EmailResponseAdminDetailed,
 )
-from school_management_system_lite.emails.utils.enums import EmailSortField
+from school_management_system_lite.emails.utils.enums import EmailSortField, EmailStatus
 from school_management_system_lite.emails.utils.exceptions import EmailNotFoundError
+
+logger = structlog.get_logger(__name__)
 
 
 async def list_emails(
@@ -60,11 +63,20 @@ async def get_email(
     return response
 
 
-async def retry_failed_email(db_session: AsyncSession, email_id: int) -> None:
+async def retry_failed_email(
+    db_session: AsyncSession, *, actor_id: int, email_id: int
+) -> None:
     failed_email = await email_repository.get_by_id(db_session, email_id)
     if failed_email is None:
         raise EmailNotFoundError()
 
-    email_repository.reset_for_retry(failed_email)
+    if failed_email.status == EmailStatus.FAILED:
+        email_repository.reset_for_retry(failed_email)
 
     await db_session.commit()
+
+    logger.info(
+        "failed_email_scheduled_for_retry",
+        email_id=email_id,
+        actor_id=actor_id,
+    )

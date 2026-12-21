@@ -60,14 +60,16 @@ async def get_email(
 
 @router.post(
     "/admin/emails/{email_id}/retry",
-    status_code=status.HTTP_204_NO_CONTENT,
+    status_code=status.HTTP_202_ACCEPTED,
 )
 @limiter.limit("7/minute", key_func=get_user_identifier)
 async def retry_failed_email(
     request: Request,
     response: Response,
     db_session: db_session_dep,
-    _authenticated_user: require_system_admin,
+    authenticated_user: require_system_admin,
     email_id: Annotated[int, Path(ge=1, le=2147483647)],
 ):
-    await email_admin_service.retry_failed_email(db_session, email_id)
+    await email_admin_service.retry_failed_email(
+        db_session, actor_id=authenticated_user.user_id, email_id=email_id
+    )
