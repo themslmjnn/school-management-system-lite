@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from pydantic import BaseModel, Field, ValidationInfo, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
 from school_management_system_lite.core.utils.validators import (
     reject_control_characters,
@@ -9,6 +9,9 @@ from school_management_system_lite.emails.utils.enums import EmailStatus, EmailT
 
 
 class EmailResponseAdminBase(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
     recipient_email: str
     subject: str
     email_type: EmailType
