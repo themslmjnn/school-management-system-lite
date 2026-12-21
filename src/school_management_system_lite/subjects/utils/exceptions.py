@@ -1,5 +1,4 @@
 from fastapi import status
-from sqlalchemy.exc import IntegrityError
 
 from school_management_system_lite.core.exceptions.handlers import AppException
 
@@ -30,6 +29,6 @@ class SubjectNotArchivedError(AppException):
     error_code = "SUBJECT_NOT_ARCHIVED"
 
 
-def handle_subject_code_integrity_error(exc: IntegrityError) -> None:
-    if "uq_subjects_code" in str(exc.orig):
+def handle_subject_code_integrity_error(constraint_name: str | None) -> None:
+    if constraint_name == "uq_subjects_code":
         raise SubjectCodeAlreadyTakenError()
