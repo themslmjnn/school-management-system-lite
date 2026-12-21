@@ -1,4 +1,3 @@
-from collections.abc import Sequence
 from datetime import UTC, datetime
 
 import structlog
@@ -13,7 +12,6 @@ from school_management_system_lite.core.redis.wrappers import get_cache, set_cac
 from school_management_system_lite.core.utils.enums import OrderBy
 from school_management_system_lite.subjects import repository, schemas
 from school_management_system_lite.subjects.models import Subject
-from school_management_system_lite.subjects.repository import SubjectRepository
 from school_management_system_lite.subjects.utils.enums import SubjectSortField
 from school_management_system_lite.subjects.utils.exceptions import (
     SubjectAlreadyArchivedError,
@@ -219,17 +217,3 @@ async def restore_subject(
         subject_id=subject_id,
         actor_id=actor_id,
     )
-
-
-class SubjectService:
-    @staticmethod
-    async def get_subjects(db_session: AsyncSession) -> Sequence[Subject]:
-        return await SubjectRepository.get_subjects(db_session)
-
-    @staticmethod
-    async def get_subject(db_session: AsyncSession, subject_id: int) -> Subject:
-        subject = await SubjectRepository.get_by_id(db_session, subject_id)
-        if subject is None:
-            raise SubjectNotFoundError()
-
-        return subject

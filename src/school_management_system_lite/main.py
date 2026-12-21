@@ -29,7 +29,7 @@ from school_management_system_lite.emails.router import router as emails_module_
 from school_management_system_lite.groups.routers import (
     router as groups_module_routers,
 )
-from school_management_system_lite.subjects.router import (
+from school_management_system_lite.subjects.routers import (
     router as subjects_module_routers,
 )
 from school_management_system_lite.users.routers import router as users_module_routers

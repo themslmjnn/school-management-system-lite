@@ -1,4 +1,3 @@
-from collections.abc import Sequence
 from typing import Annotated
 
 from fastapi import APIRouter, Path, Query, Request, Response, status
@@ -137,21 +136,3 @@ async def restore_subject(
         actor_id=authenticated_user.user_id,
         subject_id=subject_id,
     )
-
-
-@router.get(
-    "", response_model=Sequence[SubjectResponseBase], status_code=status.HTTP_200_OK
-)
-async def get_subjects(db_session: db_session_dep):
-    return await SubjectService.get_subjects(db_session)
-
-
-@router.get(
-    "/{subject_id}",
-    response_model=SubjectResponseDetailed,
-    status_code=status.HTTP_200_OK,
-)
-async def get_subject(
-    db_session: db_session_dep, subject_id: Annotated[int, Path(ge=1)]
-):
-    return await SubjectService.get_subject(db_session, subject_id)
