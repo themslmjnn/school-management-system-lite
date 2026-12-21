@@ -48,7 +48,7 @@ The admin only chooses the user, by ID. There is nothing else to send.
 2. The account becomes inactive.
 3. The user's current login is invalidated.
 4. A notification email is placed in the email queue, addressed to the user.
-5. The saved (cached) profile views of this user that admins and staff see are cleared, so the next time they are requested they show the new status. If the cache is unavailable, the deactivation still works.
+5. The saved (cached) admin views of this user's profile are cleared, so the next time an admin requests the profile it shows the new status. If the cache is unavailable, the deactivation still works.
 
 Steps 2 to 4 are saved together. If saving fails, nothing is changed and no email is queued. A successful deactivation returns no content.
 
@@ -82,14 +82,14 @@ In every refused case, nothing is changed and no email is queued.
 ## Rules to be aware of
 
 - Each admin is limited to 5 requests per minute. Requests that end in "user not found", "already inactive", or "pending activation" also count.
-- The user's login is invalidated even if they are not currently logged in.
+- The user's current login is invalidated even if they are not using the system at that moment. A user who has never logged in can be deactivated too.
 - If two requests deactivate the same user at the same moment, only the first succeeds. The second is refused as already inactive, so only one email is queued.
 
 ## Limitations and trade-offs
 
 - **The previous status is not stored.** A graduated, expelled, or withdrawn user can be deactivated, and that status is replaced with inactive. This was a deliberate decision.
 - **Pending requests are not cancelled.** An email change request or a password reset link created earlier is not removed. It can't be used while the account is inactive.
-- **Cache problems.** If the cache can't be cleared, admins and staff may see the old status until the saved view expires.
+- **Cache problems.** If the cache can't be cleared, admins may see the old status until the saved view expires.
 - **No dedicated history.** The system logs which admin deactivated which user, and the queued email records the admin who triggered it. There is no separate history of status changes.
 - **System admin accounts can't be deactivated** with this function.
 
@@ -136,7 +136,7 @@ In every refused case, nothing is changed and no email is queued.
 2. Аккаунт становится неактивным.
 3. Текущий вход пользователя аннулируется.
 4. Уведомление ставится в очередь писем и адресуется пользователю.
-5. Сохранённые в кэше представления профиля этого пользователя, которые видят администраторы и сотрудники, удаляются, поэтому при следующем запросе показывается новый статус. Если кэш недоступен, деактивация всё равно проходит.
+5. Сохранённые в кэше административные представления профиля этого пользователя удаляются, поэтому при следующем запросе администратор увидит новый статус. Если кэш недоступен, деактивация всё равно проходит.
 
 Шаги 2–4 сохраняются вместе. Если сохранить не удалось, не изменится ничего и письмо не будет поставлено в очередь. В ответ на успешный запрос ничего не возвращается.
 
@@ -170,14 +170,14 @@ In every refused case, nothing is changed and no email is queued.
 ## Правила, о которых стоит знать
 
 - Каждый администратор ограничен 5 запросами в минуту. Запросы, завершившиеся отказом «пользователь не найден», «уже неактивен» или «ожидает активации», тоже считаются.
-- Вход пользователя аннулируется, даже если он сейчас не в системе.
+- Текущий вход пользователя аннулируется, даже если в этот момент он не работает в системе. Пользователя, который ещё ни разу не входил, тоже можно деактивировать.
 - Если два запроса одновременно деактивируют одного пользователя, успешным будет только первый. Второй получит отказ, так как аккаунт уже неактивен, поэтому в очередь попадёт только одно письмо.
 
 ## Ограничения
 
 - **Прежний статус не сохраняется.** Выпускника, отчисленного или выбывшего пользователя можно деактивировать, и его статус заменяется на «неактивен». Это осознанное решение.
 - **Ранее созданные запросы не отменяются.** Созданный ранее запрос на смену почты или ссылка сброса пароля не удаляются. Пока аккаунт неактивен, воспользоваться ими нельзя.
-- **Проблемы с кэшем.** Если очистить кэш не удалось, администраторы и сотрудники могут видеть старый статус, пока не истечёт срок сохранённого представления.
+- **Проблемы с кэшем.** Если очистить кэш не удалось, администраторы могут видеть старый статус, пока не истечёт срок сохранённого представления.
 - **Нет отдельной истории изменений.** Система записывает в журнал, какой администратор деактивировал какого пользователя, а в письме из очереди сохраняется администратор, вызвавший отправку. Отдельной истории смены статусов нет.
 - **Аккаунты системных администраторов** этой функцией деактивировать нельзя.
 
