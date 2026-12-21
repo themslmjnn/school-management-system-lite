@@ -70,7 +70,10 @@ async def list_subjects(
     response_model=schemas.SubjectResponseAdminDetailed,
     status_code=status.HTTP_200_OK,
 )
+@limiter.limit("10/minute", key_func=get_user_identifier)
 async def get_subject(
+    request: Request,
+    response: Response,
     db_session: db_session_dep,
     redis_client: redis_client_dep,
     _authenticated_user: require_system_admin,
@@ -80,9 +83,8 @@ async def get_subject(
 
 
 @router.patch(
-    "/{subject_id}",
-    response_model=SubjectResponseDetailed,
-    status_code=status.HTTP_200_OK,
+    "/admin/subjects/{subject_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
 )
 async def update_subject(
     db_session: db_session_dep,

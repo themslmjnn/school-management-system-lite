@@ -69,7 +69,10 @@ async def list_groups(
     response_model=schemas.GroupResponseAdminDetailed,
     status_code=status.HTTP_200_OK,
 )
+@limiter.limit("10/minute", key_func=get_user_identifier)
 async def get_group(
+    request: Request,
+    response: Response,
     db_session: db_session_dep,
     redis_client: redis_client_dep,
     _authenticated_user: require_system_admin,
