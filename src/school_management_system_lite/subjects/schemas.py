@@ -19,7 +19,7 @@ class SubjectResponseAdminDetailed(SubjectResponseBase):
     created_at: datetime
 
 
-class CreateSubject(BaseModel):
+class CreateSubjectAdmin(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: str = Field(min_length=5, max_length=100)
@@ -27,7 +27,7 @@ class CreateSubject(BaseModel):
     description: str | None = Field(max_length=500, default=None)
 
 
-class UpdateSubject(BaseModel):
+class UpdateSubjectAdmin(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: str | None = Field(min_length=5, max_length=100, default=None)

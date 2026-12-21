@@ -1,9 +1,11 @@
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
+import structlog
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from school_management_system_lite.subjects import schemas
 from school_management_system_lite.subjects.exceptions import (
     SubjectAlreadyArchivedError,
     SubjectNotArchivedError,
@@ -12,34 +14,57 @@ from school_management_system_lite.subjects.exceptions import (
 )
 from school_management_system_lite.subjects.models import Subject
 from school_management_system_lite.subjects.repository import SubjectRepository
-from school_management_system_lite.subjects.schemas import CreateSubject, UpdateSubject
+from school_management_system_lite.users.utils.helpers import (
+    get_integrity_error_constraint_name,
+)
+
+logger = structlog.get_logger(__name__)
+
+
+async def create_subject(
+    db_session: AsyncSession,
+    *,
+    actor_id: int,
+    payload: schemas.CreateSubjectAdmin,
+) -> Subject:
+    try:
+        new_subject = Subject(
+            name=payload.name,
+            code=payload.code,
+            description=payload.description,
+            created_by=actor_id,
+        )
+
+        db_session.add(new_subject)
+        await db_session.commit()
+        await db_session.refresh(new_subject)
+
+    except IntegrityError as exc:
+        await db_session.rollback()
+
+        constaint_name = get_integrity_error_constraint_name(exc)
+
+        logger.warning(
+            "subject_creation_failed",
+            failure_reason="integrity_error",
+            constaint_name=constaint_name,
+            requested_by=actor_id,
+        )
+
+        handle_subject_code_integrity_error(exc)
+
+        raise
+
+    logger.info(
+        "group_created",
+        subject_id=new_subject.id,
+        created_by=actor_id,
+    )
+
+    return new_subject
 
 
 class SubjectService:
-    @staticmethod
-    async def create_subject(
-        db_session: AsyncSession, payload: CreateSubject
-    ) -> Subject:
-        try:
-            new_subject = Subject(
-                name=payload.name,
-                code=payload.code,
-                description=payload.description,
-            )
-
-            db_session.add(new_subject)
-            await db_session.commit()
-            await db_session.refresh(new_subject)
-
-        except IntegrityError as exc:
-            await db_session.rollback()
-
-            handle_subject_code_integrity_error(exc)
-
-            raise
-
-        return new_subject
-
     @staticmethod
     async def update_subject(
         db_session: AsyncSession, subject_id: int, payload: UpdateSubject

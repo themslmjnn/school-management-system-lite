@@ -1,31 +1,34 @@
 from collections.abc import Sequence
 from typing import Annotated
 
-from fastapi import APIRouter, Path, status
+from fastapi import APIRouter, Path, Request, Response, status
 
-from school_management_system_lite.core.dependencies.auth import db_session_dep
-from school_management_system_lite.subjects.schemas import (
-    CreateSubject,
-    SubjectResponseBase,
-    SubjectResponseDetailed,
-    UpdateSubject,
-)
-from school_management_system_lite.subjects.service import SubjectService
+from school_management_system_lite.core.dependencies.auth import require_system_admin
+from school_management_system_lite.core.dependencies.database import db_session_dep
+from school_management_system_lite.core.limiter import get_user_identifier, limiter
+from school_management_system_lite.subjects import schemas, services
 
-router = APIRouter(
-    prefix="/subjects",
-    tags=["Subjects"],
-)
+router = APIRouter(tags=["Subjects Module - System Admin & Director"])
 
 
 @router.post(
-    "", response_model=SubjectResponseDetailed, status_code=status.HTTP_201_CREATED
+    "/groups",
+    response_model=schemas.SubjectResponseAdminDetailed,
+    status_code=status.HTTP_201_CREATED,
 )
+@limiter.limit("7/minute", key_func=get_user_identifier)
 async def create_subject(
+    request: Request,
+    response: Response,
     db_session: db_session_dep,
-    payload: CreateSubject,
+    authenticated_user: require_system_admin,
+    payload: schemas.CreateSubjectAdmin,
 ):
-    return await SubjectService.create_subject(db_session, payload)
+    return await services.create_subject(
+        db_session,
+        actor_id=authenticated_user.user_id,
+        payload=payload,
+    )
 
 
 @router.patch(
