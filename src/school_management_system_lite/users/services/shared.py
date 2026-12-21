@@ -68,7 +68,7 @@ async def get_my_profile(
 async def request_email_change(
     db_session: AsyncSession,
     user_id: int,
-    payload: user_schemas_shared.UpdateMyEmail,
+    payload: user_schemas_shared.RequestEmailChange,
     settings: Settings,
 ) -> None:
     user = await user_base_repository.get_by_id(db_session, user_id=user_id)

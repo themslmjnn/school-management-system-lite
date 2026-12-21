@@ -38,7 +38,7 @@ async def request_email_change(
     response: Response,
     db_session: db_session_dep,
     authenticated_user: authenticated_user,
-    payload: user_schemas_shared.UpdateMyEmail,
+    payload: user_schemas_shared.RequestEmailChange,
     settings: Annotated[Settings, Depends(get_settings)],
 ):
     await user_service_shared.request_email_change(

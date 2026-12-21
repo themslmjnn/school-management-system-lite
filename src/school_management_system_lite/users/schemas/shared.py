@@ -18,7 +18,7 @@ class UserSelfResponseDetailed(BaseModel):
     created_at: datetime
 
 
-class UpdateMyEmail(BaseModel):
+class RequestEmailChange(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     new_email: str = Field(max_length=50)
