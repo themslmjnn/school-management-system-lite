@@ -1,6 +1,7 @@
 import re
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock
 
 import pytest
 from pytest_mock import MockerFixture
@@ -18,13 +19,12 @@ from school_management_system_lite.users.repositories import (
     email_change as user_email_change_repository,
 )
 from school_management_system_lite.users.repositories import (
-    user as user_base_repository,
+    user as user_repository,
 )
-from school_management_system_lite.users.schemas.shared import UpdateMyEmail
+from school_management_system_lite.users.schemas.shared import RequestEmailChange
 from school_management_system_lite.users.services import shared as user_service_shared
 from school_management_system_lite.users.utils.exceptions import (
     EmailAlreadyTakenError,
-    EmailChangeRequestInProgressError,
     UserNotFoundError,
 )
 from tests.factories import make_email_change, make_user
@@ -40,10 +40,6 @@ EMAIL_CHANGE_SUBJECT = "Confirm your new SMS Lite email address"
 EMAIL_CHANGE_TOKEN_PATTERN = re.compile(
     r"/me/email-confirmation\?token=([A-Za-z0-9_-]+)"
 )
-EMAIL_CHANGE_LOOKUP_PATH = (
-    "school_management_system_lite.users.services.shared"
-    ".email_change_repository.get_by_user_id"
-)
 
 SETTINGS = get_settings()
 
@@ -58,7 +54,7 @@ def _request_values(email_change: UserEmailChange) -> tuple[str, str, datetime]:
 
 async def _get_queued_emails(
     test_db_session: AsyncSession, recipient_email: str
-) -> list[Email]:
+) -> Sequence[Email]:
     return await email_repository.get_by_recipient_email(
         test_db_session,
         recipient_email,
@@ -68,7 +64,7 @@ async def _get_queued_emails(
     )
 
 
-class TestSuccess:
+class TestSuccessFlow:
     async def test_request_email_change_new_address_saves_request_and_queues_email(
         self, test_db_session: AsyncSession
     ) -> None:
@@ -78,7 +74,7 @@ class TestSuccess:
         await test_db_session.commit()
 
         await user_service_shared.request_email_change(
-            test_db_session, user_id, UpdateMyEmail(new_email=NEW_EMAIL), SETTINGS
+            test_db_session, user_id, RequestEmailChange(new_email=NEW_EMAIL), SETTINGS
         )
         await test_db_session.rollback()
 
@@ -86,9 +82,7 @@ class TestSuccess:
             test_db_session, user_id
         )
         queued_emails = await _get_queued_emails(test_db_session, NEW_EMAIL)
-        stored_user = await user_base_repository.get_by_id(
-            test_db_session, user_id=user_id
-        )
+        stored_user = await user_repository.get_by_id(test_db_session, user_id=user_id)
 
         assert email_change is not None
         assert email_change.new_email == NEW_EMAIL
@@ -108,7 +102,7 @@ class TestSuccess:
         await test_db_session.commit()
 
         await user_service_shared.request_email_change(
-            test_db_session, user_id, UpdateMyEmail(new_email=NEW_EMAIL), SETTINGS
+            test_db_session, user_id, RequestEmailChange(new_email=NEW_EMAIL), SETTINGS
         )
         await test_db_session.rollback()
 
@@ -138,7 +132,7 @@ class TestSuccess:
 
         started_at = datetime.now(UTC)
         await user_service_shared.request_email_change(
-            test_db_session, user_id, UpdateMyEmail(new_email=NEW_EMAIL), SETTINGS
+            test_db_session, user_id, RequestEmailChange(new_email=NEW_EMAIL), SETTINGS
         )
         finished_at = datetime.now(UTC)
 
@@ -161,29 +155,41 @@ class TestSuccess:
         user = await make_user(test_db_session)
         user_id = user.id
 
-        _, old_raw_token = await make_email_change(
+        old_request, old_raw_token = await make_email_change(
             test_db_session,
             user,
             new_email=PENDING_EMAIL,
             expires_at=datetime.now(UTC) - timedelta(minutes=1),
         )
+        old_updated_at = old_request.updated_at
 
         await test_db_session.commit()
 
         await user_service_shared.request_email_change(
-            test_db_session, user_id, UpdateMyEmail(new_email=NEW_EMAIL), SETTINGS
+            test_db_session,
+            user_id,
+            RequestEmailChange(new_email=NEW_EMAIL),
+            SETTINGS,
         )
         await test_db_session.rollback()
+        test_db_session.expire_all()
 
         email_change = await user_email_change_repository.get_by_user_id(
             test_db_session, user_id
         )
+        queued_emails = await _get_queued_emails(test_db_session, NEW_EMAIL)
 
         assert email_change is not None
         assert email_change.new_email == NEW_EMAIL
-        assert not verify_token(old_raw_token, email_change.email_change_token_hash)
         assert email_change.email_change_token_expires_at > datetime.now(UTC)
-        assert len(await _get_queued_emails(test_db_session, NEW_EMAIL)) == 1
+        assert email_change.updated_at > old_updated_at
+        assert not verify_token(old_raw_token, email_change.email_change_token_hash)
+        assert len(queued_emails) == 1
+
+        token_match = EMAIL_CHANGE_TOKEN_PATTERN.search(queued_emails[0].html_body)
+
+        assert token_match is not None
+        assert verify_token(token_match.group(1), email_change.email_change_token_hash)
 
     async def test_request_email_change_address_pending_elsewhere_saves_request(
         self, test_db_session: AsyncSession
@@ -201,9 +207,13 @@ class TestSuccess:
         await test_db_session.commit()
 
         await user_service_shared.request_email_change(
-            test_db_session, requester_id, UpdateMyEmail(new_email=NEW_EMAIL), SETTINGS
+            test_db_session,
+            requester_id,
+            RequestEmailChange(new_email=NEW_EMAIL),
+            SETTINGS,
         )
         await test_db_session.rollback()
+        test_db_session.expire_all()
 
         requester_request = await user_email_change_repository.get_by_user_id(
             test_db_session, requester_id
@@ -228,7 +238,10 @@ class TestNoChange:
         await test_db_session.commit()
 
         await user_service_shared.request_email_change(
-            test_db_session, user_id, UpdateMyEmail(new_email=CURRENT_EMAIL), SETTINGS
+            test_db_session,
+            user_id,
+            RequestEmailChange(new_email=CURRENT_EMAIL),
+            SETTINGS,
         )
         await test_db_session.rollback()
 
@@ -253,7 +266,10 @@ class TestNoChange:
         await test_db_session.commit()
 
         await user_service_shared.request_email_change(
-            test_db_session, user_id, UpdateMyEmail(new_email=CURRENT_EMAIL), SETTINGS
+            test_db_session,
+            user_id,
+            RequestEmailChange(new_email=CURRENT_EMAIL),
+            SETTINGS,
         )
         await test_db_session.rollback()
 
@@ -265,41 +281,8 @@ class TestNoChange:
         assert _request_values(email_change) == original_values
 
 
-class TestDBConstraints:
-    async def test_request_email_change_concurrent_first_request_raises_in_progress(
-        self, test_db_session: AsyncSession
-    ) -> None:
-        user = await make_user(test_db_session)
-        user_id = user.id
-
-        saved_request, _ = await make_email_change(
-            test_db_session, user, new_email=PENDING_EMAIL
-        )
-        saved_values = _request_values(saved_request)
-
-        await test_db_session.commit()
-
-        with (
-            patch(EMAIL_CHANGE_LOOKUP_PATH, new=AsyncMock(return_value=None)),
-            pytest.raises(EmailChangeRequestInProgressError),
-        ):
-            await user_service_shared.request_email_change(
-                test_db_session, user_id, UpdateMyEmail(new_email=NEW_EMAIL), SETTINGS
-            )
-
-        await test_db_session.rollback()
-
-        email_change = await user_email_change_repository.get_by_user_id(
-            test_db_session, user_id
-        )
-
-        assert email_change is not None
-        assert _request_values(email_change) == saved_values
-        assert await _get_queued_emails(test_db_session, NEW_EMAIL) == []
-
-
 class TestFailureHandling:
-    async def test_request_email_change_unrelated_integrity_error_re_raises_and_saves_nothing(
+    async def test_request_email_change_commit_failure_re_raises_and_saves_nothing(
         self, test_db_session: AsyncSession, mocker: MockerFixture
     ) -> None:
         user = await make_user(test_db_session)
@@ -311,12 +294,15 @@ class TestFailureHandling:
             test_db_session,
             "commit",
             new_callable=AsyncMock,
-            side_effect=IntegrityError("INSERT", {}, Exception("unrelated failure")),
+            side_effect=IntegrityError("INSERT", {}, Exception("commit failure")),
         )
 
         with pytest.raises(IntegrityError):
             await user_service_shared.request_email_change(
-                test_db_session, user_id, UpdateMyEmail(new_email=NEW_EMAIL), SETTINGS
+                test_db_session,
+                user_id,
+                RequestEmailChange(new_email=NEW_EMAIL),
+                SETTINGS,
             )
 
         await test_db_session.rollback()
@@ -337,7 +323,7 @@ class TestRejectedRequests:
             await user_service_shared.request_email_change(
                 test_db_session,
                 UNKNOWN_USER_ID,
-                UpdateMyEmail(new_email=NEW_EMAIL),
+                RequestEmailChange(new_email=NEW_EMAIL),
                 SETTINGS,
             )
 
@@ -354,7 +340,10 @@ class TestRejectedRequests:
 
         with pytest.raises(EmailAlreadyTakenError):
             await user_service_shared.request_email_change(
-                test_db_session, user_id, UpdateMyEmail(new_email=TAKEN_EMAIL), SETTINGS
+                test_db_session,
+                user_id,
+                RequestEmailChange(new_email=TAKEN_EMAIL),
+                SETTINGS,
             )
 
         await test_db_session.rollback()
@@ -382,7 +371,10 @@ class TestRejectedRequests:
 
         with pytest.raises(EmailAlreadyTakenError):
             await user_service_shared.request_email_change(
-                test_db_session, user_id, UpdateMyEmail(new_email=TAKEN_EMAIL), SETTINGS
+                test_db_session,
+                user_id,
+                RequestEmailChange(new_email=TAKEN_EMAIL),
+                SETTINGS,
             )
 
         await test_db_session.rollback()

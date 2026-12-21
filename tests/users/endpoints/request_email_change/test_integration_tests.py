@@ -1,4 +1,5 @@
-from unittest.mock import AsyncMock, patch
+from collections.abc import Sequence
+from unittest.mock import AsyncMock
 
 import pytest
 from fastapi import status
@@ -66,7 +67,7 @@ async def _create_user_with_header(
 
 async def _get_queued_emails(
     test_db_session: AsyncSession, recipient_email: str
-) -> list[Email]:
+) -> Sequence[Email]:
     return await email_repository.get_by_recipient_email(
         test_db_session,
         recipient_email,
@@ -87,7 +88,7 @@ async def _use_up_rate_limit(client: AsyncClient, headers: dict[str, str]) -> li
     ]
 
 
-class TestSuccess:
+class TestSuccessFlow:
     @pytest.mark.parametrize(
         "role",
         ALL_ROLES,
@@ -165,6 +166,37 @@ class TestSuccess:
         assert email_change.new_email == NEW_EMAIL
         assert len(queued_emails) == 1
 
+    async def test_request_email_change_existing_request_returns_202_and_replaces_it(
+        self, test_db_session: AsyncSession, integration_client: AsyncClient
+    ) -> None:
+        user = await make_user(test_db_session)
+        headers = await make_auth_header(test_db_session, user)
+        user_id = user.id
+
+        pending_request, _ = await make_email_change(
+            test_db_session, user, new_email=PENDING_EMAIL
+        )
+        old_token_hash = pending_request.email_change_token_hash
+
+        await test_db_session.commit()
+
+        response = await integration_client.post(
+            EMAIL_CHANGE_URL, headers=headers, json={"new_email": NEW_EMAIL}
+        )
+        await test_db_session.rollback()
+        test_db_session.expire_all()
+
+        email_change = await user_email_change_repository.get_by_user_id(
+            test_db_session, user_id
+        )
+        queued_emails = await _get_queued_emails(test_db_session, NEW_EMAIL)
+
+        assert response.status_code == status.HTTP_202_ACCEPTED
+        assert email_change is not None
+        assert email_change.new_email == NEW_EMAIL
+        assert email_change.email_change_token_hash != old_token_hash
+        assert len(queued_emails) == 1
+
 
 class TestNoChange:
     async def test_request_email_change_current_email_returns_202_and_saves_nothing(
@@ -234,41 +266,8 @@ class TestAuth:
         assert await _get_queued_emails(test_db_session, NEW_EMAIL) == []
 
 
-class TestDBConstraints:
-    async def test_request_email_change_concurrent_first_request_returns_409(
-        self, test_db_session: AsyncSession, integration_client: AsyncClient
-    ) -> None:
-        user = await make_user(test_db_session)
-        headers = await make_auth_header(test_db_session, user)
-        user_id = user.id
-
-        await make_email_change(test_db_session, user, new_email=PENDING_EMAIL)
-
-        await test_db_session.commit()
-
-        with patch(EMAIL_CHANGE_LOOKUP_PATH, new=AsyncMock(return_value=None)):
-            response = await integration_client.post(
-                EMAIL_CHANGE_URL, headers=headers, json={"new_email": NEW_EMAIL}
-            )
-
-        await test_db_session.rollback()
-
-        email_change = await user_email_change_repository.get_by_user_id(
-            test_db_session, user_id
-        )
-
-        assert response.status_code == status.HTTP_409_CONFLICT
-        assert (
-            response.json()["error_code"]
-            == user_exceptions.EmailChangeRequestInProgressError.error_code
-        )
-        assert email_change is not None
-        assert email_change.new_email == PENDING_EMAIL
-        assert await _get_queued_emails(test_db_session, NEW_EMAIL) == []
-
-
 class TestFailureHandling:
-    async def test_request_email_change_unrelated_integrity_error_returns_500_and_saves_nothing(
+    async def test_request_email_change_commit_failure_returns_500_and_saves_nothing(
         self,
         test_db_session: AsyncSession,
         server_error_client: AsyncClient,
@@ -280,7 +279,7 @@ class TestFailureHandling:
             AsyncSession,
             "commit",
             new_callable=AsyncMock,
-            side_effect=IntegrityError("INSERT", {}, Exception("unrelated failure")),
+            side_effect=IntegrityError("INSERT", {}, Exception("commit failure")),
         )
 
         response = await server_error_client.post(
@@ -357,7 +356,7 @@ class TestRejectedRequests:
         assert await _get_queued_emails(test_db_session, NEW_EMAIL) == []
 
 
-class TestRateLimit:
+class TestRateLimiting:
     async def test_request_email_change_sixth_request_within_minute_returns_429(
         self,
         test_db_session: AsyncSession,
