@@ -254,7 +254,7 @@ async def reset_password(db_session: AsyncSession, payload: ResetPassword) -> No
     reset_password_token_hash = sha256(payload.reset_password_token)
 
     user = await auth_password_reset_repository.get_by_password_reset_token_hash(
-        db_session, reset_password_token_hash
+        db_session, reset_password_token_hash, lock_row=True
     )
     if user is None:
         logger.warning(

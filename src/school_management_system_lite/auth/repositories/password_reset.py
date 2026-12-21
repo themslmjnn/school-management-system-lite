@@ -20,7 +20,10 @@ async def get_by_user_id(
 
 
 async def get_by_password_reset_token_hash(
-    db_session: AsyncSession, password_reset_token_hash: str
+    db_session: AsyncSession,
+    password_reset_token_hash: str,
+    *,
+    lock_row=True,
 ) -> User | None:
     stmt = (
         select(User)
@@ -33,6 +36,9 @@ async def get_by_password_reset_token_hash(
             contains_eager(User.password_reset),
         )
     )
+
+    if lock_row:
+        stmt = stmt.with_for_update(of=UserPasswordReset)
 
     result = await db_session.execute(stmt)
 
