@@ -171,21 +171,32 @@ async def update_subject(
     )
 
 
+async def archive_subject(
+    db_session: AsyncSession,
+    *,
+    actor_id: int,
+    subject_id: int,
+) -> None:
+    subject = await repository.get_by_id(db_session, subject_id)
+    if subject is None:
+        raise SubjectNotFoundError()
+
+    if subject.is_archived:
+        raise SubjectAlreadyArchivedError()
+
+    subject.is_archived = True
+    subject.archived_at = datetime.now(UTC)
+
+    await db_session.commit()
+
+    logger.info(
+        "group_archived",
+        subject_id=subject_id,
+        archived_by=actor_id,
+    )
+
+
 class SubjectService:
-    @staticmethod
-    async def archive_subject(db_session: AsyncSession, subject_id: int) -> None:
-        subject = await SubjectRepository.get_by_id(db_session, subject_id)
-        if subject is None:
-            raise SubjectNotFoundError()
-
-        if subject.is_archived:
-            raise SubjectAlreadyArchivedError()
-
-        subject.is_archived = True
-        subject.archived_at = datetime.now(UTC)
-
-        await db_session.commit()
-
     @staticmethod
     async def restore_subject(db_session: AsyncSession, subject_id: int) -> None:
         subject = await SubjectRepository.get_by_id(db_session, subject_id)

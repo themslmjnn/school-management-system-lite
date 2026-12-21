@@ -103,12 +103,22 @@ async def update_subject(
     )
 
 
-@router.patch("/{subject_id}/archive", status_code=status.HTTP_204_NO_CONTENT)
+@router.patch(
+    "/admins/subjects/{subject_id}/archive", status_code=status.HTTP_204_NO_CONTENT
+)
+@limiter.limit("5/minute", key_func=get_user_identifier)
 async def archive_subject(
+    request: Request,
+    response: Response,
     db_session: db_session_dep,
-    subject_id: Annotated[int, Path(ge=1)],
+    authenticated_user: require_system_admin,
+    subject_id: Annotated[int, Path(ge=1, le=2147483647)],
 ):
-    await SubjectService.archive_subject(db_session, subject_id)
+    await services.archive_subject(
+        db_session,
+        actor_id=authenticated_user.user_id,
+        subject_id=subject_id,
+    )
 
 
 @router.patch("/{subject_id}/restore", status_code=status.HTTP_204_NO_CONTENT)
