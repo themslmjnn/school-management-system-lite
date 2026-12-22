@@ -54,6 +54,11 @@ from school_management_system_lite.users.utils.enums import UserStatus
 logger = structlog.get_logger(__name__)
 
 
+from pydantic_core import PydanticCustomError
+
+from school_management_system_lite.users.utils.validators import validate_email
+
+
 async def login(
     db_session: AsyncSession,
     form_data: OAuth2PasswordRequestForm,
@@ -61,27 +66,50 @@ async def login(
     user_agent: str | None,
     settings: Settings,
 ) -> LoginResponse:
-    user = await user_base_repository.get_by_email(
-        db_session, email=normalize_email(form_data.username)
+    try:
+        email: str | None = validate_email(form_data.username)
+
+    except PydanticCustomError:
+        email = None
+
+    user = (
+        await user_base_repository.get_by_email(db_session, email=email)
+        if email is not None
+        else None
     )
+
     if user is None:
         await verify_password(plain_password=form_data.password, hashed_password=None)
 
         logger.warning(
             "login_failed",
-            failure_reason="user_not_found",
+            failure_reason="user_not_found"
+            if email is not None
+            else "invalid_email_format",
         )
 
         raise auth_exceptions.InvalidCredentialsError()
 
     user_id = user.id
+    verified_password_hash = user.password_hash
 
-    if not await verify_password(form_data.password, user.password_hash):
+    if not await verify_password(form_data.password, verified_password_hash):
         logger.warning(
             "login_failed",
             failure_reason="incorrect_password"
-            if user.password_hash is not None
+            if verified_password_hash is not None
             else "user_password_is_not_set",
+            user_id=user_id,
+        )
+
+        raise auth_exceptions.InvalidCredentialsError()
+
+    user = await user_base_repository.get_by_id_for_share(db_session, user_id=user_id)
+
+    if user is None or user.password_hash != verified_password_hash:
+        logger.warning(
+            "login_failed",
+            failure_reason="credentials_changed_during_login",
             user_id=user_id,
         )
 
