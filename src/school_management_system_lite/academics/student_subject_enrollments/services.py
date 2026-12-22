@@ -1,9 +1,15 @@
+from datetime import UTC, datetime
+
 import structlog
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from school_management_system_lite.academics.student_subject_enrollments import (
+    repository as student_subject_enrollment_repository,
+)
 from school_management_system_lite.academics.student_subject_enrollments import schemas
 from school_management_system_lite.academics.student_subject_enrollments.exceptions import (
+    StudentNotEnrolledInSubjectError,
     handle_subject_enrollment_integrity_error,
 )
 from school_management_system_lite.academics.student_subject_enrollments.models import (
@@ -78,3 +84,41 @@ async def enroll_student_in_subject(
     )
 
     return new_subject_enrollment
+
+
+async def unenroll_student_from_subject(
+    db_session: AsyncSession,
+    *,
+    actor_id: int,
+    group_id: int,
+    student_id: int,
+    subject_id: int,
+) -> None:
+    group = await group_repository.get_by_id(db_session, group_id)
+    if group is None:
+        raise GroupNotFoundError()
+
+    student = await user_repository.get_by_id(db_session, student_id)
+    if student is None:
+        raise UserNotFoundError()
+
+    subject = await subejct_repository.get_by_id(db_session, subject_id)
+    if subject is None:
+        raise SubjectNotFoundError()
+
+    existing_assignment = await student_subject_enrollment_repository.get_enrollment(
+        db_session, group_id, student_id, subject_id
+    )
+    if existing_assignment is None:
+        raise StudentNotEnrolledInSubjectError()
+
+    existing_assignment.withdrawn_at = datetime.now(UTC)
+
+    await db_session.commit()
+
+    logger.info(
+        "student_unenrolled_from_subject",
+        student_id=student_id,
+        subject_id=subject_id,
+        actor_id=actor_id,
+    )

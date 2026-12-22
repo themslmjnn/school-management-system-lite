@@ -35,3 +35,26 @@ async def enroll_student_in_subject(
         student_id=student_id,
         payload=payload,
     )
+
+
+@router.patch(
+    "/admin/groups/{group_id}/students/{student_id}/subject-enrollments/{enrollment_id}/unenroll",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+@limiter.limit("7/minute", key_func=get_user_identifier)
+async def unenroll_student_from_subject(
+    request: Request,
+    response: Response,
+    db_session: db_session_dep,
+    authenticated_user: require_system_admin,
+    group_id: Annotated[int, Path(ge=1, le=2147483647)],
+    student_id: Annotated[int, Path(ge=1, le=2147483647)],
+    subject_id: Annotated[int, Path(ge=1, le=2147483647)],
+):
+    return await services.enroll_student_in_subject(
+        db_session,
+        actor_id=authenticated_user.user_id,
+        group_id=group_id,
+        student_id=student_id,
+        subject_id=subject_id,
+    )
