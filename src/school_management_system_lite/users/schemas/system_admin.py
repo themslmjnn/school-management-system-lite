@@ -18,38 +18,6 @@ from school_management_system_lite.users.utils.constants import NAME_MIN_LENGTH
 from school_management_system_lite.users.utils.enums import UserRole, UserStatus
 
 
-class UserResponseAdminBase(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    first_name: str
-    last_name: str
-    middle_name: str | None
-    role: UserRole
-    status: UserStatus
-
-
-class StudentResponseDirectorBase(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    first_name: str
-    last_name: str
-    middle_name: str | None
-    status: UserStatus
-
-
-class StudentResponseAdminBase(StudentResponseDirectorBase):
-    id: int
-
-
-class UserResponseAdminDetailed(UserResponseAdminBase):
-    date_of_birth: date
-    address: str | None
-    phone_number: str
-    email: str
-    created_at: datetime
-
-
 class CreateUserAdmin(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -109,6 +77,35 @@ class CreateUserAdmin(BaseModel):
             return None
 
         return validators.validate_address(address)
+
+
+class UserResponseAdminBase(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    first_name: str
+    last_name: str
+    middle_name: str | None
+    role: UserRole
+    status: UserStatus
+
+
+class StudentResponseAdminBase(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    first_name: str
+    last_name: str
+    middle_name: str | None
+    status: UserStatus
+
+
+class UserResponseAdminDetailed(UserResponseAdminBase):
+    date_of_birth: date
+    address: str | None
+    phone_number: str
+    email: str
+    created_at: datetime
 
 
 class UpdateUserIdentityAdmin(BaseModel):
