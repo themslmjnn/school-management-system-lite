@@ -55,7 +55,7 @@ async def activate_account(
 
 @router.post(
     "/auth/forgot-password",
-    status_code=status.HTTP_204_NO_CONTENT,
+    status_code=status.HTTP_202_ACCEPTED,
 )
 @limiter.limit("5/minute")
 async def forgot_password(
