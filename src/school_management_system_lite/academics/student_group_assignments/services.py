@@ -1,6 +1,7 @@
 from datetime import UTC, datetime
 
 import structlog
+from sqlalchemy import Sequence
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.academics.student_group_assignments import (
@@ -20,6 +21,9 @@ from school_management_system_lite.groups.utils.exceptions import (
     GroupNotFoundError,
 )
 from school_management_system_lite.users.repositories import user as user_repository
+from school_management_system_lite.users.schemas.system_admin import (
+    StudentResponseAdminBase,
+)
 from school_management_system_lite.users.utils.exceptions import UserNotFoundError
 
 logger = structlog.get_logger(__name__)
@@ -102,3 +106,17 @@ async def unassign_student_from_group(
         student_credentials_id=student_id,
         unassigned_by=actor_id,
     )
+
+
+async def list_group_students(
+    db_session: AsyncSession, group_id: int
+) -> Sequence[StudentResponseAdminBase]:
+    group = await group_repository.get_by_id(db_session, group_id)
+    if group is None:
+        raise GroupNotFoundError()
+
+    students = await student_group_assignment_repository.list_group_students(
+        db_session, group_id
+    )
+
+    return [StudentResponseAdminBase.model_validate(student) for student in students]
