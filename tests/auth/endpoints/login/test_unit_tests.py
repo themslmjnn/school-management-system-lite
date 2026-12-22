@@ -16,14 +16,19 @@ from school_management_system_lite.auth.utils.constants import (
     PASSWORD_MAX_BYTES,
     USER_AGENT_MAX_LENGTH,
 )
-from school_management_system_lite.auth.utils.security import hash_password
+from school_management_system_lite.auth.utils.security import (
+    hash_password,
+    verify_password,
+)
 from school_management_system_lite.auth.utils.tokens import decode_access_token
 from school_management_system_lite.core.config import get_settings
 from school_management_system_lite.users.models.user import User
+from school_management_system_lite.users.utils.constants import EMAIL_MAX_LENGTH
 from school_management_system_lite.users.utils.enums import UserRole, UserStatus
 from tests.factories import make_user
 
-VALID_PASSWORD = "TestPassword_123!"  # same default as make_user
+VALID_PASSWORD = "TestPassword_123!"
+NEW_PASSWORD = "AnotherPassword_456!"
 CLIENT_IP = "203.0.113.10"
 CLIENT_USER_AGENT = "pytest-agent/1.0"
 
@@ -43,6 +48,7 @@ async def _login(
         form_data,
         ip_address=ip_address,
         user_agent=user_agent,
+        settings=get_settings(),
     )
 
 
@@ -60,7 +66,40 @@ def _decode_claims(login_response: LoginResponse) -> dict[str, Any]:
     return decode_access_token(login_response.access_token, get_settings())
 
 
-class TestLoginSuccess:
+async def _get_session_state(
+    test_db_session: AsyncSession, user: User
+) -> tuple[int, str | None, str | None]:
+    user_session = await _get_user_session(test_db_session, user)
+
+    return (
+        user_session.access_token_version,
+        user_session.ip_address,
+        user_session.user_agent,
+    )
+
+
+def _change_user_after_password_check(
+    monkeypatch: pytest.MonkeyPatch,
+    test_db_session: AsyncSession,
+    user: User,
+    **changes: Any,
+) -> None:
+    async def verify_then_change(
+        plain_password: str, hashed_password: str | None
+    ) -> bool:
+        is_password_matched = await verify_password(plain_password, hashed_password)
+
+        for field_name, new_value in changes.items():
+            setattr(user, field_name, new_value)
+
+        await test_db_session.flush()
+
+        return is_password_matched
+
+    monkeypatch.setattr(auth_service, "verify_password", verify_then_change)
+
+
+class TestSuccessFlow:
     async def test_login_valid_credentials_returns_bearer_token_with_expected_claims(
         self, test_db_session: AsyncSession, teacher: User
     ) -> None:
@@ -114,8 +153,20 @@ class TestLoginSuccess:
 
         assert UserRole(_decode_claims(login_response)["role"]) == role
 
+    async def test_login_password_at_byte_limit_returns_token(
+        self, test_db_session: AsyncSession
+    ) -> None:
+        password_at_limit = "Aa1!" + "x" * (PASSWORD_MAX_BYTES - 4)
+        user = await make_user(
+            test_db_session, role=UserRole.TEACHER, password=password_at_limit
+        )
 
-class TestLoginSession:
+        login_response = await _login(test_db_session, user.email, password_at_limit)
+
+        assert _decode_claims(login_response)["sub"] == str(user.id)
+
+
+class TestSessionInvalidation:
     async def test_login_existing_session_increments_version_and_stores_client_info(
         self, test_db_session: AsyncSession, teacher: User
     ) -> None:
@@ -186,14 +237,14 @@ class TestLoginSession:
 
         reloaded_session = await _get_user_session(test_db_session, teacher)
 
-        assert (
+        assert original_state == (
             reloaded_session.access_token_version,
             reloaded_session.ip_address,
             reloaded_session.user_agent,
-        ) == original_state
+        )
 
 
-class TestLoginInputNormalization:
+class TestInputNormalization:
     @pytest.mark.parametrize(
         "transform_email",
         [
@@ -241,7 +292,7 @@ class TestLoginInputNormalization:
         assert user_session.user_agent == expected_user_agent
 
 
-class TestLoginRejected:
+class TestRejectedRequests:
     @pytest.mark.parametrize(
         ("username_override", "password"),
         [
@@ -307,13 +358,63 @@ class TestLoginRejected:
         with pytest.raises(auth_exceptions.InvalidCredentialsError):
             await _login(test_db_session, user.email, password_at_limit + "extra")
 
-    async def test_login_kelvin_sign_email_does_not_match_ascii_email(
-        self, test_db_session: AsyncSession
+    @pytest.mark.parametrize(
+        "malformed_username",
+        [
+            pytest.param("kelvin_user\x00@example.com", id="null_character"),
+            pytest.param("kelvin_user.example.com", id="missing_at_sign"),
+            pytest.param("a" * EMAIL_MAX_LENGTH + "@example.com", id="too_long"),
+            pytest.param("   ", id="blank"),
+            pytest.param("\u212aelvin_user@example.com", id="kelvin_sign"),
+        ],
+    )
+    async def test_login_malformed_email_raises_invalid_credentials(
+        self, test_db_session: AsyncSession, malformed_username: str
     ) -> None:
-        user = await make_user(
+        await make_user(
             test_db_session, role=UserRole.TEACHER, email="kelvin_user@example.com"
         )
-        kelvin_sign_email = user.email.replace("k", "\u212a")
 
         with pytest.raises(auth_exceptions.InvalidCredentialsError):
-            await _login(test_db_session, kelvin_sign_email)
+            await _login(test_db_session, malformed_username)
+
+
+class TestConcurrentChange:
+    async def test_login_password_changed_during_verification_raises_invalid_credentials(
+        self,
+        test_db_session: AsyncSession,
+        teacher: User,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        original_session_state = await _get_session_state(test_db_session, teacher)
+        _change_user_after_password_check(
+            monkeypatch,
+            test_db_session,
+            teacher,
+            password_hash=await hash_password(NEW_PASSWORD),
+        )
+
+        with pytest.raises(auth_exceptions.InvalidCredentialsError):
+            await _login(test_db_session, teacher.email)
+
+        assert (
+            await _get_session_state(test_db_session, teacher) == original_session_state
+        )
+
+    async def test_login_account_deactivated_during_verification_raises_invalid_credentials(
+        self,
+        test_db_session: AsyncSession,
+        teacher: User,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        original_session_state = await _get_session_state(test_db_session, teacher)
+        _change_user_after_password_check(
+            monkeypatch, test_db_session, teacher, status=UserStatus.INACTIVE
+        )
+
+        with pytest.raises(auth_exceptions.InvalidCredentialsError):
+            await _login(test_db_session, teacher.email)
+
+        assert (
+            await _get_session_state(test_db_session, teacher) == original_session_state
+        )
