@@ -4,16 +4,16 @@ from school_management_system_lite.core.exceptions.handlers import AppException
 
 
 # HTTP400
-class ExpiredEmailChangeTokenError(AppException):
-    status_code = status.HTTP_400_BAD_REQUEST
-    detail = "Expired email change token"
-    error_code = "EXPIRED_EMAIL_CHANGE_TOKEN"
-
-
 class InvalidEmailChangeTokenError(AppException):
     status_code = status.HTTP_400_BAD_REQUEST
     detail = "Invalid email change token"
     error_code = "INVALID_EMAIL_CHANGE_TOKEN"
+
+
+class ExpiredEmailChangeTokenError(AppException):
+    status_code = status.HTTP_400_BAD_REQUEST
+    detail = "Expired email change token"
+    error_code = "EXPIRED_EMAIL_CHANGE_TOKEN"
 
 
 # HTTP404
@@ -36,22 +36,22 @@ class EmailAlreadyTakenError(AppException):
     error_code = "EMAIL_ALREADY_TAKEN"
 
 
-class UserAlreadyInactiveError(AppException):
+class AccountAlreadyInactiveError(AppException):
     status_code = status.HTTP_409_CONFLICT
-    detail = "User is already inactive"
-    error_code = "USER_ALREADY_INACTIVE"
+    detail = "Account is already inactive"
+    error_code = "ACCOUNT_ALREADY_INACTIVE"
 
 
-class UserAlreadyActiveError(AppException):
+class AccountAlreadyActiveError(AppException):
     status_code = status.HTTP_409_CONFLICT
-    detail = "User is already active"
-    error_code = "USER_ALREADY_ACTIVE"
+    detail = "Account is already active"
+    error_code = "ACCOUNT_ALREADY_ACTIVE"
 
 
-class UserPendingActivationError(AppException):
+class AccountPendingActivationError(AppException):
     status_code = status.HTTP_409_CONFLICT
-    detail = "Account status is pending activation"
-    error_code = "USER_PENDING_ACTIVATION"
+    detail = "Account is pending activation"
+    error_code = "ACCOUNT_PENDING_ACTIVATION"
 
 
 # EXCEPTION HANDLERS
