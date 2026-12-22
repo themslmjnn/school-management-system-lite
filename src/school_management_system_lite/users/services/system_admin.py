@@ -7,13 +7,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.auth.models.activation import UserActivation
 from school_management_system_lite.auth.repositories import (
-    activation as auth_activation_repository,
+    activation as activation_repository,
 )
 from school_management_system_lite.auth.repositories import (
-    password_reset as auth_password_reset_repository,
+    password_reset as password_reset_repository,
 )
 from school_management_system_lite.auth.repositories import (
-    session as auth_session_repository,
+    session as session_repository,
 )
 from school_management_system_lite.core.config import Settings
 from school_management_system_lite.core.email.service import send_email_in_background
@@ -34,7 +34,7 @@ from school_management_system_lite.core.email.templates.admin_user_identity_over
 )
 from school_management_system_lite.core.pagination.schemas import PaginatedResponse
 from school_management_system_lite.core.pagination.utils import calculate_has_more
-from school_management_system_lite.core.redis.cache_keys import UsersCacheKeys
+from school_management_system_lite.core.redis.cache_keys import UserCacheKeys
 from school_management_system_lite.core.redis.wrappers import (
     delete_cache,
     get_cache,
@@ -46,20 +46,16 @@ from school_management_system_lite.emails.models import Email
 from school_management_system_lite.emails.utils.enums import EmailType
 from school_management_system_lite.users.models.user import User
 from school_management_system_lite.users.repositories import (
-    email_change as user_email_change_repository,
+    email_change as email_change_repository,
 )
 from school_management_system_lite.users.repositories import (
-    user as user_base_repository,
+    user as user_repository,
 )
 from school_management_system_lite.users.schemas import (
-    system_admin as user_admin_schemas,
+    system_admin as user_schemas,
 )
+from school_management_system_lite.users.utils import constants as user_constants
 from school_management_system_lite.users.utils import exceptions as user_exceptions
-from school_management_system_lite.users.utils.constants import (
-    STAFF_ROLES,
-    STUDENT_ROLE,
-    SYSTEM_ADMIN_ROLE,
-)
 from school_management_system_lite.users.utils.enums import UserSortField, UserStatus
 from school_management_system_lite.users.utils.helpers import (
     get_integrity_error_constraint_name,
@@ -72,11 +68,11 @@ async def create_user(
     db_session: AsyncSession,
     *,
     actor_id: int,
-    payload: user_admin_schemas.CreateUserAdmin,
+    payload: user_schemas.CreateUserAdmin,
     settings: Settings,
 ) -> User:
     try:
-        user = User(
+        new_user = User(
             first_name=payload.first_name,
             last_name=payload.last_name,
             middle_name=payload.middle_name,
@@ -89,10 +85,11 @@ async def create_user(
             created_by=actor_id,
         )
 
-        db_session.add(user)
+        db_session.add(new_user)
         await db_session.flush()
 
-        user_id = user.id
+        new_user_id = new_user.id
+        new_user_email = new_user.email
 
         raw_activation_token, activation_token_hash = generate_token()
         activation_token_expires_at = datetime.now(UTC) + timedelta(
@@ -101,19 +98,19 @@ async def create_user(
 
         db_session.add(
             UserActivation(
-                user_id=user_id,
+                user_id=new_user_id,
                 activation_token_hash=activation_token_hash,
                 activation_token_expires_at=activation_token_expires_at,
             )
         )
 
         subject, html_body = build_account_activation_email(
-            user.email, raw_activation_token, settings
+            new_user_email, raw_activation_token, settings
         )
 
         db_session.add(
             Email(
-                recipient_email=user.email,
+                recipient_email=new_user_email,
                 subject=subject,
                 html_body=html_body,
                 email_type=EmailType.ACCOUNT_ACTIVATION,
@@ -129,10 +126,10 @@ async def create_user(
         constraint_name = get_integrity_error_constraint_name(exc)
 
         logger.warning(
-            "user_registration_failed",
+            "user_creation_failed",
+            actor_id=actor_id,
             failure_reason="integrity_error",
             constraint_name=constraint_name,
-            requested_by=actor_id,
         )
 
         user_exceptions.handle_phone_number_integrity_error(constraint_name)
@@ -141,12 +138,12 @@ async def create_user(
         raise
 
     logger.info(
-        "user_registered",
-        user_id=user_id,
-        created_by=actor_id,
+        "user_created",
+        actor_id=actor_id,
+        new_user_id=new_user_id,
     )
 
-    return user
+    return new_user
 
 
 async def list_staff_members(
@@ -154,13 +151,13 @@ async def list_staff_members(
     *,
     skip: int,
     limit: int,
-    filters: user_admin_schemas.UserFiltersAdmin,
+    filters: user_schemas.UserFiltersAdmin,
     sort_by: UserSortField,
     order: OrderBy,
-) -> PaginatedResponse:
-    staff, total = await user_base_repository.list_users(
+) -> PaginatedResponse[User]:
+    staff_members, total = await user_repository.list_users(
         db_session,
-        allowed_roles=STAFF_ROLES,
+        allowed_roles=user_constants.STAFF_ROLES,
         skip=skip,
         limit=limit,
         filters=filters,
@@ -169,7 +166,7 @@ async def list_staff_members(
     )
 
     return PaginatedResponse(
-        items=staff,
+        items=staff_members,
         total=total,
         skip=skip,
         limit=limit,
@@ -178,23 +175,32 @@ async def list_staff_members(
 
 
 async def get_staff_member(
-    db_session: AsyncSession, redis_client: Redis | None, user_id: int
-) -> user_admin_schemas.UserResponseAdminDetailed:
-    cache_key = UsersCacheKeys.staff_detailed_response_key_admin(user_id)
+    db_session: AsyncSession,
+    redis_client: Redis | None,
+    user_id: int,
+) -> user_schemas.UserResponseAdminDetailed:
+    cache_key = UserCacheKeys.staff_detailed_response_key_admin(user_id)
 
     cached_value = await get_cache(redis_client, cache_key)
     if cached_value is not None:
-        return user_admin_schemas.UserResponseAdminDetailed.model_validate(cached_value)
+        return user_schemas.UserResponseAdminDetailed.model_validate(cached_value)
 
-    staff = await user_base_repository.get_by_id(
-        db_session, user_id=user_id, allowed_roles=STAFF_ROLES
+    staff_member = await user_repository.get_by_id(
+        db_session,
+        user_id=user_id,
+        allowed_roles=user_constants.STAFF_ROLES,
     )
-    if staff is None:
+    if staff_member is None:
         raise user_exceptions.UserNotFoundError()
 
-    response = user_admin_schemas.UserResponseAdminDetailed.model_validate(staff)
+    response = user_schemas.UserResponseAdminDetailed.model_validate(staff_member)
 
-    await set_cache(redis_client, cache_key, response.model_dump(mode="json"), ttl=900)
+    await set_cache(
+        redis_client,
+        key=cache_key,
+        value=response.model_dump(mode="json"),
+        ttl=900,
+    )
 
     return response
 
@@ -204,13 +210,13 @@ async def list_students(
     *,
     skip: int,
     limit: int,
-    filters: user_admin_schemas.UserFiltersAdmin,
+    filters: user_schemas.UserFiltersAdmin,
     sort_by: UserSortField,
     order: OrderBy,
-) -> PaginatedResponse:
-    students, total = await user_base_repository.list_users(
+) -> PaginatedResponse[User]:
+    students, total = await user_repository.list_users(
         db_session,
-        allowed_roles=STUDENT_ROLE,
+        allowed_roles=user_constants.STUDENT_ROLE,
         skip=skip,
         limit=limit,
         filters=filters,
@@ -231,22 +237,26 @@ async def get_student(
     db_session: AsyncSession,
     redis_client: Redis | None,
     user_id: int,
-) -> user_admin_schemas.UserResponseAdminDetailed:
-    cache_key = UsersCacheKeys.student_detailed_response_key_admin(user_id)
+) -> user_schemas.UserResponseAdminDetailed:
+    cache_key = UserCacheKeys.student_detailed_response_key_admin(user_id)
 
     cached_value = await get_cache(redis_client, cache_key)
     if cached_value is not None:
-        return user_admin_schemas.UserResponseAdminDetailed.model_validate(cached_value)
+        return user_schemas.UserResponseAdminDetailed.model_validate(cached_value)
 
-    student = await user_base_repository.get_by_id(
-        db_session, user_id=user_id, allowed_roles=STUDENT_ROLE
+    student = await user_repository.get_by_id(
+        db_session,
+        user_id=user_id,
+        allowed_roles=user_constants.STUDENT_ROLE,
     )
     if student is None:
         raise user_exceptions.UserNotFoundError()
 
-    response = user_admin_schemas.UserResponseAdminDetailed.model_validate(student)
+    response = user_schemas.UserResponseAdminDetailed.model_validate(student)
 
-    await set_cache(redis_client, cache_key, response.model_dump(mode="json"), ttl=900)
+    await set_cache(
+        redis_client, key=cache_key, value=response.model_dump(mode="json"), ttl=900
+    )
 
     return response
 
@@ -256,11 +266,13 @@ async def update_user_identity(
     redis_client: Redis | None,
     *,
     actor_id: int,
-    user_id: int,
-    payload: user_admin_schemas.UpdateUserIdentityAdmin,
+    target_user_id: int,
+    payload: user_schemas.UpdateUserIdentityAdmin,
 ) -> None:
-    user = await user_base_repository.get_by_id(
-        db_session, user_id=user_id, excluded_roles=SYSTEM_ADMIN_ROLE
+    user = await user_repository.get_by_id(
+        db_session,
+        user_id=target_user_id,
+        excluded_roles=user_constants.SYSTEM_ADMIN_ROLE,
     )
     if user is None:
         raise user_exceptions.UserNotFoundError()
@@ -291,10 +303,10 @@ async def update_user_identity(
 
         logger.warning(
             "updating_user_identity_failed",
+            actor_id=actor_id,
+            target_user_id=target_user_id,
             failure_reason="integrity_error",
             constraint_name=constraint_name,
-            user_id=user_id,
-            requested_by=actor_id,
         )
 
         user_exceptions.handle_phone_number_integrity_error(constraint_name)
@@ -303,9 +315,9 @@ async def update_user_identity(
 
     await delete_cache(
         redis_client,
-        UsersCacheKeys.student_detailed_response_key_admin(user_id),
-        UsersCacheKeys.staff_detailed_response_key_admin(user_id),
-        UsersCacheKeys.detailed_response_key_self(user_id),
+        UserCacheKeys.student_detailed_response_key_admin(target_user_id),
+        UserCacheKeys.staff_detailed_response_key_admin(target_user_id),
+        UserCacheKeys.detailed_response_key_self(target_user_id),
     )
 
     send_email_in_background(
@@ -315,8 +327,8 @@ async def update_user_identity(
 
     logger.info(
         "user_identity_updated",
-        user_id=user_id,
         actor_id=actor_id,
+        target_user_id=target_user_id,
         method="admin_update",
     )
 
@@ -326,13 +338,13 @@ async def update_user_email(
     redis_client: Redis | None,
     *,
     actor_id: int,
-    user_id: int,
-    payload: user_admin_schemas.UpdateUserEmailAdmin,
+    target_user_id: int,
+    payload: user_schemas.UpdateUserEmailAdmin,
 ) -> None:
-    user = await user_base_repository.get_by_id(
+    user = await user_repository.get_by_id(
         db_session,
-        user_id=user_id,
-        excluded_roles=SYSTEM_ADMIN_ROLE,
+        user_id=target_user_id,
+        excluded_roles=user_constants.SYSTEM_ADMIN_ROLE,
         lock_row=True,
     )
     if user is None:
@@ -346,8 +358,8 @@ async def update_user_email(
 
         user.email = payload.email
 
-        await auth_session_repository.increment_access_token_version(
-            db_session, user_id
+        await session_repository.increment_access_token_version(
+            db_session, target_user_id
         )
 
         subject, html_body = build_admin_email_override_email(
@@ -364,9 +376,9 @@ async def update_user_email(
             )
         )
 
-        await user_email_change_repository.delete_by_user_id(db_session, user_id)
-        await auth_activation_repository.delete_by_user_id(db_session, user_id)
-        await auth_password_reset_repository.delete_by_user_id(db_session, user_id)
+        await email_change_repository.delete_by_user_id(db_session, target_user_id)
+        await activation_repository.delete_by_user_id(db_session, target_user_id)
+        await password_reset_repository.delete_by_user_id(db_session, target_user_id)
 
         await db_session.commit()
 
@@ -377,10 +389,10 @@ async def update_user_email(
 
         logger.warning(
             "updating_user_email_failed",
+            actor_id=actor_id,
+            target_user_id=target_user_id,
             failure_reason="integrity_error",
             constraint_name=constraint_name,
-            user_id=user_id,
-            requested_by=actor_id,
         )
 
         user_exceptions.handle_email_integrity_error(constraint_name)
@@ -389,15 +401,15 @@ async def update_user_email(
 
     await delete_cache(
         redis_client,
-        UsersCacheKeys.student_detailed_response_key_admin(user_id),
-        UsersCacheKeys.staff_detailed_response_key_admin(user_id),
-        UsersCacheKeys.detailed_response_key_self(user_id),
+        UserCacheKeys.student_detailed_response_key_admin(target_user_id),
+        UserCacheKeys.staff_detailed_response_key_admin(target_user_id),
+        UserCacheKeys.detailed_response_key_self(target_user_id),
     )
 
     logger.info(
         "user_email_updated",
-        user_id=user_id,
         actor_id=actor_id,
+        target_user_id=target_user_id,
         method="admin_update",
     )
 
@@ -407,37 +419,40 @@ async def deactivate_user_account(
     redis_client: Redis | None,
     *,
     actor_id: int,
-    user_id: int,
+    target_user_id: int,
 ) -> None:
-    user = await user_base_repository.get_by_id(
-        db_session, user_id=user_id, excluded_roles=SYSTEM_ADMIN_ROLE, lock_row=True
+    user = await user_repository.get_by_id(
+        db_session,
+        user_id=target_user_id,
+        excluded_roles=user_constants.SYSTEM_ADMIN_ROLE,
+        lock_row=True,
     )
     if user is None:
         raise user_exceptions.UserNotFoundError()
 
     if user.status == UserStatus.PENDING_ACTIVATION:
         logger.warning(
-            "user_account_deactivation_failed",
-            failure_reason="account_status_is_pending_activation",
-            user_id=user_id,
-            requested_by=actor_id,
+            "account_deactivation_denied",
+            actor_id=actor_id,
+            target_user_id=target_user_id,
+            denial_reason="account_is_pending_activation",
         )
 
-        raise user_exceptions.UserPendingActivationError()
+        raise user_exceptions.AccountPendingActivationError()
 
     if user.status == UserStatus.INACTIVE:
         logger.warning(
-            "user_account_deactivation_failed",
-            failure_reason="user_account_is_already_inactive",
-            user_id=user_id,
-            requested_by=actor_id,
+            "account_deactivation_failed",
+            actor_id=actor_id,
+            target_user_id=target_user_id,
+            denial_reason="account_is_already_inactive",
         )
 
-        raise user_exceptions.UserAlreadyInactiveError()
+        raise user_exceptions.AccountAlreadyInactiveError()
 
     user.status = UserStatus.INACTIVE
 
-    await auth_session_repository.increment_access_token_version(db_session, user_id)
+    await session_repository.increment_access_token_version(db_session, target_user_id)
 
     subject, html_body = build_admin_account_deactivation_email()
 
@@ -455,14 +470,14 @@ async def deactivate_user_account(
 
     await delete_cache(
         redis_client,
-        UsersCacheKeys.student_detailed_response_key_admin(user_id),
-        UsersCacheKeys.staff_detailed_response_key_admin(user_id),
+        UserCacheKeys.student_detailed_response_key_admin(target_user_id),
+        UserCacheKeys.staff_detailed_response_key_admin(target_user_id),
     )
 
     logger.info(
-        "user_account_deactivated",
-        user_id=user_id,
+        "account_deactivated",
         actor_id=actor_id,
+        target_user_id=target_user_id,
     )
 
 
@@ -471,34 +486,37 @@ async def reactivate_user_account(
     redis_client: Redis | None,
     *,
     actor_id: int,
-    user_id: int,
+    target_user_id: int,
     settings: Settings,
 ) -> None:
-    user = await user_base_repository.get_by_id(
-        db_session, user_id=user_id, excluded_roles=SYSTEM_ADMIN_ROLE, lock_row=True
+    user = await user_repository.get_by_id(
+        db_session,
+        user_id=target_user_id,
+        excluded_roles=user_constants.SYSTEM_ADMIN_ROLE,
+        lock_row=True,
     )
     if user is None:
         raise user_exceptions.UserNotFoundError()
 
     if user.status == UserStatus.PENDING_ACTIVATION:
         logger.warning(
-            "user_account_reactivation_failed",
-            failure_reason="account_status_is_pending_activation",
-            user_id=user_id,
-            requested_by=actor_id,
+            "account_reactivation_denied",
+            actor_id=actor_id,
+            target_user_id=target_user_id,
+            denial_reason="account_is_pending_activation",
         )
 
-        raise user_exceptions.UserPendingActivationError()
+        raise user_exceptions.AccountPendingActivationError()
 
     if user.status == UserStatus.ACTIVE:
         logger.warning(
-            "user_account_reactivation_failed",
-            failure_reason="user_is_already_active",
-            user_id=user_id,
-            requested_by=actor_id,
+            "account_reactivation_denied",
+            actor_id=actor_id,
+            target_user_id=target_user_id,
+            denial_reason="account_is_already_active",
         )
 
-        raise user_exceptions.UserAlreadyActiveError()
+        raise user_exceptions.AccountAlreadyActiveError()
 
     user.status = UserStatus.ACTIVE
 
@@ -508,8 +526,8 @@ async def reactivate_user_account(
 
     await delete_cache(
         redis_client,
-        UsersCacheKeys.staff_detailed_response_key_admin(user_id),
-        UsersCacheKeys.student_detailed_response_key_admin(user_id),
+        UserCacheKeys.staff_detailed_response_key_admin(target_user_id),
+        UserCacheKeys.student_detailed_response_key_admin(target_user_id),
     )
 
     send_email_in_background(
@@ -518,7 +536,7 @@ async def reactivate_user_account(
     )
 
     logger.info(
-        "user_account_reactivated",
-        user_id=user_id,
+        "account_reactivated",
         actor_id=actor_id,
+        target_user_id=target_user_id,
     )
