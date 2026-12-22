@@ -29,14 +29,17 @@ class UserResponseAdminBase(BaseModel):
     status: UserStatus
 
 
-class StudentResponseAdminBase(BaseModel):
+class StudentResponseDirectorBase(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    id: int
     first_name: str
     last_name: str
     middle_name: str | None
     status: UserStatus
+
+
+class StudentResponseAdminBase(StudentResponseDirectorBase):
+    id: int
 
 
 class UserResponseAdminDetailed(UserResponseAdminBase):
