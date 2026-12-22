@@ -93,7 +93,7 @@ def require_roles(*roles: UserRole) -> Callable[..., CurrentUser]:
     return guard
 
 
-require_system_admin = Annotated[
+SystemAdminDep = Annotated[
     CurrentUser, Depends(require_roles(UserRole.SYSTEM_ADMIN))
 ]
 require_director = Annotated[CurrentUser, Depends(require_roles(UserRole.DIRECTOR))]
