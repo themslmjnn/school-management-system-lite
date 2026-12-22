@@ -44,6 +44,19 @@ async def get_by_email(db_session: AsyncSession, email: str) -> User | None:
     return result.scalar_one_or_none()
 
 
+async def get_by_id_for_share(db_session: AsyncSession, user_id: int) -> User | None:
+    stmt = (
+        select(User)
+        .where(User.id == user_id)
+        .with_for_update(read=True)
+        .execution_options(populate_existing=True)
+    )
+
+    result = await db_session.execute(stmt)
+
+    return result.scalar_one_or_none()
+
+
 def apply_filters(
     base_query: Select[User], filters: UserFiltersDirector | UserFiltersAdmin
 ) -> Select[User]:
