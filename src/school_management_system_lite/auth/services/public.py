@@ -283,8 +283,15 @@ async def reset_password(db_session: AsyncSession, payload: ResetPassword) -> No
     reset_password_token_hash = sha256(payload.reset_password_token)
 
     user = await auth_password_reset_repository.get_by_password_reset_token_hash(
-        db_session, reset_password_token_hash, lock_row=True
+        db_session, reset_password_token_hash, lock_row=False
     )
+    if user is not None:
+        await db_session.refresh(user, with_for_update=True)
+
+        user = await auth_password_reset_repository.get_by_password_reset_token_hash(
+            db_session, reset_password_token_hash, lock_row=True
+        )
+
     if user is None:
         logger.warning(
             "reset_password_failed",
@@ -313,6 +320,15 @@ async def reset_password(db_session: AsyncSession, payload: ResetPassword) -> No
         )
 
         raise auth_exceptions.InvalidPasswordResetTokenError()
+
+    if await verify_password(payload.new_password, user.password_hash):
+        logger.warning(
+            "reset_password_failed",
+            user_id=user_id,
+            failure_reason="same_password",
+        )
+
+        raise auth_exceptions.SamePasswordError()
 
     user.password_hash = await hash_password(payload.new_password)
 
