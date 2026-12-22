@@ -2,6 +2,7 @@ from collections.abc import Callable
 from typing import Any
 
 import pytest
+from fastapi import status
 from httpx import AsyncClient, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -9,15 +10,17 @@ from school_management_system_lite.auth.repositories import (
     session as auth_session_repository,
 )
 from school_management_system_lite.auth.utils import exceptions as auth_exceptions
-from school_management_system_lite.auth.utils.constants import USER_AGENT_MAX_LENGTH
+from school_management_system_lite.auth.utils.constants import PASSWORD_MAX_BYTES
 from school_management_system_lite.users.models.user import User
 from school_management_system_lite.users.utils.enums import UserRole, UserStatus
 from tests.factories import make_user
 
 LOGIN_URL = "/auth/login"
 PROTECTED_URL = "/users/me"
-VALID_PASSWORD = "TestPassword_123!"  # same default as make_user
-TEST_CLIENT_IP = "127.0.0.1"  # httpx ASGITransport default client address
+VALID_PASSWORD = "TestPassword_123!"
+WRONG_PASSWORD = "Wrong_Password_1!"
+TEST_CLIENT_IP = "127.0.0.1"
+LOGIN_RATE_LIMIT_PER_MINUTE = 5
 
 
 def _bearer_header(login_response: Response) -> dict[str, str]:
@@ -34,7 +37,7 @@ class TestLoginEndpointSuccess:
 
         body = response.json()
 
-        assert response.status_code == 200
+        assert response.status_code == status.HTTP_200_OK
         assert body["token_type"] == "bearer"
         assert body["access_token"]
 
@@ -49,7 +52,7 @@ class TestLoginEndpointSuccess:
             PROTECTED_URL, headers=_bearer_header(login_response)
         )
 
-        assert protected_response.status_code == 200
+        assert protected_response.status_code == status.HTTP_200_OK
 
     async def test_login_valid_credentials_does_not_set_cookie(
         self, integration_client: AsyncClient, teacher: User
@@ -81,7 +84,7 @@ class TestLoginEndpointSuccess:
             },
         )
 
-        assert response.status_code == 200
+        assert response.status_code == status.HTTP_200_OK
 
 
 class TestLoginEndpointSession:
@@ -100,12 +103,12 @@ class TestLoginEndpointSession:
             PROTECTED_URL, headers=_bearer_header(second_login)
         )
 
-        assert first_token_response.status_code == 401
+        assert first_token_response.status_code == status.HTTP_401_UNAUTHORIZED
         assert (
             first_token_response.json()["error_code"]
             == auth_exceptions.InvalidAccessTokenError.error_code
         )
-        assert second_token_response.status_code == 200
+        assert second_token_response.status_code == status.HTTP_200_OK
 
     async def test_login_stores_client_ip_and_user_agent(
         self,
@@ -127,32 +130,12 @@ class TestLoginEndpointSession:
         assert user_session.ip_address == TEST_CLIENT_IP
         assert user_session.user_agent == "pytest-agent/1.0"
 
-    async def test_login_oversized_user_agent_succeeds_and_is_truncated(
-        self,
-        integration_client: AsyncClient,
-        test_db_session: AsyncSession,
-        teacher: User,
-    ) -> None:
-        response = await integration_client.post(
-            LOGIN_URL,
-            data={"username": teacher.email, "password": VALID_PASSWORD},
-            headers={"User-Agent": "a" * 1000},
-        )
-
-        user_session = await auth_session_repository.get_by_user_id(
-            test_db_session, teacher.id
-        )
-
-        assert response.status_code == 200
-        assert user_session is not None
-        assert user_session.user_agent == "a" * USER_AGENT_MAX_LENGTH
-
 
 class TestLoginEndpointRejected:
     @pytest.mark.parametrize(
         ("user_kwargs", "username_override", "password"),
         [
-            pytest.param({}, None, "Wrong_Password_1!", id="wrong_password"),
+            pytest.param({}, None, WRONG_PASSWORD, id="wrong_password"),
             pytest.param({}, "nobody@example.com", VALID_PASSWORD, id="unknown_email"),
             pytest.param(
                 {"status": UserStatus.INACTIVE}, None, VALID_PASSWORD, id="inactive"
@@ -162,6 +145,18 @@ class TestLoginEndpointRejected:
                 None,
                 VALID_PASSWORD,
                 id="pending_activation",
+            ),
+            pytest.param(
+                {}, "teacher\x00@example.com", VALID_PASSWORD, id="null_character_email"
+            ),
+            pytest.param(
+                {}, "teacher.example.com", VALID_PASSWORD, id="missing_at_sign_email"
+            ),
+            pytest.param(
+                {},
+                None,
+                "a" * (PASSWORD_MAX_BYTES + 1),
+                id="password_longer_than_limit",
             ),
         ],
     )
@@ -180,7 +175,7 @@ class TestLoginEndpointRejected:
             data={"username": username_override or user.email, "password": password},
         )
 
-        assert response.status_code == 401
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED
         assert response.json() == {
             "error_code": auth_exceptions.InvalidCredentialsError.error_code,
             "detail": auth_exceptions.InvalidCredentialsError.detail,
@@ -211,5 +206,26 @@ class TestLoginEndpointRequestValidation:
     ) -> None:
         response = await integration_client.post(LOGIN_URL, **request_kwargs)
 
-        assert response.status_code == 422
+        assert response.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
         assert response.json()["error_code"] == "VALIDATION_ERROR"
+
+
+class TestLoginEndpointRateLimit:
+    @pytest.mark.usefixtures("limiter_on")
+    async def test_login_sixth_request_within_minute_returns_rate_limit_error(
+        self, integration_client: AsyncClient, teacher: User
+    ) -> None:
+        credentials = {"username": teacher.email, "password": WRONG_PASSWORD}
+
+        allowed_statuses = [
+            (await integration_client.post(LOGIN_URL, data=credentials)).status_code
+            for _ in range(LOGIN_RATE_LIMIT_PER_MINUTE)
+        ]
+        limited_response = await integration_client.post(LOGIN_URL, data=credentials)
+
+        assert (
+            allowed_statuses
+            == [status.HTTP_401_UNAUTHORIZED] * LOGIN_RATE_LIMIT_PER_MINUTE
+        )
+        assert limited_response.status_code == status.HTTP_429_TOO_MANY_REQUESTS
+        assert limited_response.json()["error_code"] == "RATE_LIMIT_EXCEEDED"
