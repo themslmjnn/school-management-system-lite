@@ -1,7 +1,7 @@
 from collections.abc import AsyncIterator
 from typing import Annotated
 
-from fastapi import Depends, Query, Request
+from fastapi import Depends, Path, Query, Request
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -36,10 +36,6 @@ def get_redis_client(request: Request) -> Redis | None:
 RedisClientDep = Annotated[Redis | None, Depends(get_redis_client)]
 
 
-# PAGINATION
-PaginationDep = Annotated[PaginationParams, Query()]
-
-
 # SETTINGS
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 
@@ -51,3 +47,11 @@ AuthenticatedUserDep = Annotated[CurrentUser, Depends(authenticate_user)]
 # AUTHORISATION
 SystemAdminDep = Annotated[CurrentUser, Depends(require_roles(UserRole.SYSTEM_ADMIN))]
 DirectorDep = Annotated[CurrentUser, Depends(require_roles(UserRole.DIRECTOR))]
+
+
+# PAGINATION
+PaginationDep = Annotated[PaginationParams, Query()]
+
+
+# PATH PARAMETERS
+IntIdPathDep = Annotated[int, Path(ge=1, le=2147483647)]
