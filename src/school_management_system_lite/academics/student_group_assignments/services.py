@@ -1,3 +1,5 @@
+from datetime import UTC, datetime
+
 import structlog
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -7,6 +9,7 @@ from school_management_system_lite.academics.student_group_assignments import (
 from school_management_system_lite.academics.student_group_assignments.exceptions import (
     GroupCapacityReachedError,
     StudentAlreadyAssignedError,
+    StudentNotAssignedToGroupError,
 )
 from school_management_system_lite.academics.student_group_assignments.models import (
     StudentGroupAssignment,
@@ -66,4 +69,36 @@ async def assign_student_to_group(
         group_id=group_id,
         student_id=group_id,
         assigned_by=actor_id,
+    )
+
+
+async def unassign_student_from_group(
+    db_session: AsyncSession,
+    actor_id: int,
+    group_id: int,
+    student_id: int,
+) -> None:
+    group = await group_repository.get_by_id(db_session, group_id)
+    if group is None:
+        raise GroupNotFoundError()
+
+    student = await user_repository.get_by_id(db_session, student_id)
+    if student is None:
+        raise UserNotFoundError()
+
+    existing_assignment = await student_group_assignment_repository.get_assignment(
+        db_session, group.id, student.id
+    )
+    if existing_assignment is None:
+        raise StudentNotAssignedToGroupError()
+
+    existing_assignment.unassigned_at = datetime.now(UTC)
+
+    await db_session.commit()
+
+    logger.info(
+        "student_unassigned_from_group",
+        group_id=group_id,
+        student_credentials_id=student_id,
+        unassigned_by=actor_id,
     )

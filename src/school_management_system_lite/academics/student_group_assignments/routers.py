@@ -31,3 +31,24 @@ async def assign_student_to_group(
         group_id=group_id,
         user_id=user_id,
     )
+
+
+@router.patch(
+    "/admin/groups/{group_id}/students/{student_id}/unassign",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+@limiter.limit("7/minute", key_func=get_user_identifier)
+async def unassign_student_from_group(
+    request: Request,
+    response: Response,
+    db_session: db_session_dep,
+    authenticated_user: require_system_admin,
+    group_id: Annotated[int, Path(ge=1, le=2147483647)],
+    user_id: Annotated[int, Path(ge=1, le=2147483647)],
+):
+    await services.unassign_student_from_group(
+        db_session,
+        actor_id=authenticated_user.user_id,
+        group_id=group_id,
+        user_id=user_id,
+    )
