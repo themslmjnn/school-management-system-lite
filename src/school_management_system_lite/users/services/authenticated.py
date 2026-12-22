@@ -7,13 +7,13 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.auth.repositories import (
-    activation as auth_activation_repository,
+    activation as activation_repository,
 )
 from school_management_system_lite.auth.repositories import (
-    password_reset as auth_password_reset_repository,
+    password_reset as password_reset_repository,
 )
 from school_management_system_lite.auth.repositories import (
-    session as auth_session_repository,
+    session as session_repository,
 )
 from school_management_system_lite.core.config import Settings
 from school_management_system_lite.core.email.service import send_email_in_background
@@ -23,7 +23,7 @@ from school_management_system_lite.core.email.templates.email_change_request imp
 from school_management_system_lite.core.email.templates.email_changed_notification import (
     send_email_changed_notification,
 )
-from school_management_system_lite.core.redis.cache_keys import UsersCacheKeys
+from school_management_system_lite.core.redis.cache_keys import UserCacheKeys
 from school_management_system_lite.core.redis.wrappers import (
     delete_cache,
     get_cache,
@@ -37,9 +37,11 @@ from school_management_system_lite.users.repositories import (
     email_change as email_change_repository,
 )
 from school_management_system_lite.users.repositories import (
-    user as user_base_repository,
+    user as user_repository,
 )
-from school_management_system_lite.users.schemas import shared as user_schemas_shared
+from school_management_system_lite.users.schemas import (
+    authenticated as user_schemas,
+)
 from school_management_system_lite.users.utils import exceptions as user_exceptions
 from school_management_system_lite.users.utils.enums import UserStatus
 from school_management_system_lite.users.utils.helpers import (
@@ -53,20 +55,22 @@ async def get_my_profile(
     db_session: AsyncSession,
     redis_client: Redis | None,
     user_id: int,
-) -> user_schemas_shared.UserSelfResponseDetailed:
-    cache_key = UsersCacheKeys.detailed_response_key_self(user_id)
+) -> user_schemas.UserSelfResponseDetailed:
+    cache_key = UserCacheKeys.detailed_response_key_self(user_id)
 
     cached_value = await get_cache(redis_client, cache_key)
     if cached_value is not None:
-        return user_schemas_shared.UserSelfResponseDetailed.model_validate(cached_value)
+        return user_schemas.UserSelfResponseDetailed.model_validate(cached_value)
 
-    user = await user_base_repository.get_by_id(db_session, user_id=user_id)
+    user = await user_repository.get_by_id(db_session, user_id=user_id)
     if user is None:
         raise user_exceptions.UserNotFoundError()
 
-    response = user_schemas_shared.UserSelfResponseDetailed.model_validate(user)
+    response = user_schemas.UserSelfResponseDetailed.model_validate(user)
 
-    await set_cache(redis_client, cache_key, response.model_dump(mode="json"), ttl=900)
+    await set_cache(
+        redis_client, key=cache_key, value=response.model_dump(mode="json"), ttl=900
+    )
 
     return response
 
@@ -74,20 +78,17 @@ async def get_my_profile(
 async def request_email_change(
     db_session: AsyncSession,
     user_id: int,
-    payload: user_schemas_shared.RequestEmailChange,
+    payload: user_schemas.RequestEmailChange,
     settings: Settings,
 ) -> None:
-    user = await user_base_repository.get_by_id(db_session, user_id=user_id)
+    user = await user_repository.get_by_id(db_session, user_id=user_id)
     if user is None:
         raise user_exceptions.UserNotFoundError()
 
     if user.email == payload.new_email:
         return
 
-    if (
-        await user_base_repository.get_by_email(db_session, payload.new_email)
-        is not None
-    ):
+    if await user_repository.get_by_email(db_session, payload.new_email) is not None:
         logger.warning(
             "email_change_request_denied",
             user_id=user_id,
@@ -125,13 +126,16 @@ async def request_email_change(
 
     await db_session.commit()
 
-    logger.info("email_change_requested_successfully", user_id=user_id)
+    logger.info(
+        "email_change_requested",
+        user_id=user_id,
+    )
 
 
 async def confirm_email_change(
     db_session: AsyncSession,
     redis_client: Redis | None,
-    payload: user_schemas_shared.ConfirmEmailChange,
+    payload: user_schemas.ConfirmEmailChange,
 ) -> None:
     email_change_token_hash = sha256(payload.email_change_token)
 
@@ -140,16 +144,16 @@ async def confirm_email_change(
     )
     if user is None:
         logger.warning(
-            "email_change_confirmation_failed",
-            failure_reason="email_change_token_not_found",
+            "email_change_confirmation_denied",
+            denial_reason="email_change_token_not_found",
         )
 
         raise user_exceptions.InvalidEmailChangeTokenError()
 
     if user.status in (UserStatus.INACTIVE, UserStatus.PENDING_ACTIVATION):
         logger.warning(
-            "email_change_confirmation_failed",
-            failure_reason=f"user_status_is_{user.status}",
+            "email_change_confirmation_denied",
+            denial_reason=f"account_status_is_{user.status}",
         )
 
         raise user_exceptions.InvalidEmailChangeTokenError()
@@ -159,9 +163,9 @@ async def confirm_email_change(
 
     if email_change.email_change_token_expires_at < datetime.now(UTC):
         logger.warning(
-            "email_change_confirmation_failed",
+            "email_change_confirmation_denied",
             user_id=user_id,
-            failure_reason="expired_email_change_token",
+            denial_reason="expired_email_change_token",
         )
 
         raise user_exceptions.ExpiredEmailChangeTokenError()
@@ -170,15 +174,14 @@ async def confirm_email_change(
 
     try:
         old_email = user.email
+
         user.email = new_email
 
         await email_change_repository.delete_by_user_id(db_session, user_id)
-        await auth_activation_repository.delete_by_user_id(db_session, user_id)
-        await auth_password_reset_repository.delete_by_user_id(db_session, user_id)
+        await activation_repository.delete_by_user_id(db_session, user_id)
+        await password_reset_repository.delete_by_user_id(db_session, user_id)
 
-        await auth_session_repository.increment_access_token_version(
-            db_session, user_id
-        )
+        await session_repository.increment_access_token_version(db_session, user_id)
 
         await db_session.commit()
 
@@ -201,9 +204,9 @@ async def confirm_email_change(
 
     await delete_cache(
         redis_client,
-        UsersCacheKeys.student_detailed_response_key_admin(user_id),
-        UsersCacheKeys.staff_detailed_response_key_admin(user_id),
-        UsersCacheKeys.detailed_response_key_self(user_id),
+        UserCacheKeys.student_detailed_response_key_admin(user_id),
+        UserCacheKeys.staff_detailed_response_key_admin(user_id),
+        UserCacheKeys.detailed_response_key_self(user_id),
     )
 
     send_email_in_background(
