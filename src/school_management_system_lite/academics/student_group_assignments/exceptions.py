@@ -9,6 +9,12 @@ class StudentAlreadyAssignedError(AppException):
     error_code = "STUDENT_ALREADY_ASSIGNED"
 
 
+class StudentNotAssignedToGroupError(AppException):
+    status_code = 409
+    detail = "Student is not assigned to this group"
+    error_code = "STUDENT_NOT_ASSIGNED"
+
+
 class GroupCapacityReachedError(AppException):
     status_code = status.HTTP_409_CONFLICT
     detail = "Group has reached maximum capacity"
