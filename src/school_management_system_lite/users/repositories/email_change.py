@@ -9,33 +9,6 @@ from school_management_system_lite.users.models.email_change import UserEmailCha
 from school_management_system_lite.users.models.user import User
 
 
-async def insert_or_upsert_email_change_row(
-    db_session: AsyncSession,
-    user_id: int,
-    new_email: str,
-    email_change_token_hash: str,
-    email_change_token_expires_at,
-) -> None:
-    stmt = insert(UserEmailChange).values(
-        user_id=user_id,
-        new_email=new_email,
-        email_change_token_hash=email_change_token_hash,
-        email_change_token_expires_at=email_change_token_expires_at,
-    )
-
-    stmt = stmt.on_conflict_do_update(
-        index_elements=[UserEmailChange.user_id],
-        set_={
-            "new_email": new_email,
-            "email_change_token_hash": email_change_token_hash,
-            "email_change_token_expires_at": email_change_token_expires_at,
-            "updated_at": datetime.now(UTC),
-        },
-    )
-
-    await db_session.execute(stmt)
-
-
 async def get_by_user_id(
     db_session: AsyncSession, user_id: int
 ) -> UserEmailChange | None:
@@ -70,6 +43,33 @@ async def get_by_email_change_token_hash(
     result = await db_session.execute(stmt)
 
     return result.scalar_one_or_none()
+
+
+async def insert_or_upsert_email_change_row(
+    db_session: AsyncSession,
+    user_id: int,
+    new_email: str,
+    email_change_token_hash: str,
+    email_change_token_expires_at,
+) -> None:
+    stmt = insert(UserEmailChange).values(
+        user_id=user_id,
+        new_email=new_email,
+        email_change_token_hash=email_change_token_hash,
+        email_change_token_expires_at=email_change_token_expires_at,
+    )
+
+    stmt = stmt.on_conflict_do_update(
+        index_elements=[UserEmailChange.user_id],
+        set_={
+            "new_email": new_email,
+            "email_change_token_hash": email_change_token_hash,
+            "email_change_token_expires_at": email_change_token_expires_at,
+            "updated_at": datetime.now(UTC),
+        },
+    )
+
+    await db_session.execute(stmt)
 
 
 async def delete_by_user_id(db_session: AsyncSession, user_id: int) -> None:
