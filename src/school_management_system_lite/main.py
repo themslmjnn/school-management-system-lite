@@ -9,6 +9,9 @@ from redis.exceptions import RedisError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from school_management_system_lite.academics.student_group_assignments.routers import (
+    router as student_group_assignment_routers,
+)
 from school_management_system_lite.academics.student_lifecycle.routers import (
     router as student_lifecycle_routers,
 )
@@ -184,6 +187,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(groups_module_routers)
     app.include_router(subjects_module_routers)
     app.include_router(student_lifecycle_routers)
+    app.include_router(student_group_assignment_routers)
 
     return app
 
