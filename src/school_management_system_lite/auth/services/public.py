@@ -226,7 +226,7 @@ async def forgot_password(
     db_session: AsyncSession, payload: ForgotPassword, settings: Settings
 ) -> None:
     user = await user_base_repository.get_by_email(
-        db_session, email=normalize_email(payload.email)
+        db_session, email=normalize_email(payload.email), lock_key_share=True
     )
     if user is None:
         logger.warning(
