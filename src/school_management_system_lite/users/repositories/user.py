@@ -31,7 +31,7 @@ async def get_by_id(
     if lock_row:
         stmt = stmt.with_for_update()
 
-    result = await db_session.execute(stmt)
+    result = await db_session.execute(stmt.execution_options(populate_existing=True))
 
     return result.scalar_one_or_none()
 

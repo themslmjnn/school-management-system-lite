@@ -2,6 +2,9 @@ import structlog
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.auth.repositories import (
+    password_reset as auth_password_reset_repository,
+)
+from school_management_system_lite.auth.repositories import (
     session as auth_session_repository,
 )
 from school_management_system_lite.auth.schemas import shared as auth_schemas_shared
@@ -53,8 +56,10 @@ async def update_my_password(
     if user.password_hash is None:
         raise auth_exceptions.InvalidPasswordError()
 
+    verified_password_hash = user.password_hash
+
     is_current_password_valid = await verify_password(
-        payload.current_password, user.password_hash
+        payload.current_password, verified_password_hash
     )
 
     if not is_current_password_valid:
@@ -70,11 +75,30 @@ async def update_my_password(
     if payload.current_password == payload.new_password:
         raise auth_exceptions.SamePasswordError()
 
-    user.password_hash = await hash_password(payload.new_password)
+    new_password_hash = await hash_password(payload.new_password)
+
+    locked_user = await user_base_repository.get_by_id(
+        db_session, user_id=user_id, lock_row=True
+    )
+    if locked_user is None:
+        raise user_exceptions.UserNotFoundError()
+
+    if locked_user.password_hash != verified_password_hash:
+        logger.warning(
+            "password_change_denied",
+            user_id=user_id,
+            denial_reason="password_changed_concurrently",
+            method="self_service",
+        )
+
+        raise auth_exceptions.IncorrectCurrentPasswordError()
+
+    locked_user.password_hash = new_password_hash
 
     await auth_session_repository.increment_access_token_version(db_session, user_id)
+    await auth_password_reset_repository.delete_by_user_id(db_session, user_id)
 
-    user_email = user.email
+    user_email = locked_user.email
 
     await db_session.commit()
 
