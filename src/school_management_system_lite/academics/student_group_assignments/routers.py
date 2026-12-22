@@ -1,7 +1,7 @@
+from collections.abc import Sequence
 from typing import Annotated
 
 from fastapi import APIRouter, Path, Request, Response, status
-from sqlalchemy import Sequence
 
 from school_management_system_lite.academics.student_group_assignments import services
 from school_management_system_lite.core.dependencies.auth import require_system_admin
