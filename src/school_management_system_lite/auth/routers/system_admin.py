@@ -14,7 +14,8 @@ router = APIRouter(tags=["Auth Module - System Admin"])
 
 
 @router.post(
-    "/admin/users/{user_id}/password-reset", status_code=status.HTTP_202_ACCEPTED
+    "/admin/users/{user_id}/password-reset",
+    status_code=status.HTTP_202_ACCEPTED,
 )
 @limiter.limit("5/minute", key_func=get_user_identifier)
 async def create_password_reset_request(
