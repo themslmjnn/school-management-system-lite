@@ -1,4 +1,4 @@
-class UsersCacheKeys:
+class UserCacheKeys:
     @staticmethod
     def student_detailed_response_key_admin(user_id: int) -> str:
         return f"admin:users:students:{user_id}:response:detailed"
@@ -12,19 +12,19 @@ class UsersCacheKeys:
         return f"self:users:{user_id}:response:detailed"
 
 
-class EmailsCacheKeys:
+class EmailCacheKeys:
     @staticmethod
     def detailed_response_key_admin(email_id: int) -> str:
         return f"admin:emails:{email_id}:response:detailed"
 
 
-class GroupsCacheKeys:
+class GroupCacheKeys:
     @staticmethod
     def detailed_response_key_admin(group_id: int) -> str:
         return f"admin:groups:{group_id}:response:detailed"
 
 
-class SubjectsCacheKeys:
+class SubjectCacheKeys:
     @staticmethod
     def detailed_response_key_admin(subject_id: int) -> str:
         return f"admin:subjects:{subject_id}:response:detailed"
