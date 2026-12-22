@@ -37,6 +37,8 @@ class StudentSubjectEnrollment(Base):
         nullable=True,
     )
 
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+
     __table_args__ = (
         Index(
             "ix_one_active_enrollment_per_student_subject_group",
