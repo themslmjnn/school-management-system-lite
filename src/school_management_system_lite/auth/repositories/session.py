@@ -52,6 +52,6 @@ async def upsert_or_increment_access_token_version(
         },
     ).returning(UserSession)
 
-    result = await db_session.execute(stmt)
+    result = await db_session.execute(stmt.execution_options(populate_existing=True))
 
     return result.scalar_one()
