@@ -36,8 +36,16 @@ async def get_by_id(
     return result.scalar_one_or_none()
 
 
-async def get_by_email(db_session: AsyncSession, email: str) -> User | None:
+async def get_by_email(
+    db_session: AsyncSession,
+    email: str,
+    *,
+    lock_key_share: bool = False,
+) -> User | None:
     stmt = select(User).where(User.email == email)
+
+    if lock_key_share:
+        stmt = stmt.with_for_update(read=True, key_share=True)
 
     result = await db_session.execute(stmt)
 
