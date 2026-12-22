@@ -28,3 +28,17 @@ async def get_active_assignment(
     result = await db_session.execute(stmt)
 
     return result.scalar_one_or_none()
+
+
+async def get_assignment(
+    db_session: AsyncSession, group_id: int, student_id: int
+) -> StudentGroupAssignment | None:
+    stmt = select(StudentGroupAssignment).where(
+        StudentGroupAssignment.group_id == group_id,
+        StudentGroupAssignment.student_id == student_id,
+        StudentGroupAssignment.unassigned_at.is_(None),
+    )
+
+    result = await db_session.execute(stmt)
+
+    return result.scalar_one_or_none()
