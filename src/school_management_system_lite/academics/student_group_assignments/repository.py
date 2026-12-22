@@ -1,9 +1,12 @@
-from sqlalchemy import func, select
+from collections.abc import Sequence
+
+from sqlalchemy import RowMapping, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.academics.student_group_assignments.models import (
     StudentGroupAssignment,
 )
+from school_management_system_lite.users.models.user import User
 
 
 async def count_active_students(db_session: AsyncSession, group_id: int) -> int:
@@ -42,3 +45,32 @@ async def get_assignment(
     result = await db_session.execute(stmt)
 
     return result.scalar_one_or_none()
+
+
+async def list_group_students(
+    db_session: AsyncSession, group_id: int
+) -> Sequence[RowMapping]:
+    stmt = (
+        select(
+            User.id,
+            User.firstname,
+            User.lastname,
+            User.middlename,
+            User.phone_number,
+            User.status,
+        )
+        .select_from(User)
+        .join(
+            StudentGroupAssignment,
+            StudentGroupAssignment.student_id == User.id,
+        )
+        .where(
+            StudentGroupAssignment.group_id == group_id,
+            StudentGroupAssignment.unassigned_at.is_(None),
+        )
+        .order_by(User.lastname.asc(), User.firstname.asc())
+    )
+
+    result = await db_session.execute(stmt)
+
+    return result.mappings().all()
