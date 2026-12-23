@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.auth.models.activation import UserActivation
 from school_management_system_lite.auth.repositories import (
-    activation as auth_activation_repository,
+    activation as activation_repository,
 )
 from school_management_system_lite.core.config import get_settings
 from school_management_system_lite.core.database.base import Base
@@ -19,14 +19,9 @@ from school_management_system_lite.emails import repository as email_repository
 from school_management_system_lite.emails.models import Email
 from school_management_system_lite.emails.utils.enums import EmailStatus, EmailType
 from school_management_system_lite.users.models.user import User
-from school_management_system_lite.users.services import (
-    system_admin as user_admin_service,
-)
+from school_management_system_lite.users.services import system_admin as user_service
+from school_management_system_lite.users.utils import exceptions as user_exceptions
 from school_management_system_lite.users.utils.enums import UserRole, UserStatus
-from school_management_system_lite.users.utils.exceptions import (
-    EmailAlreadyTakenError,
-    PhoneNumberAlreadyTakenError,
-)
 from tests.factories import make_create_user_payload, make_user
 
 SETTINGS = get_settings()
@@ -45,8 +40,10 @@ EXISTING_AND_NEW_ROLE_PAIRS = [
 ]
 
 DUPLICATED_FIELD_CASES = [
-    pytest.param("email", EmailAlreadyTakenError, id="email"),
-    pytest.param("phone_number", PhoneNumberAlreadyTakenError, id="phone_number"),
+    pytest.param("email", user_exceptions.EmailAlreadyTakenError, id="email"),
+    pytest.param(
+        "phone_number", user_exceptions.PhoneNumberAlreadyTakenError, id="phone_number"
+    ),
 ]
 
 ACTIVATION_LINK_TOKEN_PATTERN = re.compile(r"/activate\?token=([A-Za-z0-9_-]+)")
@@ -68,7 +65,7 @@ class TestSuccessFlow:
     ) -> None:
         payload = make_create_user_payload(role=role)
 
-        created_user = await user_admin_service.create_user(
+        created_user = await user_service.create_user(
             test_db_session,
             actor_id=system_admin.id,
             payload=payload,
@@ -100,7 +97,7 @@ class TestSuccessFlow:
     ) -> None:
         payload = make_create_user_payload(middle_name=None, address=None)
 
-        created_user = await user_admin_service.create_user(
+        created_user = await user_service.create_user(
             test_db_session,
             actor_id=system_admin.id,
             payload=payload,
@@ -121,7 +118,7 @@ class TestUserActivationRowCreation:
         payload = make_create_user_payload()
 
         time_before_call = datetime.now(UTC)
-        created_user = await user_admin_service.create_user(
+        created_user = await user_service.create_user(
             test_db_session,
             actor_id=system_admin.id,
             payload=payload,
@@ -129,7 +126,7 @@ class TestUserActivationRowCreation:
         )
         time_after_call = datetime.now(UTC)
 
-        activation_row = await auth_activation_repository.get_by_user_id(
+        activation_row = await activation_repository.get_by_user_id(
             test_db_session, created_user.id
         )
 
@@ -148,14 +145,14 @@ class TestUserActivationRowCreation:
     ) -> None:
         payload = make_create_user_payload()
 
-        created_user = await user_admin_service.create_user(
+        created_user = await user_service.create_user(
             test_db_session,
             actor_id=system_admin.id,
             payload=payload,
             settings=SETTINGS,
         )
 
-        activation_row = await auth_activation_repository.get_by_user_id(
+        activation_row = await activation_repository.get_by_user_id(
             test_db_session, created_user.id
         )
         email_rows = await email_repository.get_by_recipient_email(
@@ -177,7 +174,7 @@ class TestEmailRowCreation:
     ) -> None:
         payload = make_create_user_payload()
 
-        created_user = await user_admin_service.create_user(
+        created_user = await user_service.create_user(
             test_db_session,
             actor_id=system_admin.id,
             payload=payload,
@@ -224,8 +221,8 @@ class TestDBConstraintsHandling:
             role=new_role, phone_number=existing_user.phone_number
         )
 
-        with pytest.raises(PhoneNumberAlreadyTakenError):
-            await user_admin_service.create_user(
+        with pytest.raises(user_exceptions.PhoneNumberAlreadyTakenError):
+            await user_service.create_user(
                 test_db_session,
                 actor_id=system_admin.id,
                 payload=payload,
@@ -244,16 +241,14 @@ class TestDBConstraintsHandling:
 
         payload = make_create_user_payload(role=new_role, email=existing_user.email)
 
-        with pytest.raises(EmailAlreadyTakenError):
-            await user_admin_service.create_user(
+        with pytest.raises(user_exceptions.EmailAlreadyTakenError):
+            await user_service.create_user(
                 test_db_session,
                 actor_id=system_admin.id,
                 payload=payload,
                 settings=SETTINGS,
             )
 
-
-class TestFailureHandling:
     @pytest.mark.parametrize(
         ["duplicated_field", "expected_error"], DUPLICATED_FIELD_CASES
     )
@@ -278,7 +273,7 @@ class TestFailureHandling:
         ]
 
         with pytest.raises(expected_error):
-            await user_admin_service.create_user(
+            await user_service.create_user(
                 test_db_session,
                 actor_id=system_admin_id,
                 payload=payload,
@@ -291,6 +286,8 @@ class TestFailureHandling:
 
         assert row_counts_after == row_counts_before
 
+
+class TestUnexpectedFailureHandling:
     async def test_create_user_unknown_actor_id_raises_integrity_error_and_persists_nothing(
         self, test_db_session: AsyncSession
     ) -> None:
@@ -303,7 +300,7 @@ class TestFailureHandling:
         ]
 
         with pytest.raises(IntegrityError):
-            await user_admin_service.create_user(
+            await user_service.create_user(
                 test_db_session,
                 actor_id=unknown_actor_id,
                 payload=payload,

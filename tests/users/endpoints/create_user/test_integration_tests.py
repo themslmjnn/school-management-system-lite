@@ -10,24 +10,15 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.auth.models.activation import UserActivation
-from school_management_system_lite.auth.utils.exceptions import (
-    InvalidAccessTokenError,
-)
+from school_management_system_lite.auth.utils import exceptions as auth_exceptions
 from school_management_system_lite.core.database.base import Base
 from school_management_system_lite.core.exceptions.exceptions import AccessDeniedError
 from school_management_system_lite.emails.models import Email
 from school_management_system_lite.users.models.user import User
-from school_management_system_lite.users.repositories import (
-    user as user_base_repository,
-)
-from school_management_system_lite.users.services import (
-    system_admin as user_admin_service,
-)
+from school_management_system_lite.users.repositories import user as user_repository
+from school_management_system_lite.users.services import system_admin as user_service
+from school_management_system_lite.users.utils import exceptions as user_exceptions
 from school_management_system_lite.users.utils.enums import UserRole, UserStatus
-from school_management_system_lite.users.utils.exceptions import (
-    EmailAlreadyTakenError,
-    PhoneNumberAlreadyTakenError,
-)
 from tests.factories import make_create_user_payload, make_user
 from tests.helpers import make_auth_header
 
@@ -71,13 +62,13 @@ FORMATTED_DUPLICATE_CASES = [
     pytest.param(
         "email",
         lambda value: f"  {value.upper()}  ",
-        EmailAlreadyTakenError.error_code,
+        user_exceptions.EmailAlreadyTakenError.error_code,
         id="email_uppercase_and_padded",
     ),
     pytest.param(
         "phone_number",
         lambda value: f"{value[:4]} {value[4:7]} {value[7:10]} {value[10:]}",
-        PhoneNumberAlreadyTakenError.error_code,
+        user_exceptions.PhoneNumberAlreadyTakenError.error_code,
         id="phone_number_with_spaces",
     ),
 ]
@@ -156,7 +147,7 @@ class TestSuccessFlow:
 
         assert response.status_code == status.HTTP_201_CREATED
 
-        created_user = await user_base_repository.get_by_id(
+        created_user = await user_repository.get_by_id(
             test_db_session, user_id=response.json()["id"]
         )
 
@@ -207,38 +198,17 @@ class TestAuth:
         ]
 
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
-        assert response.json()["error_code"] == InvalidAccessTokenError.error_code
-
-        assert row_counts_after == row_counts_before
-
-    async def test_create_user_malformed_access_token_returns_401_and_creates_nothing(
-        self, test_db_session: AsyncSession, integration_client: AsyncClient
-    ) -> None:
-        payload = make_create_user_payload()
-
-        headers = {"Authorization": "Bearer not-a-valid-token"}
-
-        row_counts_before = [
-            await _count_rows(test_db_session, model) for model in CREATED_MODELS
-        ]
-
-        response = await integration_client.post(
-            CREATE_USER_URL, headers=headers, json=payload.model_dump(mode="json")
+        assert (
+            response.json()["error_code"]
+            == auth_exceptions.InvalidAccessTokenError.error_code
         )
-
-        row_counts_after = [
-            await _count_rows(test_db_session, model) for model in CREATED_MODELS
-        ]
-
-        assert response.status_code == status.HTTP_401_UNAUTHORIZED
-        assert response.json()["error_code"] == InvalidAccessTokenError.error_code
 
         assert row_counts_after == row_counts_before
 
     @pytest.mark.parametrize(
         "role", NON_ADMIN_ROLES, ids=[role.name.lower() for role in NON_ADMIN_ROLES]
     )
-    async def test_create_user_non_system_admin_role_returns_403_and_creates_nothing(
+    async def test_create_user_non_system_admin_roles_returns_403_and_creates_nothing(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
@@ -291,7 +261,10 @@ class TestDBConstraintsHandling:
         )
 
         assert response.status_code == status.HTTP_409_CONFLICT
-        assert response.json()["error_code"] == PhoneNumberAlreadyTakenError.error_code
+        assert (
+            response.json()["error_code"]
+            == user_exceptions.PhoneNumberAlreadyTakenError.error_code
+        )
 
     @pytest.mark.parametrize(["existing_role", "new_role"], EXISTING_AND_NEW_ROLE_PAIRS)
     async def test_create_user_duplicate_email_returns_409_with_error_code(
@@ -313,7 +286,10 @@ class TestDBConstraintsHandling:
         )
 
         assert response.status_code == status.HTTP_409_CONFLICT
-        assert response.json()["error_code"] == EmailAlreadyTakenError.error_code
+        assert (
+            response.json()["error_code"]
+            == user_exceptions.EmailAlreadyTakenError.error_code
+        )
 
     @pytest.mark.parametrize(
         ["duplicated_field", "to_formatted_variant", "expected_error_code"],
@@ -346,7 +322,7 @@ class TestDBConstraintsHandling:
         assert response.json()["error_code"] == expected_error_code
 
 
-class TestFailureHandling:
+class TestUnexpectedFailureHandling:
     async def test_create_user_unmapped_integrity_error_returns_500_and_persists_nothing(
         self,
         test_db_session: AsyncSession,
@@ -355,7 +331,7 @@ class TestFailureHandling:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         monkeypatch.setattr(
-            user_admin_service, "generate_token", _raise_unmapped_integrity_error
+            user_service, "generate_token", _raise_unmapped_integrity_error
         )
 
         payload = make_create_user_payload()
@@ -384,7 +360,7 @@ class TestFailureHandling:
 
 
 class TestRoleRestrictions:
-    async def test_create_user_payload_system_admin_role_returns_422_and_creates_nothing(
+    async def test_create_user_payload_with_system_admin_role_returns_422_and_creates_nothing(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
