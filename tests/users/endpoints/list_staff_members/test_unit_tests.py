@@ -2,10 +2,8 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.core.utils.enums import OrderBy
-from school_management_system_lite.users.schemas.system_admin import UserFiltersAdmin
-from school_management_system_lite.users.services import (
-    system_admin as user_admin_service,
-)
+from school_management_system_lite.users.schemas import system_admin as user_schemas
+from school_management_system_lite.users.services import system_admin as user_service
 from school_management_system_lite.users.utils.enums import (
     UserRole,
     UserSortField,
@@ -23,11 +21,11 @@ class TestSuccessFlow:
         teacher = await make_user(test_db_session, role=UserRole.TEACHER)
         await make_user(test_db_session, role=UserRole.STUDENT)
 
-        response = await user_admin_service.list_staff_members(
+        response = await user_service.list_staff_members(
             test_db_session,
             skip=0,
             limit=10,
-            filters=UserFiltersAdmin(),
+            filters=user_schemas.UserFiltersAdmin(),
             sort_by=UserSortField.CREATED_AT,
             order=OrderBy.DESC,
         )
@@ -62,11 +60,11 @@ class TestHasMoreCalculation:
         await make_user(test_db_session, role=UserRole.TEACHER)
         await make_user(test_db_session, role=UserRole.TEACHER)
 
-        response = await user_admin_service.list_staff_members(
+        response = await user_service.list_staff_members(
             test_db_session,
             skip=skip,
             limit=limit,
-            filters=UserFiltersAdmin(),
+            filters=user_schemas.UserFiltersAdmin(),
             sort_by=UserSortField.CREATED_AT,
             order=OrderBy.DESC,
         )
@@ -84,11 +82,11 @@ class TestRolesScope:
         teacher = await make_user(test_db_session, role=UserRole.TEACHER)
         student = await make_user(test_db_session, role=UserRole.STUDENT)
 
-        response = await user_admin_service.list_staff_members(
+        response = await user_service.list_staff_members(
             test_db_session,
             skip=0,
             limit=10,
-            filters=UserFiltersAdmin(),
+            filters=user_schemas.UserFiltersAdmin(),
             sort_by=UserSortField.CREATED_AT,
             order=OrderBy.DESC,
         )
@@ -114,11 +112,11 @@ class TestRolesScope:
             status=UserStatus.PENDING_ACTIVATION,
         )
 
-        response = await user_admin_service.list_staff_members(
+        response = await user_service.list_staff_members(
             test_db_session,
             skip=0,
             limit=10,
-            filters=UserFiltersAdmin(),
+            filters=user_schemas.UserFiltersAdmin(),
             sort_by=UserSortField.CREATED_AT,
             order=OrderBy.DESC,
         )
