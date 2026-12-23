@@ -1,11 +1,12 @@
 from collections.abc import Sequence
-from typing import Annotated
 
-from fastapi import APIRouter, Path, Request, Response, status
+from fastapi import APIRouter, Request, Response, status
 
-from school_management_system_lite.academics.student_group_assignments import services
-from school_management_system_lite.core.dependencies.auth import require_system_admin
-from school_management_system_lite.core.dependencies.database import db_session_dep
+from school_management_system_lite.academics.student_group_assignments import (
+    services as academics_service,
+)
+from school_management_system_lite.core.auth.dependencies import SystemAdminDep
+from school_management_system_lite.core.dependencies import DBSessionDep, IntIdPathDep
 from school_management_system_lite.core.limiter import get_user_identifier, limiter
 from school_management_system_lite.users.schemas.system_admin import (
     StudentResponseAdminBase,
@@ -24,16 +25,16 @@ router = APIRouter(
 async def assign_student_to_group(
     request: Request,
     response: Response,
-    db_session: db_session_dep,
-    authenticated_user: require_system_admin,
-    group_id: Annotated[int, Path(ge=1, le=2147483647)],
-    user_id: Annotated[int, Path(ge=1, le=2147483647)],
+    db_session: DBSessionDep,
+    authenticated_user: SystemAdminDep,
+    user_id: IntIdPathDep,
+    group_id: IntIdPathDep,
 ):
-    await services.assign_student_to_group(
+    await academics_service.assign_student_to_group(
         db_session,
         actor_id=authenticated_user.user_id,
+        target_user_id=user_id,
         group_id=group_id,
-        user_id=user_id,
     )
 
 
@@ -45,16 +46,16 @@ async def assign_student_to_group(
 async def unassign_student_from_group(
     request: Request,
     response: Response,
-    db_session: db_session_dep,
-    authenticated_user: require_system_admin,
-    group_id: Annotated[int, Path(ge=1, le=2147483647)],
-    user_id: Annotated[int, Path(ge=1, le=2147483647)],
+    db_session: DBSessionDep,
+    authenticated_user: SystemAdminDep,
+    user_id: IntIdPathDep,
+    group_id: IntIdPathDep,
 ):
-    await services.unassign_student_from_group(
+    await academics_service.unassign_student_from_group(
         db_session,
         actor_id=authenticated_user.user_id,
+        target_user_id=user_id,
         group_id=group_id,
-        user_id=user_id,
     )
 
 
@@ -67,8 +68,8 @@ async def unassign_student_from_group(
 async def list_group_students(
     request: Request,
     response: Response,
-    db_session: db_session_dep,
-    authenticated_user: require_system_admin,
-    group_id: Annotated[int, Path(ge=1, le=2147483647)],
+    db_session: DBSessionDep,
+    _authenticated_user: SystemAdminDep,
+    group_id: IntIdPathDep,
 ):
-    return await services.list_group_students(db_session, group_id)
+    return await academics_service.list_group_students(db_session, group_id)

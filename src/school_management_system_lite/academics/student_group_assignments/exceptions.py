@@ -3,6 +3,7 @@ from fastapi import status
 from school_management_system_lite.core.exceptions.exceptions import AppException
 
 
+# HTTP409
 class StudentAlreadyAssignedError(AppException):
     status_code = status.HTTP_409_CONFLICT
     detail = "Student is already assigned to this group"
