@@ -23,7 +23,7 @@ Lets a **system admin** register a new person (user) in the school system. The p
 
 Only system admins. Teachers, directors, students, and anyone not logged in are refused.
 
-System admin accounts can't be created this way. This function only creates students, teachers, and directors.
+System admin accounts cann be created this way. This function only creates students, teachers, and directors.
 
 ## Input
 
@@ -46,7 +46,7 @@ The system checks this information before saving anything:
 
 ## Success flow
 
-1. The new user is saved with the status **pending activation**. They have no password and can't log in yet.
+1. The new user is saved with the status  **«pending activation»**. They have no password and cannot log in yet.
 2. The system records which admin created the account.
 3. The system creates a personal, single-use activation link for the new user. The link expires after a configurable number of hours defined in the system settings.
 4. An activation email is prepared and placed in the email queue. The email welcomes the user, shows the email address on their account, and contains the activation link.
@@ -65,8 +65,8 @@ The email isn't sent at the moment the admin creates the user. It waits in a que
 | Not logged in, or the login has expired or is invalid | Refused (unauthorised) |
 | Logged in, but not as a system admin | Refused (access denied) |
 | Required information is missing or badly formatted, the role is "system admin", or an unexpected field is sent | Refused, with a message saying which field is wrong |
-| The phone number already belongs to another user | Refused (a custom error is returned) |
-| The email already belongs to another user | Refused (a custom error is returned) |
+| The phone number already belongs to another user | Refused  |
+| The email already belongs to another user | Refused  |
 | The admin has sent more than 7 requests in one minute (requests that fail because of a duplicate phone number or email also count) | Refused, and they must wait before trying again |
 | An unexpected system problem | A general error. Nothing is saved, and no technical details are shown to the user |
 
@@ -75,7 +75,7 @@ In every refused case, no user, activation record, or email is created.
 ## Rules to be aware of
 
 - Phone numbers and emails must be unique across all users, whatever their role.
-- A new account always starts as "pending activation," whatever the role.
+- A new account always starts as  **«pending activation»**, whatever the role.
 - Each admin is limited to 7 requests per minute. A request counts once it passes the login, role, and input checks, even if it then fails (for example, a duplicate email). Requests refused by those checks don't count. The limit is per admin, so one admin reaching it doesn't block the others.
 
 ## Limitations and trade-offs
@@ -124,7 +124,7 @@ In every refused case, no user, activation record, or email is created.
 
 ## Успешный сценарий
 
-1. Новый пользователь сохраняется со статусом **«ожидает активации/pending activation»**. Пароля у него нет, войти в систему он пока не может.
+1. Новый пользователь сохраняется со статусом  **«pending activation»**. Пароля у него нет, войти в систему он пока не может.
 2. Система запоминает, какой администратор создал аккаунт.
 3. Система создаёт персональную одноразовую ссылку для активации аккаунта нового пользователя. Срок действия ссылки истекает через заданное количество часов, настроенное в системных параметрах.
 4. Письмо с активацией готовится и ставится в очередь отправки. В письме есть приветствие, электронная почта аккаунта и ссылка активации.
@@ -142,9 +142,9 @@ In every refused case, no user, activation record, or email is created.
 |---|---|
 | Пользователь не вошёл в систему, либо вход истёк или недействителен | Отказ (требуется авторизация) |
 | Пользователь вошёл, но не как системный администратор | Отказ (доступ запрещён) |
-| Обязательные данные отсутствуют или указаны в неверном формате, выбрана роль «системный администратор» либо передано лишнее поле | Отказ с сообщением о том, какое поле заполнено неверно |
-| Номер телефона уже принадлежит другому пользователю | Отказ (возвращается соответствующая ошибка) |
-| Электронная почта уже принадлежит другому пользователю | Отказ (возвращается соответствующая ошибка) |
+| Обязательные данные отсутствуют или указаны в неверном формате, выбрана роль **«системный администратор»** либо передано лишнее поле | Отказ с сообщением о том, какое поле заполнено неверно |
+| Номер телефона уже принадлежит другому пользователю | Отказ  |
+| Электронная почта уже принадлежит другому пользователю | Отказ  |
 | Администратор отправил более 7 запросов за одну минуту (запросы, отклонённые из-за дублирующегося телефона или электронной почты, тоже учитываются) | Отказ, нужно подождать перед новой попыткой |
 | Неожиданная системная проблема | Общая ошибка. Ничего не сохраняется, технические подробности пользователю не показываются |
 
@@ -153,7 +153,7 @@ In every refused case, no user, activation record, or email is created.
 ## Правила, о которых стоит знать
 
 - Номера телефонов и адреса электронной почты должны быть уникальными среди всех пользователей, независимо от роли.
-- Новый аккаунт всегда начинается со статуса **«ожидает активации/pending activation»**, независимо от роли.
+- Новый аккаунт всегда начинается со статуса **«pending activation»**, независимо от роли.
 - Каждый администратор ограничен 7 запросами в минуту. Запрос учитывается, если он прошёл проверки входа, роли и введённых данных, даже если затем завершился ошибкой (например, из-за дублирующейся электронной почты). Запросы, отклонённые этими проверками, не учитываются. Ограничение действует для каждого администратора отдельно, поэтому достижение лимита одним администратором не блокирует остальных.
 
 ## Ограничения
