@@ -1,10 +1,10 @@
-from typing import Annotated
+from fastapi import APIRouter, Request, Response, status
 
-from fastapi import APIRouter, Path, Request, Response, status
-
-from school_management_system_lite.academics.student_lifecycle import services
-from school_management_system_lite.core.dependencies.auth import require_system_admin
-from school_management_system_lite.core.dependencies.database import db_session_dep
+from school_management_system_lite.academics.student_lifecycle import (
+    services as academics_service,
+)
+from school_management_system_lite.core.auth.dependencies import SystemAdminDep
+from school_management_system_lite.core.dependencies import DBSessionDep, IntIdPathDep
 from school_management_system_lite.core.limiter import get_user_identifier, limiter
 
 router = APIRouter(tags=["Academics Module | Student Lifecycle - System Admin"])
@@ -18,14 +18,14 @@ router = APIRouter(tags=["Academics Module | Student Lifecycle - System Admin"])
 async def graduate_student(
     request: Request,
     response: Response,
-    db_session: db_session_dep,
-    authenticated_user: require_system_admin,
-    user_id: Annotated[int, Path(ge=1, le=2147483647)],
+    db_session: DBSessionDep,
+    authenticated_user: SystemAdminDep,
+    user_id: IntIdPathDep,
 ):
-    await services.graduate_student(
+    await academics_service.graduate_student(
         db_session,
         actor_id=authenticated_user.user_id,
-        user_id=user_id,
+        target_user_id=user_id,
     )
 
 
@@ -37,14 +37,14 @@ async def graduate_student(
 async def withdraw_student(
     request: Request,
     response: Response,
-    db_session: db_session_dep,
-    authenticated_user: require_system_admin,
-    user_id: Annotated[int, Path(ge=1, le=2147483647)],
+    db_session: DBSessionDep,
+    authenticated_user: SystemAdminDep,
+    user_id: IntIdPathDep,
 ):
-    await services.withdraw_student(
+    await academics_service.withdraw_student(
         db_session,
         actor_id=authenticated_user.user_id,
-        user_id=user_id,
+        target_user_id=user_id,
     )
 
 
@@ -56,12 +56,12 @@ async def withdraw_student(
 async def expel_student(
     request: Request,
     response: Response,
-    db_session: db_session_dep,
-    authenticated_user: require_system_admin,
-    user_id: Annotated[int, Path(ge=1, le=2147483647)],
+    db_session: DBSessionDep,
+    authenticated_user: SystemAdminDep,
+    user_id: IntIdPathDep,
 ):
-    await services.expel(
+    await academics_service.expel_student(
         db_session,
         actor_id=authenticated_user.user_id,
-        user_id=user_id,
+        target_user_id=user_id,
     )
