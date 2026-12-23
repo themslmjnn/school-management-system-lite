@@ -35,7 +35,7 @@ async def get_by_activation_token_hash(
     )
 
     if lock_row:
-        stmt = stmt.with_for_update(of=UserActivation)
+        stmt = stmt.with_for_update(of=(User, UserActivation))
 
     result = await db_session.execute(stmt)
 

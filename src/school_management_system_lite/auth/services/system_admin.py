@@ -4,14 +4,12 @@ import structlog
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.auth.repositories import (
-    activation as auth_activation_repository,
+    activation as activation_repository,
 )
 from school_management_system_lite.auth.repositories import (
-    password_reset as auth_password_reset_repository,
+    password_reset as password_reset_repository,
 )
-from school_management_system_lite.auth.utils.exceptions import (
-    ResendActivationEmailDeniedError,
-)
+from school_management_system_lite.auth.utils import exceptions as auth_exceptions
 from school_management_system_lite.core.config import Settings
 from school_management_system_lite.core.email.templates.account_activation import (
     build_account_activation_email,
@@ -23,7 +21,7 @@ from school_management_system_lite.core.security import generate_token
 from school_management_system_lite.emails.models import Email
 from school_management_system_lite.emails.utils.enums import EmailType
 from school_management_system_lite.users.repositories import (
-    user as user_base_repository,
+    user as user_repository,
 )
 from school_management_system_lite.users.utils import exceptions as user_exceptions
 from school_management_system_lite.users.utils.constants import SYSTEM_ADMIN_ROLE
@@ -34,13 +32,14 @@ logger = structlog.get_logger(__name__)
 
 async def create_password_reset_request(
     db_session: AsyncSession,
+    *,
     actor_id: int,
-    user_id: int,
+    target_user_id: int,
     settings: Settings,
 ) -> None:
-    user = await user_base_repository.get_by_id(
+    user = await user_repository.get_by_id(
         db_session,
-        user_id=user_id,
+        user_id=target_user_id,
         excluded_roles=SYSTEM_ADMIN_ROLE,
         lock_row=True,
     )
@@ -50,13 +49,13 @@ async def create_password_reset_request(
     if user.status == UserStatus.PENDING_ACTIVATION:
         logger.warning(
             "password_reset_request_denied",
-            user_id=user_id,
-            denial_reason="cannot_create_password_reset_request_for_pending_activation_users",
-            requested_by=actor_id,
+            actor_id=actor_id,
+            target_user_id=target_user_id,
+            denial_reason="cannot_create_password_reset_request_for_pending_activation_accounts",
         )
 
-        raise user_exceptions.UserPendingActivationError(
-            detail="Can not create password reset request for pending activation users"
+        raise user_exceptions.AccountPendingActivationError(
+            detail="Can not create password reset request for pending activation accounts"
         )
 
     raw_password_reset_token, password_reset_token_hash = generate_token()
@@ -64,9 +63,9 @@ async def create_password_reset_request(
         minutes=settings.PASSWORD_RESET_TOKEN_EXPIRES_MINUTES
     )
 
-    await auth_password_reset_repository.insert_or_upsert_password_reset_row(
+    await password_reset_repository.insert_or_upsert_password_reset_row(
         db_session=db_session,
-        user_id=user_id,
+        user_id=target_user_id,
         password_reset_token_hash=password_reset_token_hash,
         password_reset_token_expires_at=password_reset_token_expires_at,
     )
@@ -89,19 +88,23 @@ async def create_password_reset_request(
 
     logger.info(
         "password_reset_requested",
-        user_id=user_id,
         actor_id=actor_id,
+        target_user_id=target_user_id,
     )
 
 
 async def resend_activation_email(
     db_session: AsyncSession,
+    *,
     actor_id: int,
-    user_id: int,
+    target_user_id: int,
     settings: Settings,
 ) -> None:
-    user = await user_base_repository.get_by_id(
-        db_session, user_id=user_id, excluded_roles=SYSTEM_ADMIN_ROLE
+    user = await user_repository.get_by_id(
+        db_session,
+        user_id=target_user_id,
+        excluded_roles=SYSTEM_ADMIN_ROLE,
+        lock_row=True,
     )
     if user is None:
         raise user_exceptions.UserNotFoundError()
@@ -109,21 +112,23 @@ async def resend_activation_email(
     if user.status != UserStatus.PENDING_ACTIVATION:
         logger.warning(
             "resend_activation_email_denied",
-            user_id=user_id,
-            denial_reason="cannot_resend_activation_email_to_non_pending_activation_user",
-            requested_by=actor_id,
+            actor_id=actor_id,
+            target_user_id=target_user_id,
+            denial_reason="cannot_resend_activation_email_to_non_pending_activation_accounts",
         )
 
-        raise ResendActivationEmailDeniedError()
+        raise auth_exceptions.AccountNotPendingActivationError(
+            detail="Can not resend activation email to non-pending activation accounts"
+        )
 
     raw_activation_token, activation_token_hash = generate_token()
     activation_token_expires_at = datetime.now(UTC) + timedelta(
         hours=settings.ACTIVATION_TOKEN_EXPIRES_HOURS
     )
 
-    await auth_activation_repository.insert_or_upsert_activation_row(
+    await activation_repository.insert_or_upsert_activation_row(
         db_session=db_session,
-        user_id=user.id,
+        user_id=target_user_id,
         activation_token_hash=activation_token_hash,
         activation_token_expires_at=activation_token_expires_at,
     )
@@ -145,7 +150,7 @@ async def resend_activation_email(
     await db_session.commit()
 
     logger.info(
-        "activation_email_resent_successfully",
-        user_id=user_id,
+        "activation_email_resent",
         actor_id=actor_id,
+        target_user_id=target_user_id,
     )

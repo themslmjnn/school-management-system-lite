@@ -65,20 +65,14 @@ class ExpiredAccessTokenError(AppException):
     error_code = "EXPIRED_ACCESS_TOKEN"
 
 
-class UserInactiveError(AppException):
+class AccountInactiveError(AppException):
     status_code = status.HTTP_401_UNAUTHORIZED
     detail = "Account is inactive"
     error_code = "ACCOUNT_INACTIVE"
 
 
 # HTTP409
-class UserNotPendingActivationError(AppException):
+class AccountNotPendingActivationError(AppException):
     status_code = status.HTTP_409_CONFLICT
-    detail = "User account is not pending activation"
-    error_code = "USER_NOT_PENDING_ACTIVATION"
-
-
-class ResendActivationEmailDeniedError(AppException):
-    status_code = status.HTTP_409_CONFLICT
-    detail = "Can not resend activation email to non pending activation users"
-    error_code = "RESEND_ACTIVATION_EMAIL_DENIED"
+    detail = "Aaccount is not pending activation"
+    error_code = "ACCOUNT_NOT_PENDING_ACTIVATION"
