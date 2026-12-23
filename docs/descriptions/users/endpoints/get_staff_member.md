@@ -53,7 +53,7 @@ The details never include a password or any other login secret.
 
 Staff are returned in **any account status**: pending activation, active, or inactive.
 
-## Successful flow
+## Success flow
 
 1. The system checks that the caller is a logged-in system admin.
 2. It looks for a saved copy of this staff member's details in the cache (Redis).
@@ -75,11 +75,10 @@ A person who isn't found is never saved in the cache.
 | Situation | Result |
 |---|---|
 | Not logged in, or the login has expired or is invalid | Refused (unauthorised) |
-| Logged in as a system admin, but the account is inactive | Refused (the account is inactive) |
 | Logged in, but not as a system admin | Refused (access denied) |
 | The user ID is not a whole number, or is outside 1 to 2,147,483,647 | Refused, with a message saying the ID is invalid |
-| No user has this ID | Refused (a custom error is returned) |
-| The user exists but is a system admin or a student | Refused (a custom error is returned), the same as an unknown ID |
+| No user has this ID | Refused  |
+| The user exists but is a system admin or a student | Refused  |
 | The admin has sent too many requests too quickly (more than 10 in one minute, including requests that end in "user not found") | Refused, and they must wait before trying again |
 | An unexpected system problem | A general error, and no technical details are shown to the user |
 
@@ -131,11 +130,11 @@ No user data is changed in any case. The only thing this function writes is the 
 | ID |
 | Имя |
 | Фамилия |
-| Отчество, пусто, если не указано |
+| Отчество (пусто, если не указано) |
 | Роль (director или teacher) |
 | Статус аккаунта |
 | Дата рождения |
-| Домашний адрес, пусто, если не указан |
+| Домашний адрес (пусто, если не указан) |
 | Номер телефона |
 | Адрес электронной почты |
 | Дата и время создания аккаунта |
@@ -166,7 +165,6 @@ No user data is changed in any case. The only thing this function writes is the 
 | Ситуация | Результат |
 |---|---|
 | Пользователь не вошёл в систему, либо вход истёк или недействителен | Отказ (не авторизован) |
-| Пользователь вошёл как системный администратор, но его аккаунт неактивен | Отказ (аккаунт неактивен) |
 | Пользователь вошёл, но не как системный администратор | Отказ (доступ запрещён) |
 | ID не является целым числом или выходит за пределы от 1 до 2 147 483 647 | Отказ с сообщением, что ID указан неверно |
 | Пользователя с таким ID нет | Отказ (возвращается соответствующая ошибка) |
