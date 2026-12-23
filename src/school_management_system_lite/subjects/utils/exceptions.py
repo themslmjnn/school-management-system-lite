@@ -29,6 +29,7 @@ class SubjectNotArchivedError(AppException):
     error_code = "SUBJECT_NOT_ARCHIVED"
 
 
+# EXCEPTION HANDLERS
 def handle_subject_code_integrity_error(constraint_name: str | None) -> None:
     if constraint_name == "uq_subjects_code":
         raise SubjectCodeAlreadyTakenError()

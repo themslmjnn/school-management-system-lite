@@ -7,21 +7,19 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.core.pagination.schemas import PaginatedResponse
 from school_management_system_lite.core.pagination.utils import calculate_has_more
-from school_management_system_lite.core.redis.cache_keys import SubjectsCacheKeys
+from school_management_system_lite.core.redis.cache_keys import SubjectCacheKeys
 from school_management_system_lite.core.redis.wrappers import get_cache, set_cache
 from school_management_system_lite.core.utils.enums import OrderBy
-from school_management_system_lite.subjects import repository, schemas
-from school_management_system_lite.subjects.models import Subject
-from school_management_system_lite.subjects.utils.enums import SubjectSortField
-from school_management_system_lite.subjects.utils.exceptions import (
-    SubjectAlreadyArchivedError,
-    SubjectNotArchivedError,
-    SubjectNotFoundError,
-    handle_subject_code_integrity_error,
-)
-from school_management_system_lite.users.utils.helpers import (
+from school_management_system_lite.core.utils.helpers import (
     get_integrity_error_constraint_name,
 )
+from school_management_system_lite.subjects import repository as subject_repository
+from school_management_system_lite.subjects import schemas as subject_schemas
+from school_management_system_lite.subjects.models import Subject
+from school_management_system_lite.subjects.utils import (
+    exceptions as subject_exceptions,
+)
+from school_management_system_lite.subjects.utils.enums import SubjectSortField
 
 logger = structlog.get_logger(__name__)
 
@@ -30,7 +28,7 @@ async def create_subject(
     db_session: AsyncSession,
     *,
     actor_id: int,
-    payload: schemas.CreateSubjectAdmin,
+    payload: subject_schemas.CreateSubjectAdmin,
 ) -> Subject:
     try:
         new_subject = Subject(
@@ -51,19 +49,19 @@ async def create_subject(
 
         logger.warning(
             "subject_creation_failed",
+            actor_id=actor_id,
             failure_reason="integrity_error",
             constaint_name=constaint_name,
-            requested_by=actor_id,
         )
 
-        handle_subject_code_integrity_error(constaint_name)
+        subject_exceptions.handle_subject_code_integrity_error(constaint_name)
 
         raise
 
     logger.info(
         "subject_created",
-        subject_id=new_subject.id,
-        created_by=actor_id,
+        actor_id=actor_id,
+        new_subject_id=new_subject.id,
     )
 
     return new_subject
@@ -74,11 +72,11 @@ async def list_subjects(
     *,
     skip: int,
     limit: int,
-    filters: schemas.SubjectFilters,
+    filters: subject_schemas.SubjectFilters,
     sort_by: SubjectSortField,
     order: OrderBy,
-) -> PaginatedResponse:
-    subjects, total = await repository.list_subjects(
+) -> PaginatedResponse[Subject]:
+    subjects, total = await subject_repository.list_subjects(
         db_session,
         skip=skip,
         limit=limit,
@@ -100,33 +98,39 @@ async def get_subject(
     db_session: AsyncSession,
     redis_client: Redis | None,
     subject_id: int,
-) -> schemas.SubjectResponseAdminDetailed:
-    cache_key = SubjectsCacheKeys.detailed_response_key_admin(subject_id)
+) -> subject_schemas.SubjectResponseAdminDetailed:
+    cache_key = SubjectCacheKeys.detailed_response_key_admin(subject_id)
 
     cached_value = await get_cache(redis_client, cache_key)
     if cached_value is not None:
-        return schemas.SubjectResponseAdminDetailed.model_validate(cached_value)
+        return subject_schemas.SubjectResponseAdminDetailed.model_validate(cached_value)
 
-    subject = await repository.get_by_id(db_session, subject_id)
+    subject = await subject_repository.get_by_id(db_session, subject_id)
     if subject is None:
-        raise SubjectNotFoundError()
+        raise subject_exceptions.SubjectNotFoundError()
 
-    response = schemas.SubjectResponseAdminDetailed.model_validate(subject)
+    response = subject_schemas.SubjectResponseAdminDetailed.model_validate(subject)
 
-    await set_cache(redis_client, cache_key, response.model_dump(mode="json"), ttl=900)
+    await set_cache(
+        redis_client,
+        key=cache_key,
+        value=response.model_dump(mode="json"),
+        ttl=900,
+    )
 
     return response
 
 
 async def update_subject(
     db_session: AsyncSession,
+    *,
     actor_id: int,
     subject_id: int,
-    payload: schemas.UpdateSubjectAdmin,
+    payload: subject_schemas.UpdateSubjectAdmin,
 ) -> None:
-    subject = await repository.get_by_id(db_session, subject_id)
+    subject = await subject_repository.get_by_id(db_session, subject_id)
     if subject is None:
-        raise SubjectNotFoundError()
+        raise subject_exceptions.SubjectNotFoundError()
 
     if not payload.model_dump(exclude_unset=True):
         return
@@ -152,20 +156,20 @@ async def update_subject(
 
         logger.warning(
             "updating_subject_failed",
+            actor_id=actor_id,
+            subject_id=subject_id,
             failure_reason="integrity_error",
             constraint_name=constraint_name,
-            subject_id=subject_id,
-            requested_by=actor_id,
         )
 
-        handle_subject_code_integrity_error(constraint_name)
+        subject_exceptions.handle_subject_code_integrity_error(constraint_name)
 
         raise
 
     logger.info(
         "subject_updated",
-        subject_id=subject_id,
         actor_id=actor_id,
+        subject_id=subject_id,
     )
 
 
@@ -175,12 +179,12 @@ async def archive_subject(
     actor_id: int,
     subject_id: int,
 ) -> None:
-    subject = await repository.get_by_id(db_session, subject_id)
+    subject = await subject_repository.get_by_id(db_session, subject_id)
     if subject is None:
-        raise SubjectNotFoundError()
+        raise subject_exceptions.SubjectNotFoundError()
 
     if subject.is_archived:
-        raise SubjectAlreadyArchivedError()
+        raise subject_exceptions.SubjectAlreadyArchivedError()
 
     subject.is_archived = True
     subject.archived_at = datetime.now(UTC)
@@ -189,8 +193,8 @@ async def archive_subject(
 
     logger.info(
         "subject_archived",
+        actor_id=actor_id,
         subject_id=subject_id,
-        archived_by=actor_id,
     )
 
 
@@ -200,12 +204,12 @@ async def restore_subject(
     actor_id: int,
     subject_id: int,
 ) -> None:
-    subject = await repository.get_by_id(db_session, subject_id)
+    subject = await subject_repository.get_by_id(db_session, subject_id)
     if subject is None:
-        raise SubjectNotFoundError()
+        raise subject_exceptions.SubjectNotFoundError()
 
     if not subject.is_archived:
-        raise SubjectNotArchivedError()
+        raise subject_exceptions.SubjectNotArchivedError()
 
     subject.is_archived = False
     subject.archived_at = None
@@ -214,6 +218,6 @@ async def restore_subject(
 
     logger.info(
         "subject_restored",
-        subject_id=subject_id,
         actor_id=actor_id,
+        subject_id=subject_id,
     )

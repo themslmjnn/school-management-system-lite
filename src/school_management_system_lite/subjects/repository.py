@@ -34,7 +34,9 @@ def apply_filters(
 
 
 def apply_sorting(
-    base_stmt: Select[Subject], sort_by: SubjectSortField, order: OrderBy
+    base_stmt: Select[Subject],
+    sort_by: SubjectSortField,
+    order: OrderBy,
 ) -> Select[Subject]:
     if sort_by not in SubjectSortField:
         sort_by = SubjectSortField.CREATED_AT

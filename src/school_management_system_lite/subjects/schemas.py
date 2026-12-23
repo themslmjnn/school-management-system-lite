@@ -3,6 +3,14 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field
 
 
+class CreateSubjectAdmin(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=5, max_length=100)
+    code: str = Field(min_length=3, max_length=20)
+    description: str | None = Field(max_length=500, default=None)
+
+
 class SubjectResponseBase(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -17,14 +25,6 @@ class SubjectResponseAdminDetailed(SubjectResponseBase):
     archived_at: datetime | None
     created_by: int | None
     created_at: datetime
-
-
-class CreateSubjectAdmin(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    name: str = Field(min_length=5, max_length=100)
-    code: str = Field(min_length=3, max_length=20)
-    description: str | None = Field(max_length=500, default=None)
 
 
 class UpdateSubjectAdmin(BaseModel):

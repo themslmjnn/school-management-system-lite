@@ -1,18 +1,19 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Path, Query, Request, Response, status
+from fastapi import APIRouter, Query, Request, Response, status
 
-from school_management_system_lite.core.dependencies.auth import (
-    require_system_admin,
-    require_system_admin_and_director,
+from school_management_system_lite.core.auth.dependencies import SystemAdminDep
+from school_management_system_lite.core.dependencies import (
+    DBSessionDep,
+    IntIdPathDep,
+    PaginationDep,
+    RedisClientDep,
 )
-from school_management_system_lite.core.dependencies.database import db_session_dep
-from school_management_system_lite.core.dependencies.pagination import pagination_dep
-from school_management_system_lite.core.dependencies.redis import redis_client_dep
 from school_management_system_lite.core.limiter import get_user_identifier, limiter
 from school_management_system_lite.core.pagination.schemas import PaginatedResponse
 from school_management_system_lite.core.utils.enums import OrderBy
-from school_management_system_lite.subjects import schemas, services
+from school_management_system_lite.subjects import schemas as subject_schemas
+from school_management_system_lite.subjects import services as subject_service
 from school_management_system_lite.subjects.utils.enums import SubjectSortField
 
 router = APIRouter(tags=["Subjects Module - System Admin & Director"])
@@ -20,18 +21,18 @@ router = APIRouter(tags=["Subjects Module - System Admin & Director"])
 
 @router.post(
     "/groups",
-    response_model=schemas.SubjectResponseAdminDetailed,
+    response_model=subject_schemas.SubjectResponseAdminDetailed,
     status_code=status.HTTP_201_CREATED,
 )
 @limiter.limit("7/minute", key_func=get_user_identifier)
 async def create_subject(
     request: Request,
     response: Response,
-    db_session: db_session_dep,
-    authenticated_user: require_system_admin,
-    payload: schemas.CreateSubjectAdmin,
+    db_session: DBSessionDep,
+    authenticated_user: SystemAdminDep,
+    payload: subject_schemas.CreateSubjectAdmin,
 ):
-    return await services.create_subject(
+    return await subject_service.create_subject(
         db_session,
         actor_id=authenticated_user.user_id,
         payload=payload,
@@ -40,21 +41,21 @@ async def create_subject(
 
 @router.get(
     "/subjects",
-    response_model=PaginatedResponse[schemas.SubjectResponseBase],
+    response_model=PaginatedResponse[subject_schemas.SubjectResponseBase],
     status_code=status.HTTP_200_OK,
 )
 @limiter.limit("15/minute", key_func=get_user_identifier)
 async def list_subjects(
     request: Request,
     response: Response,
-    db_session: db_session_dep,
-    _authenticated_user: require_system_admin_and_director,
-    pagination: pagination_dep,
-    filters: Annotated[schemas.SubjectFilters, Query()],
+    db_session: DBSessionDep,
+    _authenticated_user: SystemAdminDep,
+    pagination: PaginationDep,
+    filters: Annotated[subject_schemas.SubjectFilters, Query()],
     sort_by: SubjectSortField = SubjectSortField.CREATED_AT,
     order: OrderBy = OrderBy.DESC,
 ):
-    return await services.list_subjects(
+    return await subject_service.list_subjects(
         db_session,
         skip=pagination.skip,
         limit=pagination.limit,
@@ -66,19 +67,19 @@ async def list_subjects(
 
 @router.get(
     "/admin/subjects/{subject_id}",
-    response_model=schemas.SubjectResponseAdminDetailed,
+    response_model=subject_schemas.SubjectResponseAdminDetailed,
     status_code=status.HTTP_200_OK,
 )
 @limiter.limit("10/minute", key_func=get_user_identifier)
 async def get_subject(
     request: Request,
     response: Response,
-    db_session: db_session_dep,
-    redis_client: redis_client_dep,
-    _authenticated_user: require_system_admin,
-    subject_id: Annotated[int, Path(ge=1, le=2147483647)],
+    db_session: DBSessionDep,
+    redis_client: RedisClientDep,
+    _authenticated_user: SystemAdminDep,
+    subject_id: IntIdPathDep,
 ):
-    return await services.get_subject(db_session, redis_client, subject_id)
+    return await subject_service.get_subject(db_session, redis_client, subject_id)
 
 
 @router.patch(
@@ -89,12 +90,12 @@ async def get_subject(
 async def update_subject(
     request: Request,
     response: Response,
-    db_session: db_session_dep,
-    authenticated_user: require_system_admin,
-    subject_id: Annotated[int, Path(ge=1)],
-    payload: schemas.UpdateSubjectAdmin,
+    db_session: DBSessionDep,
+    authenticated_user: SystemAdminDep,
+    subject_id: IntIdPathDep,
+    payload: subject_schemas.UpdateSubjectAdmin,
 ):
-    return await services.update_subject(
+    return await subject_service.update_subject(
         db_session,
         actor_id=authenticated_user.user_id,
         subject_id=subject_id,
@@ -103,17 +104,18 @@ async def update_subject(
 
 
 @router.patch(
-    "/admins/subjects/{subject_id}/archive", status_code=status.HTTP_204_NO_CONTENT
+    "/admins/subjects/{subject_id}/archive",
+    status_code=status.HTTP_204_NO_CONTENT,
 )
 @limiter.limit("5/minute", key_func=get_user_identifier)
 async def archive_subject(
     request: Request,
     response: Response,
-    db_session: db_session_dep,
-    authenticated_user: require_system_admin,
-    subject_id: Annotated[int, Path(ge=1, le=2147483647)],
+    db_session: DBSessionDep,
+    authenticated_user: SystemAdminDep,
+    subject_id: IntIdPathDep,
 ):
-    await services.archive_subject(
+    await subject_service.archive_subject(
         db_session,
         actor_id=authenticated_user.user_id,
         subject_id=subject_id,
@@ -121,17 +123,18 @@ async def archive_subject(
 
 
 @router.patch(
-    "/admins/subjects/{subject_id}/restore", status_code=status.HTTP_204_NO_CONTENT
+    "/admins/subjects/{subject_id}/restore",
+    status_code=status.HTTP_204_NO_CONTENT,
 )
 @limiter.limit("5/minute", key_func=get_user_identifier)
 async def restore_subject(
     request: Request,
     response: Response,
-    db_session: db_session_dep,
-    authenticated_user: require_system_admin,
-    subject_id: Annotated[int, Path(ge=1, le=2147483647)],
+    db_session: DBSessionDep,
+    authenticated_user: SystemAdminDep,
+    subject_id: IntIdPathDep,
 ):
-    await services.restore_subject(
+    await subject_service.restore_subject(
         db_session,
         actor_id=authenticated_user.user_id,
         subject_id=subject_id,
