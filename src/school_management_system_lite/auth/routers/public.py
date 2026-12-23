@@ -30,7 +30,7 @@ async def login(
 ):
     return await auth_service.login(
         db_session,
-        form_data,
+        form_data=form_data,
         ip_address=request.client.host if request.client else None,
         user_agent=request.headers.get("User-Agent"),
         settings=settings,

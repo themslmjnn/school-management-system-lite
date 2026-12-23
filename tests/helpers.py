@@ -15,6 +15,8 @@ async def make_auth_header(test_db_session: AsyncSession, user: User) -> dict[st
         test_db_session, user.id
     )
 
+    assert user_session is not None
+
     access_token = create_access_token(
         user_id=user.id,
         role=user.role,
