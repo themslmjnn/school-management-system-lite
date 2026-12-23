@@ -307,7 +307,7 @@ class TestQueryWiring:
         assert response_data["limit"] == 1
         assert response_data["has_more"] is True
 
-    async def test_list_staff_without_sort_params_returns_newest_first(
+    async def test_list_staff_members_without_sort_params_returns_newest_first(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
@@ -337,7 +337,7 @@ class TestQueryWiring:
             oldest_teacher.id,
         ]
 
-    async def test_list_staff_with_spaced_phone_filter_matches_stored_number(
+    async def test_list_staff_members_with_spaced_phone_filter_matches_stored_number(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
@@ -453,7 +453,7 @@ class TestValidation:
             pytest.param("email", "a" * 20, id="email_max_length"),
         ],
     )
-    async def test_list_staff_with_boundary_filter_length_returns_200(
+    async def test_list_staff_members_with_boundary_filter_length_returns_200(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
@@ -470,7 +470,7 @@ class TestValidation:
         assert response.status_code == status.HTTP_200_OK
 
     @pytest.mark.parametrize("filter_field", FILTER_FIELDS, ids=FILTER_FIELDS)
-    async def test_list_staff_with_control_character_in_filter_raises_422(
+    async def test_list_staff_members_with_control_character_in_filter_raises_422(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,

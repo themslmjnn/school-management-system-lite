@@ -15,7 +15,7 @@ from tests.factories import make_user
 
 
 class TestSuccessFlow:
-    async def test_list_staff_returns_paginated_response_with_staff(
+    async def test_list_staff_members_returns_paginated_response_with_staff(
         self, test_db_session: AsyncSession
     ) -> None:
         await make_user(test_db_session, role=UserRole.SYSTEM_ADMIN)
@@ -39,7 +39,7 @@ class TestSuccessFlow:
         assert response.has_more is False
 
 
-class TestHasMore:
+class TestHasMoreCalculation:
     @pytest.mark.parametrize(
         ("skip", "limit", "expected_has_more"),
         [
@@ -51,7 +51,7 @@ class TestHasMore:
             pytest.param(5, 1, False, id="skip_beyond_total"),
         ],
     )
-    async def test_list_staff_sets_has_more_from_skip_limit_and_total(
+    async def test_list_staff_members_sets_has_more_from_skip_limit_and_total(
         self,
         test_db_session: AsyncSession,
         skip: int,
@@ -76,7 +76,7 @@ class TestHasMore:
 
 
 class TestRolesScope:
-    async def test_list_staff_excludes_system_admins_and_students(
+    async def test_list_staff_members_excludes_system_admins_and_students(
         self, test_db_session: AsyncSession
     ) -> None:
         system_admin = await make_user(test_db_session, role=UserRole.SYSTEM_ADMIN)
@@ -99,7 +99,7 @@ class TestRolesScope:
         assert system_admin.id not in ids
         assert student.id not in ids
 
-    async def test_list_staff_includes_staff_of_every_listable_status(
+    async def test_list_staff_members_includes_staff_of_every_listable_status(
         self, test_db_session: AsyncSession
     ) -> None:
         active_teacher = await make_user(
