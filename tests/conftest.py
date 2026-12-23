@@ -21,7 +21,7 @@ from school_management_system_lite.core.database.base import Base
 from school_management_system_lite.core.database.connection import (
     build_session_factory,
 )
-from school_management_system_lite.core.dependencies.database import get_db_session
+from school_management_system_lite.core.dependencies import get_db_session
 from school_management_system_lite.core.limiter import limiter
 from school_management_system_lite.core.redis.client import build_redis_client
 from school_management_system_lite.main import app
@@ -31,6 +31,7 @@ from tests.factories import make_user
 
 TEST_REDIS_DB = 1
 TEST_DB_NAME_SUFFIX = "_test"
+
 REDIS_PING_TIMEOUT_SECONDS = 2
 
 settings = get_settings()

@@ -2,11 +2,8 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, Request, Response, status
 
-from school_management_system_lite.core.dependencies import (
-    DBSessionDep,
-    DirectorDep,
-    PaginationDep,
-)
+from school_management_system_lite.core.auth.dependencies import DirectorDep
+from school_management_system_lite.core.dependencies import DBSessionDep, PaginationDep
 from school_management_system_lite.core.limiter import get_user_identifier, limiter
 from school_management_system_lite.core.pagination.schemas import PaginatedResponse
 from school_management_system_lite.core.utils.enums import OrderBy
@@ -23,7 +20,7 @@ router = APIRouter(tags=["Users Module - Director"])
 
 @router.get(
     "/director/users/teachers",
-    response_model=PaginatedResponse[user_schemas.UserResponseBaseDirector],
+    response_model=PaginatedResponse[user_schemas.UserResponseDirectorBase],
     status_code=status.HTTP_200_OK,
 )
 @limiter.limit("15/minute", key_func=get_user_identifier)
@@ -49,7 +46,7 @@ async def list_teachers(
 
 @router.get(
     "/director/users/students",
-    response_model=PaginatedResponse[user_schemas.UserResponseBaseDirector],
+    response_model=PaginatedResponse[user_schemas.UserResponseDirectorBase],
     status_code=status.HTTP_200_OK,
 )
 @limiter.limit("15/minute", key_func=get_user_identifier)

@@ -66,7 +66,8 @@ async def get_by_id_for_share(db_session: AsyncSession, user_id: int) -> User | 
 
 
 def apply_filters(
-    base_query: Select[User], filters: UserFiltersDirector | UserFiltersAdmin
+    base_query: Select[User],
+    filters: UserFiltersDirector | UserFiltersAdmin,
 ) -> Select[User]:
     if filters.first_name:
         base_query = base_query.where(
@@ -90,7 +91,9 @@ def apply_filters(
 
 
 def apply_sorting(
-    base_query: Select[User], sort_by: UserSortField, order: OrderBy
+    base_query: Select[User],
+    sort_by: UserSortField,
+    order: OrderBy,
 ) -> Select[User]:
     if sort_by not in UserSortField:
         sort_by = UserSortField.CREATED_AT

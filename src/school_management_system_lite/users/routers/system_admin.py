@@ -2,13 +2,13 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, Request, Response, status
 
+from school_management_system_lite.core.auth.dependencies import SystemAdminDep
 from school_management_system_lite.core.dependencies import (
     DBSessionDep,
     IntIdPathDep,
     PaginationDep,
     RedisClientDep,
     SettingsDep,
-    SystemAdminDep,
 )
 from school_management_system_lite.core.limiter import get_user_identifier, limiter
 from school_management_system_lite.core.pagination.schemas import PaginatedResponse

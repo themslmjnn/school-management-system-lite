@@ -5,9 +5,7 @@ from school_management_system_lite.core.pagination.utils import calculate_has_mo
 from school_management_system_lite.core.utils.enums import OrderBy
 from school_management_system_lite.users.models.user import User
 from school_management_system_lite.users.repositories import user as user_repository
-from school_management_system_lite.users.schemas import (
-    director as user_schemas_director,
-)
+from school_management_system_lite.users.schemas import director as user_schemas
 from school_management_system_lite.users.utils import constants as user_constants
 from school_management_system_lite.users.utils.enums import UserSortField
 
@@ -17,7 +15,7 @@ async def list_teachers(
     *,
     skip: int,
     limit: int,
-    filters: user_schemas_director.UserFiltersDirector,
+    filters: user_schemas.UserFiltersDirector,
     sort_by: UserSortField,
     order: OrderBy,
 ) -> PaginatedResponse[User]:
@@ -45,7 +43,7 @@ async def list_students(
     *,
     skip: int,
     limit: int,
-    filters: user_schemas_director.UserFiltersDirector,
+    filters: user_schemas.UserFiltersDirector,
     sort_by: UserSortField,
     order: OrderBy,
 ) -> PaginatedResponse[User]:
