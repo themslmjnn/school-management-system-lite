@@ -34,7 +34,9 @@ def apply_filters(base_query: Select[Group], filters: GroupFilters) -> Select[Gr
 
 
 def apply_sorting(
-    base_query: Select[Group], sort_by: GroupSortField, order: OrderBy
+    base_query: Select[Group],
+    sort_by: GroupSortField,
+    order: OrderBy,
 ) -> Select[Group]:
     if sort_by not in GroupSortField:
         sort_by = GroupSortField.CREATED_AT

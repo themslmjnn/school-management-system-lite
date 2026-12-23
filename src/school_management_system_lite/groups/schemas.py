@@ -3,6 +3,15 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field
 
 
+class CreateGroupAdmin(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(max_length=10)
+    academic_year: str = Field(max_length=10)
+    grade_level: int = Field(ge=1, le=12)
+    max_capacity: int = Field(ge=15, le=35)
+
+
 class GroupResponseBase(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -18,15 +27,6 @@ class GroupResponseAdminDetailed(GroupResponseBase):
     archived_at: datetime | None
     created_by: int | None
     created_at: datetime | None
-
-
-class CreateGroupAdmin(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    name: str = Field(max_length=10)
-    academic_year: str = Field(max_length=10)
-    grade_level: int = Field(ge=1, le=12)
-    max_capacity: int = Field(ge=15, le=35)
 
 
 class UpdateGroupAdmin(BaseModel):

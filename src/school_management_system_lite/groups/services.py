@@ -7,27 +7,26 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.core.pagination.schemas import PaginatedResponse
 from school_management_system_lite.core.pagination.utils import calculate_has_more
-from school_management_system_lite.core.redis.cache_keys import GroupsCacheKeys
+from school_management_system_lite.core.redis.cache_keys import GroupCacheKeys
 from school_management_system_lite.core.redis.wrappers import get_cache, set_cache
 from school_management_system_lite.core.utils.enums import OrderBy
-from school_management_system_lite.groups import repository, schemas
-from school_management_system_lite.groups.models import Group
-from school_management_system_lite.groups.utils.enums import GroupSortField
-from school_management_system_lite.groups.utils.exceptions import (
-    GroupAlreadyArchivedError,
-    GroupNotArchivedError,
-    GroupNotFoundError,
-    handle_duplicate_group_integrity_error,
-)
-from school_management_system_lite.users.utils.helpers import (
+from school_management_system_lite.core.utils.helpers import (
     get_integrity_error_constraint_name,
 )
+from school_management_system_lite.groups import repository as group_repository
+from school_management_system_lite.groups import schemas as group_schemas
+from school_management_system_lite.groups.models import Group
+from school_management_system_lite.groups.utils import exceptions as group_exceptions
+from school_management_system_lite.groups.utils.enums import GroupSortField
 
 logger = structlog.get_logger(__name__)
 
 
 async def create_group(
-    db_session: AsyncSession, *, actor_id: int, payload: schemas.CreateGroupAdmin
+    db_session: AsyncSession,
+    *,
+    actor_id: int,
+    payload: group_schemas.CreateGroupAdmin,
 ) -> Group:
     try:
         new_group = Group(
@@ -49,19 +48,19 @@ async def create_group(
 
         logger.warning(
             "group_creation_failed",
+            actor_id=actor_id,
             failure_reason="integrity_error",
             constaint_name=constaint_name,
-            requested_by=actor_id,
         )
 
-        handle_duplicate_group_integrity_error(exc)
+        group_exceptions.handle_duplicate_group_integrity_error(exc)
 
         raise
 
     logger.info(
         "group_created",
-        group_id=new_group.id,
-        created_by=actor_id,
+        actor_id=actor_id,
+        new_group_id=new_group.id,
     )
 
     return new_group
@@ -72,11 +71,11 @@ async def list_groups(
     *,
     skip: int,
     limit: int,
-    filters: schemas.GroupFilters,
+    filters: group_schemas.GroupFilters,
     sort_by: GroupSortField,
     order: OrderBy,
-) -> PaginatedResponse:
-    groups, total = await repository.list_groups(
+) -> PaginatedResponse[Group]:
+    groups, total = await group_repository.list_groups(
         db_session,
         skip=skip,
         limit=limit,
@@ -98,33 +97,39 @@ async def get_group(
     db_session: AsyncSession,
     redis_client: Redis | None,
     group_id: int,
-) -> schemas.GroupResponseAdminDetailed:
-    cache_key = GroupsCacheKeys.detailed_response_key_admin(group_id)
+) -> group_schemas.GroupResponseAdminDetailed:
+    cache_key = GroupCacheKeys.detailed_response_key_admin(group_id)
 
     cached_value = await get_cache(redis_client, cache_key)
     if cached_value is not None:
-        return schemas.GroupResponseAdminDetailed.model_validate(cached_value)
+        return group_schemas.GroupResponseAdminDetailed.model_validate(cached_value)
 
-    group = await repository.get_by_id(db_session, group_id)
+    group = await group_repository.get_by_id(db_session, group_id)
     if group is None:
-        raise GroupNotFoundError()
+        raise group_exceptions.GroupNotFoundError()
 
-    response = schemas.GroupResponseAdminDetailed.model_validate(group)
+    response = group_schemas.GroupResponseAdminDetailed.model_validate(group)
 
-    await set_cache(redis_client, cache_key, response.model_dump(mode="json"), ttl=900)
+    await set_cache(
+        redis_client,
+        key=cache_key,
+        value=response.model_dump(mode="json"),
+        ttl=900,
+    )
 
     return response
 
 
 async def update_group(
     db_session: AsyncSession,
+    *,
     actor_id: int,
     group_id: int,
-    payload: schemas.UpdateGroupAdmin,
+    payload: group_schemas.UpdateGroupAdmin,
 ) -> None:
-    group = await repository.get_by_id(db_session, group_id)
+    group = await group_repository.get_by_id(db_session, group_id)
     if group is None:
-        raise GroupNotFoundError()
+        raise group_exceptions.GroupNotFoundError()
 
     if not payload.model_dump(exclude_unset=True):
         return
@@ -150,20 +155,20 @@ async def update_group(
 
         logger.warning(
             "updating_group_failed",
+            actor_id=actor_id,
+            group_id=group_id,
             failure_reason="integrity_error",
             constraint_name=constraint_name,
-            group_id=group_id,
-            requested_by=actor_id,
         )
 
-        handle_duplicate_group_integrity_error(constraint_name)
+        group_exceptions.handle_duplicate_group_integrity_error(constraint_name)
 
         raise
 
     logger.info(
         "group_updated",
-        group_id=group_id,
         actor_id=actor_id,
+        group_id=group_id,
     )
 
 
@@ -173,12 +178,12 @@ async def archive_group(
     actor_id: int,
     group_id: int,
 ) -> None:
-    group = await repository.get_by_id(db_session, group_id)
+    group = await group_repository.get_by_id(db_session, group_id)
     if group is None:
-        raise GroupNotFoundError()
+        raise group_exceptions.GroupNotFoundError()
 
     if group.is_archived:
-        raise GroupAlreadyArchivedError()
+        raise group_exceptions.GroupAlreadyArchivedError()
 
     group.is_archived = True
     group.archived_at = datetime.now(UTC)
@@ -187,8 +192,8 @@ async def archive_group(
 
     logger.info(
         "group_archived",
+        actor_id=actor_id,
         group_id=group_id,
-        archived_by=actor_id,
     )
 
 
@@ -198,12 +203,12 @@ async def restore_group(
     actor_id: int,
     group_id: int,
 ) -> None:
-    group = await repository.get_by_id(db_session, group_id)
+    group = await group_repository.get_by_id(db_session, group_id)
     if group is None:
-        raise GroupNotFoundError()
+        raise group_exceptions.GroupNotFoundError()
 
     if not group.is_archived:
-        raise GroupNotArchivedError()
+        raise group_exceptions.GroupNotArchivedError()
 
     group.is_archived = False
     group.archived_at = None
@@ -212,6 +217,6 @@ async def restore_group(
 
     logger.info(
         "group_restored",
-        group_id=group_id,
         actor_id=actor_id,
+        group_id=group_id,
     )
