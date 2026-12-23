@@ -4,16 +4,12 @@ import pytest
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from school_management_system_lite.core.redis.cache_keys import UsersCacheKeys
+from school_management_system_lite.core.redis.cache_keys import UserCacheKeys
 from school_management_system_lite.users.models.user import User
-from school_management_system_lite.users.schemas import (
-    system_admin as user_admin_schemas,
-)
-from school_management_system_lite.users.services import (
-    system_admin as user_admin_service,
-)
+from school_management_system_lite.users.schemas import system_admin as user_schemas
+from school_management_system_lite.users.services import system_admin as user_service
+from school_management_system_lite.users.utils import exceptions as user_exceptions
 from school_management_system_lite.users.utils.enums import UserRole, UserStatus
-from school_management_system_lite.users.utils.exceptions import UserNotFoundError
 from tests.factories import make_user
 
 UNKNOWN_USER_ID = 999999
@@ -50,34 +46,38 @@ class TestSuccessFlow:
     ) -> None:
         staff = await make_user(test_db_session, role=role, status=staff_status)
 
-        response = await user_admin_service.get_staff_member(
-            test_db_session, None, staff.id
-        )
+        response = await user_service.get_staff_member(test_db_session, None, staff.id)
 
         assert response.id == staff.id
+
         assert response.first_name == staff.first_name
         assert response.last_name == staff.last_name
         assert response.middle_name == staff.middle_name
+
         assert response.role == staff.role
         assert response.status == staff.status
+
         assert response.date_of_birth == staff.date_of_birth
         assert response.address == staff.address
+
         assert response.phone_number == staff.phone_number
         assert response.email == staff.email
+
         assert response.created_at == staff.created_at
+
         assert "password_hash" not in response.model_dump()
 
 
-class TestCaching:
+class TestCacheHandling:
     async def test_get_staff_member_cache_miss_returns_database_data_and_caches_it(
         self,
         test_db_session: AsyncSession,
         test_redis_client: Redis,
         teacher: User,
     ) -> None:
-        cache_key = UsersCacheKeys.staff_detailed_response_key_admin(teacher.id)
+        cache_key = UserCacheKeys.staff_detailed_response_key_admin(teacher.id)
 
-        response = await user_admin_service.get_staff_member(
+        response = await user_service.get_staff_member(
             test_db_session, test_redis_client, teacher.id
         )
 
@@ -85,7 +85,9 @@ class TestCaching:
         cache_ttl = await test_redis_client.ttl(cache_key)
 
         assert response.id == teacher.id
+
         assert cached_payload is not None
+
         assert json.loads(cached_payload) == response.model_dump(mode="json")
         assert 0 < cache_ttl <= CACHE_TTL_SECONDS
 
@@ -95,22 +97,22 @@ class TestCaching:
         test_redis_client: Redis,
         teacher: User,
     ) -> None:
-        cached_payload = user_admin_schemas.UserResponseAdminDetailed.model_validate(
+        cached_payload = user_schemas.UserResponseAdminDetailed.model_validate(
             teacher
         ).model_dump(mode="json")
         cached_payload["first_name"] = CACHED_FIRST_NAME
 
         await test_redis_client.set(
-            UsersCacheKeys.staff_detailed_response_key_admin(teacher.id),
+            UserCacheKeys.staff_detailed_response_key_admin(teacher.id),
             json.dumps(cached_payload),
             ex=CACHE_TTL_SECONDS,
         )
 
-        response = await user_admin_service.get_staff_member(
+        response = await user_service.get_staff_member(
             test_db_session, test_redis_client, teacher.id
         )
 
-        assert response == user_admin_schemas.UserResponseAdminDetailed.model_validate(
+        assert response == user_schemas.UserResponseAdminDetailed.model_validate(
             cached_payload
         )
 
@@ -120,18 +122,18 @@ class TestCaching:
         test_redis_client: Redis,
         student: User,
     ) -> None:
-        student_payload = user_admin_schemas.UserResponseAdminDetailed.model_validate(
+        student_payload = user_schemas.UserResponseAdminDetailed.model_validate(
             student
         ).model_dump(mode="json")
 
         await test_redis_client.set(
-            UsersCacheKeys.student_detailed_response_key_admin(student.id),
+            UserCacheKeys.student_detailed_response_key_admin(student.id),
             json.dumps(student_payload),
             ex=CACHE_TTL_SECONDS,
         )
 
-        with pytest.raises(UserNotFoundError):
-            await user_admin_service.get_staff_member(
+        with pytest.raises(user_exceptions.UserNotFoundError):
+            await user_service.get_staff_member(
                 test_db_session, test_redis_client, student.id
             )
 
@@ -141,10 +143,10 @@ class TestCaching:
         test_redis_client: Redis,
         student: User,
     ) -> None:
-        cache_key = UsersCacheKeys.staff_detailed_response_key_admin(student.id)
+        cache_key = UserCacheKeys.staff_detailed_response_key_admin(student.id)
 
-        with pytest.raises(UserNotFoundError):
-            await user_admin_service.get_staff_member(
+        with pytest.raises(user_exceptions.UserNotFoundError):
+            await user_service.get_staff_member(
                 test_db_session, test_redis_client, student.id
             )
 
@@ -164,8 +166,8 @@ class TestRolesScope:
     ) -> None:
         non_staff_user = await make_user(test_db_session, role=role)
 
-        with pytest.raises(UserNotFoundError):
-            await user_admin_service.get_staff_member(
+        with pytest.raises(user_exceptions.UserNotFoundError):
+            await user_service.get_staff_member(
                 test_db_session, None, non_staff_user.id
             )
 
@@ -173,7 +175,5 @@ class TestRolesScope:
         self,
         test_db_session: AsyncSession,
     ) -> None:
-        with pytest.raises(UserNotFoundError):
-            await user_admin_service.get_staff_member(
-                test_db_session, None, UNKNOWN_USER_ID
-            )
+        with pytest.raises(user_exceptions.UserNotFoundError):
+            await user_service.get_staff_member(test_db_session, None, UNKNOWN_USER_ID)

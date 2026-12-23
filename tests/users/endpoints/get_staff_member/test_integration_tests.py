@@ -9,8 +9,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from school_management_system_lite.auth.utils import exceptions as auth_exceptions
 from school_management_system_lite.core.exceptions.exceptions import AccessDeniedError
 from school_management_system_lite.users.models.user import User
+from school_management_system_lite.users.utils import exceptions as user_exceptions
 from school_management_system_lite.users.utils.enums import UserRole
-from school_management_system_lite.users.utils.exceptions import UserNotFoundError
 from tests.factories import make_user
 from tests.helpers import make_auth_header
 
@@ -44,6 +44,7 @@ class TestSuccessFlow:
         role: UserRole,
     ) -> None:
         staff = await make_user(test_db_session, role=role)
+
         header = await make_auth_header(test_db_session, system_admin)
 
         response = await integration_client.get(
@@ -53,9 +54,11 @@ class TestSuccessFlow:
         assert response.status_code == status.HTTP_200_OK
 
         response_body = response.json()
+
         created_at = datetime.fromisoformat(response_body.pop("created_at"))
 
         assert created_at == staff.created_at
+
         assert response_body == {
             "id": staff.id,
             "first_name": staff.first_name,
@@ -70,7 +73,7 @@ class TestSuccessFlow:
         }
 
 
-class TestCaching:
+class TestCacheHandling:
     async def test_get_staff_member_repeated_request_returns_cached_response(
         self,
         test_db_session: AsyncSession,
@@ -80,7 +83,9 @@ class TestCaching:
         teacher: User,
     ) -> None:
         original_first_name = teacher.first_name
+
         header = await make_auth_header(test_db_session, system_admin)
+
         url = f"/admin/users/staff/{teacher.id}"
 
         first_response = await integration_client.get(url, headers=header)
@@ -120,6 +125,7 @@ class TestAuth:
         role: UserRole,
     ) -> None:
         caller = await make_user(test_db_session, role=role)
+
         header = await make_auth_header(test_db_session, caller)
 
         response = await integration_client.get(
@@ -145,6 +151,7 @@ class TestRolesScope:
         role: UserRole,
     ) -> None:
         non_staff_user = await make_user(test_db_session, role=role)
+
         header = await make_auth_header(test_db_session, system_admin)
 
         response = await integration_client.get(
@@ -152,7 +159,10 @@ class TestRolesScope:
         )
 
         assert response.status_code == status.HTTP_404_NOT_FOUND
-        assert response.json()["error_code"] == UserNotFoundError.error_code
+        assert (
+            response.json()["error_code"]
+            == user_exceptions.UserNotFoundError.error_code
+        )
 
     @pytest.mark.parametrize(
         "unknown_user_id",
@@ -174,7 +184,10 @@ class TestRolesScope:
         )
 
         assert response.status_code == status.HTTP_404_NOT_FOUND
-        assert response.json()["error_code"] == UserNotFoundError.error_code
+        assert (
+            response.json()["error_code"]
+            == user_exceptions.UserNotFoundError.error_code
+        )
 
 
 class TestPathValidation:
@@ -211,6 +224,7 @@ class TestRateLimiting:
         teacher: User,
     ) -> None:
         header = await make_auth_header(test_db_session, system_admin)
+
         url = f"/admin/users/staff/{teacher.id}"
 
         allowed_statuses = [
