@@ -2,7 +2,7 @@ from fastapi import APIRouter, Request, Response, status
 
 from school_management_system_lite.auth.schemas import authenticated as auth_schemas
 from school_management_system_lite.auth.services import authenticated as auth_service
-from school_management_system_lite.core.auth.dependencies import AuthenticatedUserDep
+from school_management_system_lite.core.auth.authorization import AuthenticatedUserDep
 from school_management_system_lite.core.dependencies import DBSessionDep
 from school_management_system_lite.core.limiter import get_user_identifier, limiter
 

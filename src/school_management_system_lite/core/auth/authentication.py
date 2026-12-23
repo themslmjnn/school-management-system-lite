@@ -72,3 +72,6 @@ async def authenticate_user(
     request.state.user_id = user_id
 
     return current_user
+
+
+AuthenticatedUserDep = Annotated[CurrentUser, Depends(authenticate_user)]

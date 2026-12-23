@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, Request, Response, status
 
-from school_management_system_lite.core.auth.dependencies import SystemAdminDep
+from school_management_system_lite.core.auth.authorization import SystemAdminDep
 from school_management_system_lite.core.dependencies import (
     DBSessionDep,
     IntIdPathDep,

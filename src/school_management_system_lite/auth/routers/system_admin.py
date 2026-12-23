@@ -3,7 +3,7 @@ from fastapi import APIRouter, Request, Response, status
 from school_management_system_lite.auth.services import (
     system_admin as auth_service,
 )
-from school_management_system_lite.core.auth.dependencies import SystemAdminDep
+from school_management_system_lite.core.auth.authorization import SystemAdminDep
 from school_management_system_lite.core.dependencies import (
     DBSessionDep,
     IntIdPathDep,

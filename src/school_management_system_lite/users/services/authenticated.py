@@ -30,6 +30,9 @@ from school_management_system_lite.core.redis.wrappers import (
     set_cache,
 )
 from school_management_system_lite.core.security import generate_token, sha256
+from school_management_system_lite.core.utils.helpers import (
+    get_integrity_error_constraint_name,
+)
 from school_management_system_lite.emails.models import Email
 from school_management_system_lite.emails.utils.enums import EmailType
 from school_management_system_lite.users.models.email_change import UserEmailChange
@@ -44,9 +47,6 @@ from school_management_system_lite.users.schemas import (
 )
 from school_management_system_lite.users.utils import exceptions as user_exceptions
 from school_management_system_lite.users.utils.enums import UserStatus
-from school_management_system_lite.users.utils.helpers import (
-    get_integrity_error_constraint_name,
-)
 
 logger = structlog.get_logger(__name__)
 

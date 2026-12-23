@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Request, Response, status
 
-from school_management_system_lite.core.auth.dependencies import AuthenticatedUserDep
+from school_management_system_lite.core.auth.authorization import AuthenticatedUserDep
 from school_management_system_lite.core.dependencies import (
     DBSessionDep,
     RedisClientDep,

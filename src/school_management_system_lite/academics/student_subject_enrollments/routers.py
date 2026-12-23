@@ -6,7 +6,7 @@ from school_management_system_lite.academics.student_subject_enrollments import 
 from school_management_system_lite.academics.student_subject_enrollments import (
     services as academics_service,
 )
-from school_management_system_lite.core.auth.dependencies import SystemAdminDep
+from school_management_system_lite.core.auth.authorization import SystemAdminDep
 from school_management_system_lite.core.dependencies import DBSessionDep, IntIdPathDep
 from school_management_system_lite.core.limiter import get_user_identifier, limiter
 
