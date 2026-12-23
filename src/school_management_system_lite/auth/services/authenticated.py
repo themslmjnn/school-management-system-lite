@@ -2,25 +2,25 @@ import structlog
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.auth.repositories import (
-    password_reset as auth_password_reset_repository,
+    password_reset as password_reset_repository,
 )
 from school_management_system_lite.auth.repositories import (
-    session as auth_session_repository,
+    session as session_repository,
 )
-from school_management_system_lite.auth.schemas import shared as auth_schemas_shared
+from school_management_system_lite.auth.schemas import authenticated as auth_schemas
 from school_management_system_lite.auth.utils import exceptions as auth_exceptions
 from school_management_system_lite.auth.utils.security import (
     hash_password,
     verify_password,
 )
-from school_management_system_lite.core.dependencies.auth import CurrentUser
+from school_management_system_lite.core.auth.authentication import CurrentUser
 from school_management_system_lite.core.email.service import send_email_in_background
 from school_management_system_lite.core.email.templates.password_changed_notification import (
     send_password_changed_notification,
 )
 from school_management_system_lite.emails.utils.enums import EmailType
 from school_management_system_lite.users.repositories import (
-    user as user_base_repository,
+    user as user_repository,
 )
 from school_management_system_lite.users.utils import exceptions as user_exceptions
 
@@ -31,7 +31,7 @@ async def logout(
     db_session: AsyncSession,
     authenticated_user: CurrentUser,
 ) -> None:
-    await auth_session_repository.increment_access_token_version(
+    await session_repository.increment_access_token_version(
         db_session, authenticated_user.user_id
     )
 
@@ -47,9 +47,9 @@ async def logout(
 async def update_my_password(
     db_session: AsyncSession,
     user_id: int,
-    payload: auth_schemas_shared.UpdateMyPassword,
+    payload: auth_schemas.UpdateMyPassword,
 ) -> None:
-    user = await user_base_repository.get_by_id(db_session, user_id=user_id)
+    user = await user_repository.get_by_id(db_session, user_id=user_id)
     if user is None:
         raise user_exceptions.UserNotFoundError()
 
@@ -77,7 +77,7 @@ async def update_my_password(
 
     new_password_hash = await hash_password(payload.new_password)
 
-    locked_user = await user_base_repository.get_by_id(
+    locked_user = await user_repository.get_by_id(
         db_session, user_id=user_id, lock_row=True
     )
     if locked_user is None:
@@ -95,8 +95,8 @@ async def update_my_password(
 
     locked_user.password_hash = new_password_hash
 
-    await auth_session_repository.increment_access_token_version(db_session, user_id)
-    await auth_password_reset_repository.delete_by_user_id(db_session, user_id)
+    await session_repository.increment_access_token_version(db_session, user_id)
+    await password_reset_repository.delete_by_user_id(db_session, user_id)
 
     user_email = locked_user.email
 

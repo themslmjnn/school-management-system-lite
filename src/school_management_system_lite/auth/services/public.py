@@ -2,24 +2,20 @@ from datetime import UTC, datetime, timedelta
 
 import structlog
 from fastapi.security import OAuth2PasswordRequestForm
+from pydantic_core import PydanticCustomError
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.auth.repositories import (
-    activation as auth_activation_repository,
+    activation as activation_repository,
 )
 from school_management_system_lite.auth.repositories import (
-    password_reset as auth_password_reset_repository,
+    password_reset as password_reset_repository,
 )
 from school_management_system_lite.auth.repositories import (
-    session as auth_session_repository,
+    session as session_repository,
 )
-from school_management_system_lite.auth.schemas.public import (
-    ActivateAccount,
-    ForgotPassword,
-    LoginResponse,
-    ResetPassword,
-)
+from school_management_system_lite.auth.schemas import public as auth_schemas
 from school_management_system_lite.auth.utils import exceptions as auth_exceptions
 from school_management_system_lite.auth.utils import tokens as auth_tokens
 from school_management_system_lite.auth.utils.helpers import (
@@ -41,31 +37,26 @@ from school_management_system_lite.core.email.templates.forgot_password_email im
 from school_management_system_lite.core.email.templates.password_changed_notification import (
     send_password_changed_notification,
 )
-from school_management_system_lite.core.redis.cache_keys import UsersCacheKeys
+from school_management_system_lite.core.redis.cache_keys import UserCacheKeys
 from school_management_system_lite.core.redis.wrappers import delete_cache
 from school_management_system_lite.core.security import generate_token, sha256
 from school_management_system_lite.emails.models import Email
 from school_management_system_lite.emails.utils.enums import EmailType
-from school_management_system_lite.users.repositories import (
-    user as user_base_repository,
-)
+from school_management_system_lite.users.repositories import user as user_repository
 from school_management_system_lite.users.utils.enums import UserStatus
+from school_management_system_lite.users.utils.validators import validate_email
 
 logger = structlog.get_logger(__name__)
 
 
-from pydantic_core import PydanticCustomError
-
-from school_management_system_lite.users.utils.validators import validate_email
-
-
 async def login(
     db_session: AsyncSession,
+    *,
     form_data: OAuth2PasswordRequestForm,
     ip_address: str | None,
     user_agent: str | None,
     settings: Settings,
-) -> LoginResponse:
+) -> auth_schemas.LoginResponse:
     try:
         email: str | None = validate_email(form_data.username)
 
@@ -73,7 +64,7 @@ async def login(
         email = None
 
     user = (
-        await user_base_repository.get_by_email(db_session, email=email)
+        await user_repository.get_by_email(db_session, email=email)
         if email is not None
         else None
     )
@@ -104,7 +95,7 @@ async def login(
 
         raise auth_exceptions.InvalidCredentialsError()
 
-    user = await user_base_repository.get_by_id_for_share(db_session, user_id=user_id)
+    user = await user_repository.get_by_id_for_share(db_session, user_id=user_id)
 
     if user is None or user.password_hash != verified_password_hash:
         logger.warning(
@@ -124,11 +115,9 @@ async def login(
 
         raise auth_exceptions.InvalidCredentialsError()
 
-    user_session = (
-        await auth_session_repository.upsert_or_increment_access_token_version(
-            db_session,
-            user_id=user_id,
-        )
+    user_session = await session_repository.upsert_or_increment_access_token_version(
+        db_session,
+        user_id=user_id,
     )
 
     user_session.ip_address = ip_address
@@ -154,17 +143,20 @@ async def login(
         session_id=session_id,
     )
 
-    return LoginResponse(access_token=access_token, token_type="bearer")
+    return auth_schemas.LoginResponse(
+        access_token=access_token,
+        token_type="bearer",
+    )
 
 
 async def activate_account(
     db_session: AsyncSession,
     redis_client: Redis | None,
-    payload: ActivateAccount,
+    payload: auth_schemas.ActivateAccount,
 ) -> None:
     activation_token_hash = sha256(payload.activation_token)
 
-    user = await auth_activation_repository.get_by_activation_token_hash(
+    user = await activation_repository.get_by_activation_token_hash(
         db_session, activation_token_hash, lock_row=True
     )
     if user is None:
@@ -206,8 +198,8 @@ async def activate_account(
 
     await delete_cache(
         redis_client,
-        UsersCacheKeys.student_detailed_response_key_admin(user_id),
-        UsersCacheKeys.staff_detailed_response_key_admin(user_id),
+        UserCacheKeys.student_detailed_response_key_admin(user_id),
+        UserCacheKeys.staff_detailed_response_key_admin(user_id),
     )
 
     send_email_in_background(
@@ -223,9 +215,11 @@ async def activate_account(
 
 
 async def forgot_password(
-    db_session: AsyncSession, payload: ForgotPassword, settings: Settings
+    db_session: AsyncSession,
+    payload: auth_schemas.ForgotPassword,
+    settings: Settings,
 ) -> None:
-    user = await user_base_repository.get_by_email(
+    user = await user_repository.get_by_email(
         db_session, email=normalize_email(payload.email), lock_key_share=True
     )
     if user is None:
@@ -252,7 +246,7 @@ async def forgot_password(
         minutes=settings.PASSWORD_RESET_TOKEN_EXPIRES_MINUTES
     )
 
-    await auth_password_reset_repository.insert_or_upsert_password_reset_row(
+    await password_reset_repository.insert_or_upsert_password_reset_row(
         db_session=db_session,
         user_id=user_id,
         password_reset_token_hash=password_reset_token_hash,
@@ -279,16 +273,18 @@ async def forgot_password(
     )
 
 
-async def reset_password(db_session: AsyncSession, payload: ResetPassword) -> None:
+async def reset_password(
+    db_session: AsyncSession, payload: auth_schemas.ResetPassword
+) -> None:
     reset_password_token_hash = sha256(payload.reset_password_token)
 
-    user = await auth_password_reset_repository.get_by_password_reset_token_hash(
+    user = await password_reset_repository.get_by_password_reset_token_hash(
         db_session, reset_password_token_hash, lock_row=False
     )
     if user is not None:
         await db_session.refresh(user, with_for_update=True)
 
-        user = await auth_password_reset_repository.get_by_password_reset_token_hash(
+        user = await password_reset_repository.get_by_password_reset_token_hash(
             db_session, reset_password_token_hash, lock_row=True
         )
 
@@ -332,8 +328,8 @@ async def reset_password(db_session: AsyncSession, payload: ResetPassword) -> No
 
     user.password_hash = await hash_password(payload.new_password)
 
-    await auth_password_reset_repository.delete_by_user_id(db_session, user_id)
-    await auth_session_repository.increment_access_token_version(db_session, user_id)
+    await password_reset_repository.delete_by_user_id(db_session, user_id)
+    await session_repository.increment_access_token_version(db_session, user_id)
 
     await db_session.commit()
 

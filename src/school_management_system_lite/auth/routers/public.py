@@ -3,33 +3,32 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request, Response, status
 from fastapi.security import OAuth2PasswordRequestForm
 
-from school_management_system_lite.auth.schemas.public import (
-    ActivateAccount,
-    ForgotPassword,
-    LoginResponse,
-    ResetPassword,
+from school_management_system_lite.auth.schemas import public as auth_schemas
+from school_management_system_lite.auth.services import public as auth_service
+from school_management_system_lite.core.dependencies import (
+    DBSessionDep,
+    RedisClientDep,
+    SettingsDep,
 )
-from school_management_system_lite.auth.services import public as auth_service_public
-from school_management_system_lite.core.config import Settings, get_settings
-from school_management_system_lite.core.dependencies.database import db_session_dep
-from school_management_system_lite.core.dependencies.redis import redis_client_dep
 from school_management_system_lite.core.limiter import limiter
 
 router = APIRouter(tags=["Auth Module - Public"])
 
 
 @router.post(
-    "/auth/login", response_model=LoginResponse, status_code=status.HTTP_200_OK
+    "/auth/login",
+    response_model=auth_schemas.LoginResponse,
+    status_code=status.HTTP_200_OK,
 )
 @limiter.limit("5/minute")
 async def login(
     request: Request,
     response: Response,
-    db_session: db_session_dep,
+    db_session: DBSessionDep,
     form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
-    settings: Annotated[Settings, Depends(get_settings)],
+    settings: SettingsDep,
 ):
-    return await auth_service_public.login(
+    return await auth_service.login(
         db_session,
         form_data,
         ip_address=request.client.host if request.client else None,
@@ -46,11 +45,11 @@ async def login(
 async def activate_account(
     request: Request,
     response: Response,
-    db_session: db_session_dep,
-    redis_client: redis_client_dep,
-    payload: ActivateAccount,
+    db_session: DBSessionDep,
+    redis_client: RedisClientDep,
+    payload: auth_schemas.ActivateAccount,
 ):
-    return await auth_service_public.activate_account(db_session, redis_client, payload)
+    return await auth_service.activate_account(db_session, redis_client, payload)
 
 
 @router.post(
@@ -61,11 +60,11 @@ async def activate_account(
 async def forgot_password(
     request: Request,
     response: Response,
-    db_session: db_session_dep,
-    payload: ForgotPassword,
-    settings: Annotated[Settings, Depends(get_settings)],
+    db_session: DBSessionDep,
+    payload: auth_schemas.ForgotPassword,
+    settings: SettingsDep,
 ):
-    await auth_service_public.forgot_password(db_session, payload, settings)
+    await auth_service.forgot_password(db_session, payload, settings)
 
 
 @router.post(
@@ -76,7 +75,7 @@ async def forgot_password(
 async def reset_password(
     request: Request,
     response: Response,
-    db_session: db_session_dep,
-    payload: ResetPassword,
+    db_session: DBSessionDep,
+    payload: auth_schemas.ResetPassword,
 ):
-    await auth_service_public.reset_password(db_session, payload)
+    await auth_service.reset_password(db_session, payload)
