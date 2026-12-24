@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.auth.utils import exceptions as auth_exceptions
 from school_management_system_lite.core.exceptions.exceptions import AccessDeniedError
-from school_management_system_lite.core.redis.cache_keys import UsersCacheKeys
+from school_management_system_lite.core.redis.cache_keys import UserCacheKeys
 from school_management_system_lite.users.models.user import User
 from school_management_system_lite.users.utils.enums import UserRole
 from school_management_system_lite.users.utils.exceptions import (
@@ -32,7 +32,7 @@ VALIDATION_ERROR_CODE = "VALIDATION_ERROR"
 INTERNAL_SERVER_ERROR_CODE = "INTERNAL_SERVER_ERROR"
 
 RATE_LIMIT_EXCEEDED_ERROR_CODE = "RATE_LIMIT_EXCEEDED"
-RATE_LIMIT_PER_MINUTE = 7
+RATE_LIMIT_PER_MINUTE = 5
 
 IDENTITY_FIELDS = (
     "first_name",
@@ -82,9 +82,9 @@ def identity_url(user_id: int) -> str:
 
 def _user_cache_keys(user_id: int) -> tuple[str, ...]:
     return (
-        UsersCacheKeys.student_detailed_response_key_admin(user_id),
-        UsersCacheKeys.staff_detailed_response_key_admin(user_id),
-        UsersCacheKeys.detailed_response_key_self(user_id),
+        UserCacheKeys.student_detailed_response_key_admin(user_id),
+        UserCacheKeys.staff_detailed_response_key_admin(user_id),
+        UserCacheKeys.detailed_response_key_self(user_id),
     )
 
 
@@ -117,7 +117,7 @@ def _fail_user_commit_with_integrity_error(mocker: MockerFixture) -> None:
 
 
 class TestSuccessFlow:
-    async def test_update_identity_with_all_fields_returns_204_and_saves_data(
+    async def test_update_user_identity_with_all_fields_returns_204_and_saves_data(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
@@ -146,7 +146,7 @@ class TestSuccessFlow:
         for field, expected_value in payload.items():
             assert getattr(teacher, field) == expected_value
 
-    async def test_update_identity_with_null_optional_fields_clears_them(
+    async def test_update_user_identity_with_null_optional_fields_clears_them(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
@@ -169,7 +169,7 @@ class TestSuccessFlow:
         assert teacher.middle_name is None
         assert teacher.address is None
 
-    async def test_update_identity_with_empty_body_returns_204_and_changes_nothing(
+    async def test_update_user_identity_with_empty_body_returns_204_and_changes_nothing(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
@@ -193,7 +193,7 @@ class TestSuccessFlow:
 
 
 class TestCacheHandling:
-    async def test_update_identity_with_new_value_removes_cached_user_keys(
+    async def test_update_user_identity_with_new_value_removes_cached_user_keys(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
@@ -219,7 +219,7 @@ class TestCacheHandling:
 
 
 class TestAuth:
-    async def test_update_identity_without_access_token_returns_401(
+    async def test_update_user_identity_without_access_token_returns_401(
         self, integration_client: AsyncClient
     ) -> None:
         response = await integration_client.patch(
@@ -238,7 +238,7 @@ class TestAuth:
         NON_ADMIN_ROLES,
         ids=[role.value for role in NON_ADMIN_ROLES],
     )
-    async def test_update_identity_non_system_admin_role_returns_403(
+    async def test_update_user_identity_non_system_admin_role_returns_403(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
@@ -261,7 +261,7 @@ class TestDBConstraintsHandling:
     @pytest.mark.parametrize(
         ["phone_owner_role", "target_role"], PHONE_OWNER_AND_TARGET_ROLE_PAIRS
     )
-    async def test_update_identity_with_taken_phone_returns_409(
+    async def test_update_user_identity_with_taken_phone_returns_409(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
@@ -297,8 +297,8 @@ class TestDBConstraintsHandling:
         assert target_user.phone_number == original_phone_number
 
 
-class TestFailureHandling:
-    async def test_update_identity_with_other_integrity_error_returns_500(
+class TestUnexpectedFailureHandling:
+    async def test_update_user_identity_with_other_integrity_error_returns_500(
         self,
         test_db_session: AsyncSession,
         server_error_client: AsyncClient,
@@ -323,7 +323,7 @@ class TestFailureHandling:
 
 class TestBodyValidation:
     @pytest.mark.parametrize("request_kwargs", INVALID_BODY_REQUESTS)
-    async def test_update_identity_with_invalid_body_returns_422_and_changes_nothing(
+    async def test_update_user_identity_with_invalid_body_returns_422_and_changes_nothing(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
@@ -353,7 +353,7 @@ class TestPathValidation:
         ["0", "-1", str(MAX_USER_ID + 1), "abc"],
         ids=["zero", "negative", "above_upper_limit", "not_an_integer"],
     )
-    async def test_update_identity_with_invalid_user_id_returns_422(
+    async def test_update_user_identity_with_invalid_user_id_returns_422(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
@@ -376,13 +376,13 @@ class TestPathValidation:
         assert response_body["errors"][0]["field"] == "path -> user_id"
 
 
-class TestEligibleUsers:
+class TestUpdatableRoles:
     @pytest.mark.parametrize(
         "unknown_user_id",
         [UNKNOWN_USER_ID, MAX_USER_ID],
         ids=["unknown_id", "upper_id_limit"],
     )
-    async def test_update_identity_of_unknown_user_returns_404(
+    async def test_update_user_identity_of_unknown_user_returns_404(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
@@ -401,7 +401,7 @@ class TestEligibleUsers:
         assert response.status_code == status.HTTP_404_NOT_FOUND
         assert response.json()["error_code"] == UserNotFoundError.error_code
 
-    async def test_update_identity_of_own_admin_account_returns_404(
+    async def test_update_user_identity_of_own_admin_account_returns_404(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
@@ -424,7 +424,7 @@ class TestEligibleUsers:
 
         assert system_admin.first_name == original_first_name
 
-    async def test_update_identity_of_another_admin_returns_404(
+    async def test_update_user_identity_of_another_admin_returns_404(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
@@ -450,7 +450,7 @@ class TestEligibleUsers:
 
 
 class TestRateLimiting:
-    async def test_update_identity_eighth_request_within_minute_returns_429(
+    async def test_update_user_identity_eighth_request_within_minute_returns_429(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,

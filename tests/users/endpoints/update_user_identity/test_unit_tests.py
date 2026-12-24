@@ -8,19 +8,12 @@ from redis.asyncio import Redis
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from school_management_system_lite.core.redis.cache_keys import UsersCacheKeys
+from school_management_system_lite.core.redis.cache_keys import UserCacheKeys
 from school_management_system_lite.users.models.user import User
-from school_management_system_lite.users.schemas.system_admin import (
-    UpdateUserIdentityAdmin,
-)
-from school_management_system_lite.users.services import (
-    system_admin as user_service_admin,
-)
+from school_management_system_lite.users.schemas import system_admin as user_schemas
+from school_management_system_lite.users.services import system_admin as user_service
+from school_management_system_lite.users.utils import exceptions as user_exceptions
 from school_management_system_lite.users.utils.enums import UserRole, UserStatus
-from school_management_system_lite.users.utils.exceptions import (
-    PhoneNumberAlreadyTakenError,
-    UserNotFoundError,
-)
 from tests.factories import make_user
 
 UNKNOWN_USER_ID = 999999
@@ -76,16 +69,16 @@ class UpdateIdentity(Protocol):
     async def __call__(
         self,
         user_id: int,
-        payload: UpdateUserIdentityAdmin,
+        payload: user_schemas.UpdateUserIdentityAdmin,
         redis_client: Redis | None = None,
     ) -> None: ...
 
 
 def _user_cache_keys(user_id: int) -> tuple[str, ...]:
     return (
-        UsersCacheKeys.student_detailed_response_key_admin(user_id),
-        UsersCacheKeys.staff_detailed_response_key_admin(user_id),
-        UsersCacheKeys.detailed_response_key_self(user_id),
+        UserCacheKeys.student_detailed_response_key_admin(user_id),
+        UserCacheKeys.staff_detailed_response_key_admin(user_id),
+        UserCacheKeys.detailed_response_key_self(user_id),
     )
 
 
@@ -97,14 +90,14 @@ def update_identity(
 ) -> UpdateIdentity:
     async def _update_identity(
         user_id: int,
-        payload: UpdateUserIdentityAdmin,
+        payload: user_schemas.UpdateUserIdentityAdmin,
         redis_client: Redis | None = None,
     ) -> None:
-        await user_service_admin.update_user_identity(
+        await user_service.update_user_identity(
             test_db_session,
             redis_client,
             actor_id=system_admin.id,
-            user_id=user_id,
+            target_user_id=user_id,
             payload=payload,
         )
 
@@ -118,8 +111,8 @@ async def _seed_cache(redis_client: Redis, cache_keys: tuple[str, ...]) -> None:
 
 def _payload_from_current_values(
     user: User, sent_fields: tuple[str, ...]
-) -> UpdateUserIdentityAdmin:
-    return UpdateUserIdentityAdmin(
+) -> user_schemas.UpdateUserIdentityAdmin:
+    return user_schemas.UpdateUserIdentityAdmin(
         **{field: getattr(user, field) for field in sent_fields}
     )
 
@@ -135,7 +128,7 @@ def _make_commit_raise_integrity_error(
 
 
 class TestSuccessFlow:
-    async def test_update_identity_with_some_fields_saves_only_sent_fields(
+    async def test_update_user_identity_with_some_fields_saves_only_sent_fields(
         self,
         test_db_session: AsyncSession,
         update_identity: UpdateIdentity,
@@ -145,7 +138,7 @@ class TestSuccessFlow:
 
         await update_identity(
             teacher.id,
-            UpdateUserIdentityAdmin(
+            user_schemas.UpdateUserIdentityAdmin(
                 first_name=UPDATED_FIRST_NAME, phone_number="+992111222333"
             ),
         )
@@ -158,7 +151,7 @@ class TestSuccessFlow:
         for field, original_value in original_values.items():
             assert getattr(teacher, field) == original_value
 
-    async def test_update_identity_with_all_fields_saves_all_fields(
+    async def test_update_user_identity_with_all_fields_saves_all_fields(
         self,
         test_db_session: AsyncSession,
         update_identity: UpdateIdentity,
@@ -172,21 +165,24 @@ class TestSuccessFlow:
             "phone_number": "+992111222333",
         }
 
-        await update_identity(teacher.id, UpdateUserIdentityAdmin(**new_values))
+        await update_identity(
+            teacher.id, user_schemas.UpdateUserIdentityAdmin(**new_values)
+        )
 
         await test_db_session.refresh(teacher)
 
         for field, expected_value in new_values.items():
             assert getattr(teacher, field) == expected_value
 
-    async def test_update_identity_with_none_optional_fields_clears_them(
+    async def test_update_user_identity_with_none_optional_fields_clears_them(
         self,
         test_db_session: AsyncSession,
         update_identity: UpdateIdentity,
         teacher: User,
     ) -> None:
         await update_identity(
-            teacher.id, UpdateUserIdentityAdmin(middle_name=None, address=None)
+            teacher.id,
+            user_schemas.UpdateUserIdentityAdmin(middle_name=None, address=None),
         )
 
         await test_db_session.refresh(teacher)
@@ -195,7 +191,7 @@ class TestSuccessFlow:
         assert teacher.address is None
 
     @pytest.mark.parametrize("sent_fields", NO_NEW_VALUE_SENT_FIELDS)
-    async def test_update_identity_without_new_values_does_not_commit(
+    async def test_update_user_identity_without_new_values_does_not_commit(
         self,
         test_db_session: AsyncSession,
         update_identity: UpdateIdentity,
@@ -212,20 +208,21 @@ class TestSuccessFlow:
 
 
 class TestEmailSending:
-    async def test_update_identity_with_new_value_sends_email_to_user_once(
+    async def test_update_user_identity_with_new_value_sends_email_to_user_once(
         self,
         update_identity: UpdateIdentity,
         teacher: User,
         mock_send_admin_identity_override_email: AsyncMock,
     ) -> None:
         await update_identity(
-            teacher.id, UpdateUserIdentityAdmin(first_name=UPDATED_FIRST_NAME)
+            teacher.id,
+            user_schemas.UpdateUserIdentityAdmin(first_name=UPDATED_FIRST_NAME),
         )
 
         mock_send_admin_identity_override_email.assert_called_once_with(teacher.email)
 
     @pytest.mark.parametrize("sent_fields", NO_NEW_VALUE_SENT_FIELDS)
-    async def test_update_identity_without_new_values_sends_no_email(
+    async def test_update_user_identity_without_new_values_sends_no_email(
         self,
         update_identity: UpdateIdentity,
         teacher: User,
@@ -240,7 +237,7 @@ class TestEmailSending:
 
 
 class TestCacheHandling:
-    async def test_update_identity_with_new_value_deletes_all_user_cache_keys(
+    async def test_update_user_identity_with_new_value_deletes_all_user_cache_keys(
         self,
         update_identity: UpdateIdentity,
         test_redis_client: Redis,
@@ -252,13 +249,13 @@ class TestCacheHandling:
 
         await update_identity(
             teacher.id,
-            UpdateUserIdentityAdmin(first_name=UPDATED_FIRST_NAME),
+            user_schemas.UpdateUserIdentityAdmin(first_name=UPDATED_FIRST_NAME),
             test_redis_client,
         )
 
         assert await test_redis_client.exists(*cache_keys) == 0
 
-    async def test_update_identity_with_new_value_keeps_other_users_cache_keys(
+    async def test_update_user_identity_with_new_value_keeps_other_users_cache_keys(
         self,
         update_identity: UpdateIdentity,
         test_redis_client: Redis,
@@ -271,7 +268,7 @@ class TestCacheHandling:
 
         await update_identity(
             teacher.id,
-            UpdateUserIdentityAdmin(first_name=UPDATED_FIRST_NAME),
+            user_schemas.UpdateUserIdentityAdmin(first_name=UPDATED_FIRST_NAME),
             test_redis_client,
         )
 
@@ -280,7 +277,7 @@ class TestCacheHandling:
         )
 
     @pytest.mark.parametrize("sent_fields", NO_NEW_VALUE_SENT_FIELDS)
-    async def test_update_identity_without_new_values_keeps_cache_keys(
+    async def test_update_user_identity_without_new_values_keeps_cache_keys(
         self,
         update_identity: UpdateIdentity,
         test_redis_client: Redis,
@@ -296,7 +293,7 @@ class TestCacheHandling:
 
         assert await test_redis_client.exists(*cache_keys) == len(cache_keys)
 
-    async def test_update_identity_without_redis_client_saves_data(
+    async def test_update_user_identity_without_redis_client_saves_data(
         self,
         test_db_session: AsyncSession,
         update_identity: UpdateIdentity,
@@ -304,7 +301,7 @@ class TestCacheHandling:
     ) -> None:
         await update_identity(
             teacher.id,
-            UpdateUserIdentityAdmin(first_name=UPDATED_FIRST_NAME),
+            user_schemas.UpdateUserIdentityAdmin(first_name=UPDATED_FIRST_NAME),
             None,
         )
 
@@ -317,7 +314,7 @@ class TestDBConstraintsHandling:
     @pytest.mark.parametrize(
         ["phone_owner_role", "target_role"], PHONE_OWNER_AND_TARGET_ROLE_PAIRS
     )
-    async def test_update_identity_with_taken_phone_raises_phone_taken_error(
+    async def test_update_user_identity_with_taken_phone_raises_phone_taken_error(
         self,
         test_db_session: AsyncSession,
         update_identity: UpdateIdentity,
@@ -331,12 +328,12 @@ class TestDBConstraintsHandling:
 
         original_first_name = target_user.first_name
         original_phone_number = target_user.phone_number
-        payload = UpdateUserIdentityAdmin(
+        payload = user_schemas.UpdateUserIdentityAdmin(
             first_name=UPDATED_FIRST_NAME,
             phone_number=phone_owner.phone_number,
         )
 
-        with pytest.raises(PhoneNumberAlreadyTakenError):
+        with pytest.raises(user_exceptions.PhoneNumberAlreadyTakenError):
             await update_identity(target_user.id, payload)
 
         await test_db_session.refresh(target_user)
@@ -344,7 +341,7 @@ class TestDBConstraintsHandling:
         assert target_user.first_name == original_first_name
         assert target_user.phone_number == original_phone_number
 
-    async def test_update_identity_with_taken_phone_leaves_cache_and_email_untouched(
+    async def test_update_user_identity_with_taken_phone_leaves_cache_and_email_untouched(
         self,
         test_db_session: AsyncSession,
         update_identity: UpdateIdentity,
@@ -356,14 +353,14 @@ class TestDBConstraintsHandling:
         await test_db_session.commit()
 
         cache_keys = _user_cache_keys(teacher.id)
-        payload = UpdateUserIdentityAdmin(
+        payload = user_schemas.UpdateUserIdentityAdmin(
             first_name=UPDATED_FIRST_NAME,
             phone_number=student.phone_number,
         )
 
         await _seed_cache(test_redis_client, cache_keys)
 
-        with pytest.raises(PhoneNumberAlreadyTakenError):
+        with pytest.raises(user_exceptions.PhoneNumberAlreadyTakenError):
             await update_identity(teacher.id, payload, test_redis_client)
 
         assert await test_redis_client.exists(*cache_keys) == len(cache_keys)
@@ -371,8 +368,8 @@ class TestDBConstraintsHandling:
         mock_send_admin_identity_override_email.assert_not_called()
 
 
-class TestFailureHandling:
-    async def test_update_identity_with_other_integrity_error_rolls_back_and_reraises(
+class TestUnexpectedFailureHandling:
+    async def test_update_user_identity_with_other_integrity_error_rolls_back_and_reraises(
         self,
         test_db_session: AsyncSession,
         update_identity: UpdateIdentity,
@@ -386,14 +383,15 @@ class TestFailureHandling:
 
         with pytest.raises(IntegrityError) as raised_error:
             await update_identity(
-                teacher.id, UpdateUserIdentityAdmin(first_name=UPDATED_FIRST_NAME)
+                teacher.id,
+                user_schemas.UpdateUserIdentityAdmin(first_name=UPDATED_FIRST_NAME),
             )
 
         assert raised_error.value is integrity_error
 
         rollback_spy.assert_called_once()
 
-    async def test_update_identity_with_other_integrity_error_leaves_cache_and_email_untouched(
+    async def test_update_user_identity_with_other_integrity_error_leaves_cache_and_email_untouched(
         self,
         test_db_session: AsyncSession,
         update_identity: UpdateIdentity,
@@ -413,7 +411,7 @@ class TestFailureHandling:
         with pytest.raises(IntegrityError):
             await update_identity(
                 teacher.id,
-                UpdateUserIdentityAdmin(first_name=UPDATED_FIRST_NAME),
+                user_schemas.UpdateUserIdentityAdmin(first_name=UPDATED_FIRST_NAME),
                 test_redis_client,
             )
 
@@ -422,13 +420,13 @@ class TestFailureHandling:
         mock_send_admin_identity_override_email.assert_not_called()
 
 
-class TestEligibleUsers:
+class TestUpdatableRoles:
     @pytest.mark.parametrize(
         "target_role",
         UPDATABLE_ROLES,
         ids=lambda target_role: target_role.name.lower(),
     )
-    async def test_update_identity_of_updatable_role_saves_data(
+    async def test_update_user_identity_of_updatable_role_saves_data(
         self,
         test_db_session: AsyncSession,
         update_identity: UpdateIdentity,
@@ -437,7 +435,8 @@ class TestEligibleUsers:
         target_user = await make_user(test_db_session, role=target_role)
 
         await update_identity(
-            target_user.id, UpdateUserIdentityAdmin(first_name=UPDATED_FIRST_NAME)
+            target_user.id,
+            user_schemas.UpdateUserIdentityAdmin(first_name=UPDATED_FIRST_NAME),
         )
 
         await test_db_session.refresh(target_user)
@@ -449,7 +448,7 @@ class TestEligibleUsers:
         list(UserStatus),
         ids=lambda target_status: target_status.name.lower(),
     )
-    async def test_update_identity_of_user_in_any_status_saves_data(
+    async def test_update_user_identity_of_user_in_any_status_saves_data(
         self,
         test_db_session: AsyncSession,
         update_identity: UpdateIdentity,
@@ -458,23 +457,24 @@ class TestEligibleUsers:
         target_user = await make_user(test_db_session, status=target_status)
 
         await update_identity(
-            target_user.id, UpdateUserIdentityAdmin(first_name=UPDATED_FIRST_NAME)
+            target_user.id,
+            user_schemas.UpdateUserIdentityAdmin(first_name=UPDATED_FIRST_NAME),
         )
 
         await test_db_session.refresh(target_user)
 
         assert target_user.first_name == UPDATED_FIRST_NAME
 
-    async def test_update_identity_of_unknown_user_raises_user_not_found_error(
+    async def test_update_user_identity_of_unknown_user_raises_user_not_found_error(
         self, update_identity: UpdateIdentity
     ) -> None:
-        with pytest.raises(UserNotFoundError):
+        with pytest.raises(user_exceptions.UserNotFoundError):
             await update_identity(
                 UNKNOWN_USER_ID,
-                UpdateUserIdentityAdmin(first_name=UPDATED_FIRST_NAME),
+                user_schemas.UpdateUserIdentityAdmin(first_name=UPDATED_FIRST_NAME),
             )
 
-    async def test_update_identity_of_system_admin_raises_user_not_found_error(
+    async def test_update_user_identity_of_system_admin_raises_user_not_found_error(
         self,
         test_db_session: AsyncSession,
         update_identity: UpdateIdentity,
@@ -482,10 +482,10 @@ class TestEligibleUsers:
         other_admin = await make_user(test_db_session, role=UserRole.SYSTEM_ADMIN)
         original_first_name = other_admin.first_name
 
-        with pytest.raises(UserNotFoundError):
+        with pytest.raises(user_exceptions.UserNotFoundError):
             await update_identity(
                 other_admin.id,
-                UpdateUserIdentityAdmin(first_name=UPDATED_FIRST_NAME),
+                user_schemas.UpdateUserIdentityAdmin(first_name=UPDATED_FIRST_NAME),
             )
 
         await test_db_session.refresh(other_admin)
