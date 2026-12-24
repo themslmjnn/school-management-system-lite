@@ -63,7 +63,7 @@ class TestSuccessFlow:
         }
 
 
-class TestCaching:
+class TestCacheHandling:
     async def test_get_student_repeated_request_returns_cached_response(
         self,
         test_db_session: AsyncSession,
@@ -73,7 +73,9 @@ class TestCaching:
         student: User,
     ) -> None:
         original_first_name = student.first_name
+
         header = await make_auth_header(test_db_session, system_admin)
+
         url = f"/admin/users/students/{student.id}"
 
         first_response = await integration_client.get(url, headers=header)
@@ -115,6 +117,7 @@ class TestAuth:
         role: UserRole,
     ) -> None:
         caller = await make_user(test_db_session, role=role)
+
         header = await make_auth_header(test_db_session, caller)
 
         response = await integration_client.get(
@@ -140,6 +143,7 @@ class TestRolesScope:
         role: UserRole,
     ) -> None:
         non_student_user = await make_user(test_db_session, role=role)
+
         header = await make_auth_header(test_db_session, system_admin)
 
         response = await integration_client.get(
@@ -206,6 +210,7 @@ class TestRateLimiting:
         student: User,
     ) -> None:
         header = await make_auth_header(test_db_session, system_admin)
+
         url = f"/admin/users/students/{student.id}"
 
         allowed_statuses = [

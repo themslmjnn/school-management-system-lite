@@ -4,13 +4,13 @@ import pytest
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from school_management_system_lite.core.redis.cache_keys import UsersCacheKeys
+from school_management_system_lite.core.redis.cache_keys import UserCacheKeys
 from school_management_system_lite.users.models.user import User
 from school_management_system_lite.users.schemas import (
-    system_admin as user_admin_schemas,
+    system_admin as user_schemas,
 )
 from school_management_system_lite.users.services import (
-    system_admin as user_admin_service,
+    system_admin as user_service,
 )
 from school_management_system_lite.users.utils.enums import UserRole, UserStatus
 from school_management_system_lite.users.utils.exceptions import UserNotFoundError
@@ -40,42 +40,42 @@ class TestSuccessFlow:
         ids=[student_status.value for student_status in STUDENT_STATUSES],
     )
     async def test_get_student_existing_student_returns_student_details(
-        self,
-        test_db_session: AsyncSession,
-        student_status: UserStatus,
+        self, test_db_session: AsyncSession, student_status: UserStatus
     ) -> None:
         student = await make_user(
             test_db_session, role=UserRole.STUDENT, status=student_status
         )
 
-        response = await user_admin_service.get_student(
-            test_db_session, None, student.id
-        )
+        response = await user_service.get_student(test_db_session, None, student.id)
 
         assert response.id == student.id
+
         assert response.first_name == student.first_name
         assert response.last_name == student.last_name
         assert response.middle_name == student.middle_name
+
         assert response.role == student.role
         assert response.status == student.status
+
         assert response.date_of_birth == student.date_of_birth
         assert response.address == student.address
+
         assert response.phone_number == student.phone_number
         assert response.email == student.email
         assert response.created_at == student.created_at
         assert "password_hash" not in response.model_dump()
 
 
-class TestCaching:
+class TestCacheHandling:
     async def test_get_student_cache_miss_returns_database_data_and_caches_it(
         self,
         test_db_session: AsyncSession,
         test_redis_client: Redis,
         student: User,
     ) -> None:
-        cache_key = UsersCacheKeys.student_detailed_response_key_admin(student.id)
+        cache_key = UserCacheKeys.student_detailed_response_key_admin(student.id)
 
-        response = await user_admin_service.get_student(
+        response = await user_service.get_student(
             test_db_session, test_redis_client, student.id
         )
 
@@ -93,22 +93,22 @@ class TestCaching:
         test_redis_client: Redis,
         student: User,
     ) -> None:
-        cached_payload = user_admin_schemas.UserResponseAdminDetailed.model_validate(
+        cached_payload = user_schemas.UserResponseAdminDetailed.model_validate(
             student
         ).model_dump(mode="json")
         cached_payload["first_name"] = CACHED_FIRST_NAME
 
         await test_redis_client.set(
-            UsersCacheKeys.student_detailed_response_key_admin(student.id),
+            UserCacheKeys.student_detailed_response_key_admin(student.id),
             json.dumps(cached_payload),
             ex=CACHE_TTL_SECONDS,
         )
 
-        response = await user_admin_service.get_student(
+        response = await user_service.get_student(
             test_db_session, test_redis_client, student.id
         )
 
-        assert response == user_admin_schemas.UserResponseAdminDetailed.model_validate(
+        assert response == user_schemas.UserResponseAdminDetailed.model_validate(
             cached_payload
         )
 
@@ -118,18 +118,18 @@ class TestCaching:
         test_redis_client: Redis,
         teacher: User,
     ) -> None:
-        teacher_payload = user_admin_schemas.UserResponseAdminDetailed.model_validate(
+        teacher_payload = user_schemas.UserResponseAdminDetailed.model_validate(
             teacher
         ).model_dump(mode="json")
 
         await test_redis_client.set(
-            UsersCacheKeys.staff_detailed_response_key_admin(teacher.id),
+            UserCacheKeys.staff_detailed_response_key_admin(teacher.id),
             json.dumps(teacher_payload),
             ex=CACHE_TTL_SECONDS,
         )
 
         with pytest.raises(UserNotFoundError):
-            await user_admin_service.get_student(
+            await user_service.get_student(
                 test_db_session, test_redis_client, teacher.id
             )
 
@@ -139,10 +139,10 @@ class TestCaching:
         test_redis_client: Redis,
         teacher: User,
     ) -> None:
-        cache_key = UsersCacheKeys.student_detailed_response_key_admin(teacher.id)
+        cache_key = UserCacheKeys.student_detailed_response_key_admin(teacher.id)
 
         with pytest.raises(UserNotFoundError):
-            await user_admin_service.get_student(
+            await user_service.get_student(
                 test_db_session, test_redis_client, teacher.id
             )
 
@@ -156,20 +156,15 @@ class TestRolesScope:
         ids=[role.value for role in NON_STUDENT_ROLES],
     )
     async def test_get_student_non_student_role_raises_user_not_found(
-        self,
-        test_db_session: AsyncSession,
-        role: UserRole,
+        self, test_db_session: AsyncSession, role: UserRole
     ) -> None:
         non_student_user = await make_user(test_db_session, role=role)
 
         with pytest.raises(UserNotFoundError):
-            await user_admin_service.get_student(
-                test_db_session, None, non_student_user.id
-            )
+            await user_service.get_student(test_db_session, None, non_student_user.id)
 
     async def test_get_student_unknown_id_raises_user_not_found(
-        self,
-        test_db_session: AsyncSession,
+        self, test_db_session: AsyncSession
     ) -> None:
         with pytest.raises(UserNotFoundError):
-            await user_admin_service.get_student(test_db_session, None, UNKNOWN_USER_ID)
+            await user_service.get_student(test_db_session, None, UNKNOWN_USER_ID)
