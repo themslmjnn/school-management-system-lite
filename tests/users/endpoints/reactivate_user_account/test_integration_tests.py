@@ -12,14 +12,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from school_management_system_lite.auth.utils import exceptions as auth_exceptions
 from school_management_system_lite.core.config import get_settings
 from school_management_system_lite.core.exceptions.exceptions import AccessDeniedError
-from school_management_system_lite.core.redis.cache_keys import UsersCacheKeys
+from school_management_system_lite.core.redis.cache_keys import UserCacheKeys
 from school_management_system_lite.users.models.user import User
+from school_management_system_lite.users.utils import exceptions as user_exceptions
 from school_management_system_lite.users.utils.enums import UserRole, UserStatus
-from school_management_system_lite.users.utils.exceptions import (
-    UserAlreadyActiveError,
-    UserNotFoundError,
-    UserPendingActivationError,
-)
 from tests.factories import make_user
 from tests.helpers import make_auth_header
 
@@ -36,10 +32,14 @@ REACTIVATABLE_ROLES = (UserRole.DIRECTOR, UserRole.TEACHER, UserRole.STUDENT)
 NON_ADMIN_ROLES = (UserRole.DIRECTOR, UserRole.TEACHER, UserRole.STUDENT)
 
 INELIGIBLE_STATUSES = [
-    pytest.param(UserStatus.ACTIVE, UserAlreadyActiveError.error_code, id="active"),
+    pytest.param(
+        UserStatus.ACTIVE,
+        user_exceptions.AccountAlreadyActiveError.error_code,
+        id="active",
+    ),
     pytest.param(
         UserStatus.PENDING_ACTIVATION,
-        UserPendingActivationError.error_code,
+        user_exceptions.AccountPendingActivationError.error_code,
         id="pending_activation",
     ),
 ]
@@ -51,8 +51,8 @@ def _reactivate_url(user_id: int | str) -> str:
 
 def _reactivation_cache_keys(user_id: int) -> tuple[str, ...]:
     return (
-        UsersCacheKeys.student_detailed_response_key_admin(user_id),
-        UsersCacheKeys.staff_detailed_response_key_admin(user_id),
+        UserCacheKeys.student_detailed_response_key_admin(user_id),
+        UserCacheKeys.staff_detailed_response_key_admin(user_id),
     )
 
 
@@ -91,6 +91,7 @@ class TestSuccessFlow:
         target_user = await make_user(
             test_db_session, role=target_role, status=UserStatus.INACTIVE
         )
+
         headers = await make_auth_header(test_db_session, system_admin)
 
         response = await integration_client.patch(
@@ -118,7 +119,9 @@ class TestCacheHandling:
         system_admin: User,
     ) -> None:
         target_user = await make_user(
-            test_db_session, role=UserRole.TEACHER, status=UserStatus.INACTIVE
+            test_db_session,
+            role=UserRole.TEACHER,
+            status=UserStatus.INACTIVE,
         )
         cache_keys = _reactivation_cache_keys(target_user.id)
 
@@ -142,7 +145,9 @@ class TestAuth:
         no_redis: None,
     ) -> None:
         target_user = await make_user(
-            test_db_session, role=UserRole.TEACHER, status=UserStatus.INACTIVE
+            test_db_session,
+            role=UserRole.TEACHER,
+            status=UserStatus.INACTIVE,
         )
 
         response = await integration_client.patch(_reactivate_url(target_user.id))
@@ -171,7 +176,9 @@ class TestAuth:
     ) -> None:
         caller = await make_user(test_db_session, role=caller_role)
         target_user = await make_user(
-            test_db_session, role=UserRole.TEACHER, status=UserStatus.INACTIVE
+            test_db_session,
+            role=UserRole.TEACHER,
+            status=UserStatus.INACTIVE,
         )
         headers = await make_auth_header(test_db_session, caller)
 
@@ -187,7 +194,7 @@ class TestAuth:
         assert target_user.status == UserStatus.INACTIVE
 
 
-class TestFailureHandling:
+class TestUnexpectedFailureHandling:
     async def test_reactivate_account_with_failed_commit_returns_500_and_changes_nothing(
         self,
         test_db_session: AsyncSession,
@@ -198,7 +205,9 @@ class TestFailureHandling:
         system_admin: User,
     ) -> None:
         target_user = await make_user(
-            test_db_session, role=UserRole.TEACHER, status=UserStatus.INACTIVE
+            test_db_session,
+            role=UserRole.TEACHER,
+            status=UserStatus.INACTIVE,
         )
         headers = await make_auth_header(test_db_session, system_admin)
 
@@ -240,7 +249,10 @@ class TestEligibleUsers:
         )
 
         assert response.status_code == status.HTTP_404_NOT_FOUND
-        assert response.json()["error_code"] == UserNotFoundError.error_code
+        assert (
+            response.json()["error_code"]
+            == user_exceptions.UserNotFoundError.error_code
+        )
 
     async def test_reactivate_account_of_own_admin_returns_404(
         self,
@@ -256,7 +268,10 @@ class TestEligibleUsers:
         )
 
         assert response.status_code == status.HTTP_404_NOT_FOUND
-        assert response.json()["error_code"] == UserNotFoundError.error_code
+        assert (
+            response.json()["error_code"]
+            == user_exceptions.UserNotFoundError.error_code
+        )
 
     async def test_reactivate_account_of_another_admin_returns_404(
         self,
@@ -266,8 +281,11 @@ class TestEligibleUsers:
         system_admin: User,
     ) -> None:
         other_admin = await make_user(
-            test_db_session, role=UserRole.SYSTEM_ADMIN, status=UserStatus.INACTIVE
+            test_db_session,
+            role=UserRole.SYSTEM_ADMIN,
+            status=UserStatus.INACTIVE,
         )
+
         headers = await make_auth_header(test_db_session, system_admin)
 
         response = await integration_client.patch(
@@ -275,7 +293,10 @@ class TestEligibleUsers:
         )
 
         assert response.status_code == status.HTTP_404_NOT_FOUND
-        assert response.json()["error_code"] == UserNotFoundError.error_code
+        assert (
+            response.json()["error_code"]
+            == user_exceptions.UserNotFoundError.error_code
+        )
 
         await test_db_session.refresh(other_admin)
 
@@ -297,6 +318,7 @@ class TestEligibleStatuses:
         expected_error_code: str,
     ) -> None:
         target_user = await make_user(test_db_session, status=target_status)
+
         headers = await make_auth_header(test_db_session, system_admin)
 
         response = await integration_client.patch(
