@@ -7,21 +7,17 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.auth.repositories import (
-    session as auth_session_repository,
+    session as session_repository,
 )
 from school_management_system_lite.auth.utils import exceptions as auth_exceptions
 from school_management_system_lite.core.exceptions.exceptions import AccessDeniedError
-from school_management_system_lite.core.redis.cache_keys import UsersCacheKeys
+from school_management_system_lite.core.redis.cache_keys import UserCacheKeys
 from school_management_system_lite.core.utils.enums import OrderBy
 from school_management_system_lite.emails import repository as email_repository
 from school_management_system_lite.emails.utils.enums import EmailType
 from school_management_system_lite.users.models.user import User
+from school_management_system_lite.users.utils import exceptions as user_exceptions
 from school_management_system_lite.users.utils.enums import UserRole, UserStatus
-from school_management_system_lite.users.utils.exceptions import (
-    UserAlreadyInactiveError,
-    UserNotFoundError,
-    UserPendingActivationError,
-)
 from tests.factories import make_user
 from tests.helpers import make_auth_header
 
@@ -39,11 +35,13 @@ NON_ADMIN_ROLES = (UserRole.DIRECTOR, UserRole.TEACHER, UserRole.STUDENT)
 
 INELIGIBLE_STATUSES = [
     pytest.param(
-        UserStatus.INACTIVE, UserAlreadyInactiveError.error_code, id="inactive"
+        UserStatus.INACTIVE,
+        user_exceptions.AccountAlreadyInactiveError.error_code,
+        id="inactive",
     ),
     pytest.param(
         UserStatus.PENDING_ACTIVATION,
-        UserPendingActivationError.error_code,
+        user_exceptions.AccountPendingActivationError.error_code,
         id="pending_activation",
     ),
 ]
@@ -55,8 +53,8 @@ def _deactivate_url(user_id: int | str) -> str:
 
 def _deactivation_cache_keys(user_id: int) -> tuple[str, ...]:
     return (
-        UsersCacheKeys.student_detailed_response_key_admin(user_id),
-        UsersCacheKeys.staff_detailed_response_key_admin(user_id),
+        UserCacheKeys.student_detailed_response_key_admin(user_id),
+        UserCacheKeys.staff_detailed_response_key_admin(user_id),
     )
 
 
@@ -77,13 +75,13 @@ def _fail_user_commit(mocker: MockerFixture) -> None:
     mocker.patch.object(AsyncSession, "commit", _commit)
 
 
-class TestSuccess:
+class TestSuccessFlow:
     @pytest.mark.parametrize(
         "target_role",
         DEACTIVATABLE_ROLES,
         ids=[role.value for role in DEACTIVATABLE_ROLES],
     )
-    async def test_deactivate_account_of_eligible_user_returns_204_and_saves_changes(
+    async def test_deactivate_user_account_of_eligible_user_returns_204_and_saves_changes(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
@@ -92,6 +90,7 @@ class TestSuccess:
         target_role: UserRole,
     ) -> None:
         target_user = await make_user(test_db_session, role=target_role)
+
         headers = await make_auth_header(test_db_session, system_admin)
 
         response = await integration_client.patch(
@@ -115,7 +114,7 @@ class TestSuccess:
 
 
 class TestSessionInvalidation:
-    async def test_deactivate_account_with_old_target_token_returns_401(
+    async def test_deactivate_user_account_with_old_target_token_returns_401(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
@@ -142,7 +141,7 @@ class TestSessionInvalidation:
 
 
 class TestCacheHandling:
-    async def test_deactivate_account_of_active_user_removes_cached_keys(
+    async def test_deactivate_user_account_of_active_user_removes_cached_keys(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
@@ -165,7 +164,7 @@ class TestCacheHandling:
 
 
 class TestAuth:
-    async def test_deactivate_account_without_token_returns_401(
+    async def test_deactivate_user_account_without_token_returns_401(
         self, integration_client: AsyncClient
     ) -> None:
         response = await integration_client.patch(_deactivate_url(UNKNOWN_USER_ID))
@@ -181,7 +180,7 @@ class TestAuth:
         NON_ADMIN_ROLES,
         ids=[role.value for role in NON_ADMIN_ROLES],
     )
-    async def test_deactivate_account_by_non_admin_returns_403(
+    async def test_deactivate_user_account_by_non_admin_returns_403(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
@@ -204,8 +203,8 @@ class TestAuth:
         assert target_user.status == UserStatus.ACTIVE
 
 
-class TestFailureHandling:
-    async def test_deactivate_account_with_failed_commit_returns_500_and_changes_nothing(
+class TestUnexpectedFailureHandling:
+    async def test_deactivate_user_account_with_failed_commit_returns_500_and_changes_nothing(
         self,
         test_db_session: AsyncSession,
         server_error_client: AsyncClient,
@@ -215,7 +214,8 @@ class TestFailureHandling:
         teacher: User,
     ) -> None:
         headers = await make_auth_header(test_db_session, system_admin)
-        target_session = await auth_session_repository.get_by_user_id(
+
+        target_session = await session_repository.get_by_user_id(
             test_db_session, teacher.id
         )
 
@@ -253,7 +253,7 @@ class TestEligibleUsers:
         [UNKNOWN_USER_ID, MAX_USER_ID],
         ids=["unknown_id", "upper_id_limit"],
     )
-    async def test_deactivate_account_of_unknown_user_returns_404(
+    async def test_deactivate_user_account_of_unknown_user_returns_404(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
@@ -268,9 +268,12 @@ class TestEligibleUsers:
         )
 
         assert response.status_code == status.HTTP_404_NOT_FOUND
-        assert response.json()["error_code"] == UserNotFoundError.error_code
+        assert (
+            response.json()["error_code"]
+            == user_exceptions.UserNotFoundError.error_code
+        )
 
-    async def test_deactivate_account_of_own_admin_returns_404(
+    async def test_deactivate_user_account_of_own_admin_returns_404(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
@@ -284,13 +287,16 @@ class TestEligibleUsers:
         )
 
         assert response.status_code == status.HTTP_404_NOT_FOUND
-        assert response.json()["error_code"] == UserNotFoundError.error_code
+        assert (
+            response.json()["error_code"]
+            == user_exceptions.UserNotFoundError.error_code
+        )
 
         await test_db_session.refresh(system_admin)
 
         assert system_admin.status == UserStatus.ACTIVE
 
-    async def test_deactivate_account_of_another_admin_returns_404(
+    async def test_deactivate_user_account_of_another_admin_returns_404(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
@@ -305,7 +311,10 @@ class TestEligibleUsers:
         )
 
         assert response.status_code == status.HTTP_404_NOT_FOUND
-        assert response.json()["error_code"] == UserNotFoundError.error_code
+        assert (
+            response.json()["error_code"]
+            == user_exceptions.UserNotFoundError.error_code
+        )
 
         await test_db_session.refresh(other_admin)
 
@@ -316,7 +325,7 @@ class TestEligibleStatuses:
     @pytest.mark.parametrize(
         ("target_status", "expected_error_code"), INELIGIBLE_STATUSES
     )
-    async def test_deactivate_account_of_ineligible_user_returns_409(
+    async def test_deactivate_user_account_of_ineligible_user_returns_409(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
@@ -326,6 +335,7 @@ class TestEligibleStatuses:
         expected_error_code: str,
     ) -> None:
         target_user = await make_user(test_db_session, status=target_status)
+
         headers = await make_auth_header(test_db_session, system_admin)
 
         response = await integration_client.patch(
@@ -346,7 +356,7 @@ class TestPathValidation:
         ["0", "-1", str(MAX_USER_ID + 1), "abc"],
         ids=["zero", "negative", "above_upper_limit", "not_an_integer"],
     )
-    async def test_deactivate_account_with_invalid_user_id_returns_422(
+    async def test_deactivate_user_account_with_invalid_user_id_returns_422(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
@@ -368,8 +378,8 @@ class TestPathValidation:
         assert response_body["errors"][0]["field"] == "path -> user_id"
 
 
-class TestRateLimit:
-    async def test_deactivate_account_sixth_request_within_minute_returns_429(
+class TestRateLimiting:
+    async def test_deactivate_user_account_sixth_request_within_minute_returns_429(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
