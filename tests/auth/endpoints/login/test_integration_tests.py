@@ -17,9 +17,12 @@ from tests.factories import make_user
 
 LOGIN_URL = "/auth/login"
 PROTECTED_URL = "/users/me"
+
 VALID_PASSWORD = "TestPassword_123!"
 WRONG_PASSWORD = "Wrong_Password_1!"
+
 TEST_CLIENT_IP = "127.0.0.1"
+
 LOGIN_RATE_LIMIT_PER_MINUTE = 5
 
 
@@ -27,7 +30,7 @@ def _bearer_header(login_response: Response) -> dict[str, str]:
     return {"Authorization": f"Bearer {login_response.json()['access_token']}"}
 
 
-class TestLoginEndpointSuccess:
+class TestSuccessFlow:
     async def test_login_valid_credentials_returns_bearer_token(
         self, integration_client: AsyncClient, teacher: User
     ) -> None:
@@ -87,7 +90,7 @@ class TestLoginEndpointSuccess:
         assert response.status_code == status.HTTP_200_OK
 
 
-class TestLoginEndpointSession:
+class TestSession:
     async def test_login_second_login_rejects_first_token(
         self, integration_client: AsyncClient, teacher: User
     ) -> None:
@@ -131,7 +134,7 @@ class TestLoginEndpointSession:
         assert user_session.user_agent == "pytest-agent/1.0"
 
 
-class TestLoginEndpointRejected:
+class TessRejectedRequests:
     @pytest.mark.parametrize(
         ("user_kwargs", "username_override", "password"),
         [
@@ -182,7 +185,7 @@ class TestLoginEndpointRejected:
         }
 
 
-class TestLoginEndpointRequestValidation:
+class TestRequestValidation:
     @pytest.mark.parametrize(
         "request_kwargs",
         [
@@ -210,7 +213,7 @@ class TestLoginEndpointRequestValidation:
         assert response.json()["error_code"] == "VALIDATION_ERROR"
 
 
-class TestLoginEndpointRateLimit:
+class TestRateLimiting:
     @pytest.mark.usefixtures("limiter_on")
     async def test_login_sixth_request_within_minute_returns_rate_limit_error(
         self, integration_client: AsyncClient, teacher: User

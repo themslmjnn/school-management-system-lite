@@ -45,7 +45,7 @@ async def _login(
 
     return await auth_service.login(
         test_db_session,
-        form_data,
+        form_data=form_data,
         ip_address=ip_address,
         user_agent=user_agent,
         settings=get_settings(),
