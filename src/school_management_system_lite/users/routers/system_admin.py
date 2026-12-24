@@ -144,7 +144,7 @@ async def update_user_identity(
     user_id: IntIdPathDep,
     payload: user_schemas.UpdateUserIdentityAdmin,
 ):
-    return await user_service.update_user_identity(
+    await user_service.update_user_identity(
         db_session,
         redis_client,
         actor_id=authenticated_user.user_id,
@@ -157,7 +157,7 @@ async def update_user_identity(
     "/admin/users/{user_id}/email",
     status_code=status.HTTP_204_NO_CONTENT,
 )
-@limiter.limit("7/minute", key_func=get_user_identifier)
+@limiter.limit("5/minute", key_func=get_user_identifier)
 async def update_user_email(
     request: Request,
     response: Response,
@@ -167,7 +167,7 @@ async def update_user_email(
     user_id: IntIdPathDep,
     payload: user_schemas.UpdateUserEmailAdmin,
 ):
-    return await user_service.update_user_email(
+    await user_service.update_user_email(
         db_session,
         redis_client,
         actor_id=authenticated_user.user_id,

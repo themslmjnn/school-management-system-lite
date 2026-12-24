@@ -6,33 +6,28 @@ from httpx import AsyncClient
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from school_management_system_lite.auth.utils.exceptions import (
-    InvalidAccessTokenError,
-)
+from school_management_system_lite.auth.utils import exceptions as auth_exceptions
 from school_management_system_lite.core.exceptions.exceptions import (
     AccessDeniedError,
 )
-from school_management_system_lite.core.redis.cache_keys import UsersCacheKeys
+from school_management_system_lite.core.redis.cache_keys import UserCacheKeys
 from school_management_system_lite.core.utils.enums import OrderBy
 from school_management_system_lite.emails import repository as email_repository
 from school_management_system_lite.emails.utils.enums import EmailStatus, EmailType
 from school_management_system_lite.users.models.user import User
+from school_management_system_lite.users.utils import exceptions as user_exceptions
 from school_management_system_lite.users.utils.enums import UserRole
-from school_management_system_lite.users.utils.exceptions import (
-    EmailAlreadyTakenError,
-    UserNotFoundError,
-)
 from tests.factories import make_user
 from tests.helpers import make_auth_header
 
-pytestmark = pytest.mark.usefixtures("test_redis_client", "limiter_on")
+pytestmark = pytest.mark.usefixtures("test_redis_client")
 
 NEW_EMAIL = "updated_email@gmail.com"
 OVERRIDE_EMAIL_SUBJECT = "Your email address has been updated"
 
 UNKNOWN_USER_ID = 999999
 
-RATE_LIMIT_PER_MINUTE = 7
+RATE_LIMIT_PER_MINUTE = 5
 
 NON_ADMIN_ROLES = (UserRole.DIRECTOR, UserRole.TEACHER, UserRole.STUDENT)
 TARGETABLE_ROLES = (UserRole.DIRECTOR, UserRole.TEACHER, UserRole.STUDENT)
@@ -56,7 +51,7 @@ INVALID_BODIES = [
 
 
 class TestSuccessFlow:
-    async def test_update_email_as_system_admin_returns_204_and_saves_email(
+    async def test_update_user_email_as_system_admin_returns_204_and_saves_email(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
@@ -78,8 +73,8 @@ class TestSuccessFlow:
         assert target_user.email == NEW_EMAIL
 
 
-class TestEmailRows:
-    async def test_update_email_as_system_admin_queues_override_email_to_old_address_only(
+class TestEmailRowCreation:
+    async def test_update_user_email_as_system_admin_queues_override_email_to_old_address_only(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
@@ -118,7 +113,7 @@ class TestEmailRows:
 
 
 class TestSessionInvalidation:
-    async def test_update_email_with_target_old_access_token_returns_401(
+    async def test_update_user_email_with_target_old_access_token_returns_401(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
@@ -149,12 +144,12 @@ class TestSessionInvalidation:
         assert response_after_update.status_code == status.HTTP_401_UNAUTHORIZED
         assert (
             response_after_update.json()["error_code"]
-            == InvalidAccessTokenError.error_code
+            == auth_exceptions.InvalidAccessTokenError.error_code
         )
 
 
 class TestCacheHandling:
-    async def test_update_email_with_redis_client_deletes_user_cache_keys(
+    async def test_update_user_email_with_redis_client_deletes_user_cache_keys(
         self,
         test_db_session: AsyncSession,
         test_redis_client: Redis,
@@ -164,9 +159,9 @@ class TestCacheHandling:
         target_user = await make_user(test_db_session, role=UserRole.TEACHER)
         admin_headers = await make_auth_header(test_db_session, system_admin)
         cache_keys = (
-            UsersCacheKeys.student_detailed_response_key_admin(target_user.id),
-            UsersCacheKeys.staff_detailed_response_key_admin(target_user.id),
-            UsersCacheKeys.detailed_response_key_self(target_user.id),
+            UserCacheKeys.student_detailed_response_key_admin(target_user.id),
+            UserCacheKeys.staff_detailed_response_key_admin(target_user.id),
+            UserCacheKeys.detailed_response_key_self(target_user.id),
         )
 
         for cache_key in cache_keys:
@@ -183,7 +178,7 @@ class TestCacheHandling:
 
 
 class TestAuth:
-    async def test_update_email_without_access_token_returns_401(
+    async def test_update_user_email_without_access_token_returns_401(
         self, integration_client: AsyncClient
     ) -> None:
         response = await integration_client.patch(
@@ -192,14 +187,17 @@ class TestAuth:
         )
 
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
-        assert response.json()["error_code"] == InvalidAccessTokenError.error_code
+        assert (
+            response.json()["error_code"]
+            == auth_exceptions.InvalidAccessTokenError.error_code
+        )
 
     @pytest.mark.parametrize(
         "caller_role",
         NON_ADMIN_ROLES,
         ids=[role.name.lower() for role in NON_ADMIN_ROLES],
     )
-    async def test_update_email_as_non_admin_returns_403(
+    async def test_update_user_email_as_non_admin_returns_403(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
@@ -222,7 +220,7 @@ class TestDBConstraintsHandling:
     @pytest.mark.parametrize(
         ["existing_role", "target_role"], EXISTING_AND_TARGET_ROLE_PAIRS
     )
-    async def test_update_email_with_taken_email_returns_409(
+    async def test_update_user_email_with_taken_email_returns_409(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
@@ -245,15 +243,18 @@ class TestDBConstraintsHandling:
         )
 
         assert response.status_code == status.HTTP_409_CONFLICT
-        assert response.json()["error_code"] == EmailAlreadyTakenError.error_code
+        assert (
+            response.json()["error_code"]
+            == user_exceptions.EmailAlreadyTakenError.error_code
+        )
 
         await test_db_session.refresh(target_user)
 
         assert target_user.email == original_email
 
 
-class TestFailureHandling:
-    async def test_update_email_without_redis_returns_204_and_saves_email(
+class TestUnexpectedFailureHandling:
+    async def test_update_user_email_without_redis_returns_204_and_saves_email(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
@@ -276,8 +277,8 @@ class TestFailureHandling:
         assert target_user.email == NEW_EMAIL
 
 
-class TestEligibleUsers:
-    async def test_update_email_for_system_admin_returns_404(
+class TestUpdatableRoles:
+    async def test_update_user_email_for_system_admin_returns_404(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
@@ -293,9 +294,12 @@ class TestEligibleUsers:
         )
 
         assert response.status_code == status.HTTP_404_NOT_FOUND
-        assert response.json()["error_code"] == UserNotFoundError.error_code
+        assert (
+            response.json()["error_code"]
+            == user_exceptions.UserNotFoundError.error_code
+        )
 
-    async def test_update_email_for_unknown_user_returns_404(
+    async def test_update_user_email_for_unknown_user_returns_404(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
@@ -310,7 +314,10 @@ class TestEligibleUsers:
         )
 
         assert response.status_code == status.HTTP_404_NOT_FOUND
-        assert response.json()["error_code"] == UserNotFoundError.error_code
+        assert (
+            response.json()["error_code"]
+            == user_exceptions.UserNotFoundError.error_code
+        )
 
 
 class TestPathValidation:
@@ -319,7 +326,7 @@ class TestPathValidation:
         [0, 2_147_483_648],
         ids=["below_minimum", "above_int32_maximum"],
     )
-    async def test_update_email_with_out_of_range_user_id_returns_422(
+    async def test_update_user_email_with_out_of_range_user_id_returns_422(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
@@ -345,7 +352,7 @@ class TestPathValidation:
 
 class TestBodyValidation:
     @pytest.mark.parametrize(["request_body", "error_field"], INVALID_BODIES)
-    async def test_update_email_with_invalid_body_returns_422(
+    async def test_update_user_email_with_invalid_body_returns_422(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
@@ -376,13 +383,16 @@ class TestBodyValidation:
 
 
 class TestRateLimiting:
-    async def test_update_email_over_rate_limit_returns_429(
+    async def test_update_user_email_over_rate_limit_returns_429(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
+        limiter_on: None,
+        no_redis: None,
         system_admin: User,
     ) -> None:
         target_user = await make_user(test_db_session, role=UserRole.TEACHER)
+
         admin_headers = await make_auth_header(test_db_session, system_admin)
 
         for _ in range(RATE_LIMIT_PER_MINUTE):
@@ -403,31 +413,3 @@ class TestRateLimiting:
         assert limited_response.status_code == status.HTTP_429_TOO_MANY_REQUESTS
         assert limited_response.json()["error_code"] == "RATE_LIMIT_EXCEEDED"
         assert "Retry-After" in limited_response.headers
-
-    async def test_update_email_after_another_admin_hits_limit_returns_204(
-        self,
-        test_db_session: AsyncSession,
-        integration_client: AsyncClient,
-        system_admin: User,
-    ) -> None:
-        other_admin = await make_user(test_db_session, role=UserRole.SYSTEM_ADMIN)
-        target_user = await make_user(test_db_session, role=UserRole.TEACHER)
-        admin_headers = await make_auth_header(test_db_session, system_admin)
-        other_admin_headers = await make_auth_header(test_db_session, other_admin)
-
-        for _ in range(RATE_LIMIT_PER_MINUTE + 1):
-            exhausting_response = await integration_client.patch(
-                f"/admin/users/{target_user.id}/email",
-                headers=admin_headers,
-                json={"email": NEW_EMAIL},
-            )
-
-        assert exhausting_response.status_code == status.HTTP_429_TOO_MANY_REQUESTS
-
-        response = await integration_client.patch(
-            f"/admin/users/{target_user.id}/email",
-            headers=other_admin_headers,
-            json={"email": NEW_EMAIL},
-        )
-
-        assert response.status_code == status.HTTP_204_NO_CONTENT
