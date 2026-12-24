@@ -27,7 +27,9 @@ async def get_my_profile(
     authenticated_user: AuthenticatedUserDep,
 ):
     return await user_service.get_my_profile(
-        db_session, redis_client, authenticated_user.user_id
+        db_session,
+        redis_client,
+        authenticated_user.user_id,
     )
 
 
@@ -42,7 +44,10 @@ async def request_email_change(
     settings: SettingsDep,
 ):
     await user_service.request_email_change(
-        db_session, authenticated_user.user_id, payload, settings
+        db_session,
+        authenticated_user.user_id,
+        payload,
+        settings,
     )
 
 

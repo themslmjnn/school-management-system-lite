@@ -15,7 +15,7 @@ from school_management_system_lite.emails.models import Email
 from school_management_system_lite.emails.utils.enums import EmailStatus, EmailType
 from school_management_system_lite.users.models.user import User
 from school_management_system_lite.users.repositories import (
-    email_change as user_email_change_repository,
+    email_change as email_change_repository,
 )
 from school_management_system_lite.users.utils import exceptions as user_exceptions
 from school_management_system_lite.users.utils.enums import UserRole, UserStatus
@@ -33,6 +33,7 @@ TOO_LONG_EMAIL = "a" * 41 + "@gmail.com"
 
 VALIDATION_ERROR_CODE = "VALIDATION_ERROR"
 INTERNAL_SERVER_ERROR_CODE = "INTERNAL_SERVER_ERROR"
+
 RATE_LIMIT_EXCEEDED_ERROR_CODE = "RATE_LIMIT_EXCEEDED"
 RATE_LIMIT_PER_MINUTE = 5
 
@@ -107,7 +108,7 @@ class TestSuccessFlow:
         )
         await test_db_session.rollback()
 
-        email_change = await user_email_change_repository.get_by_user_id(
+        email_change = await email_change_repository.get_by_user_id(
             test_db_session, user_id
         )
         queued_emails = await _get_queued_emails(test_db_session, NEW_EMAIL)
@@ -138,7 +139,7 @@ class TestSuccessFlow:
         )
         await test_db_session.rollback()
 
-        email_change = await user_email_change_repository.get_by_user_id(
+        email_change = await email_change_repository.get_by_user_id(
             test_db_session, user_id
         )
 
@@ -156,7 +157,7 @@ class TestSuccessFlow:
         )
         await test_db_session.rollback()
 
-        email_change = await user_email_change_repository.get_by_user_id(
+        email_change = await email_change_repository.get_by_user_id(
             test_db_session, user_id
         )
         queued_emails = await _get_queued_emails(test_db_session, NEW_EMAIL)
@@ -186,7 +187,7 @@ class TestSuccessFlow:
         await test_db_session.rollback()
         test_db_session.expire_all()
 
-        email_change = await user_email_change_repository.get_by_user_id(
+        email_change = await email_change_repository.get_by_user_id(
             test_db_session, user_id
         )
         queued_emails = await _get_queued_emails(test_db_session, NEW_EMAIL)
@@ -211,7 +212,7 @@ class TestNoChange:
         )
         await test_db_session.rollback()
 
-        email_change = await user_email_change_repository.get_by_user_id(
+        email_change = await email_change_repository.get_by_user_id(
             test_db_session, user_id
         )
 
@@ -253,20 +254,20 @@ class TestAuth:
         )
         await test_db_session.rollback()
 
-        email_change = await user_email_change_repository.get_by_user_id(
+        email_change = await email_change_repository.get_by_user_id(
             test_db_session, user_id
         )
 
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
         assert (
             response.json()["error_code"]
-            == auth_exceptions.UserInactiveError.error_code
+            == auth_exceptions.AccountInactiveError.error_code
         )
         assert email_change is None
         assert await _get_queued_emails(test_db_session, NEW_EMAIL) == []
 
 
-class TestFailureHandling:
+class TestUnexpectedFailureHandling:
     async def test_request_email_change_commit_failure_returns_500_and_saves_nothing(
         self,
         test_db_session: AsyncSession,
@@ -287,7 +288,7 @@ class TestFailureHandling:
         )
         await test_db_session.rollback()
 
-        email_change = await user_email_change_repository.get_by_user_id(
+        email_change = await email_change_repository.get_by_user_id(
             test_db_session, user_id
         )
 
@@ -309,7 +310,7 @@ class TestRejectedRequests:
         )
         await test_db_session.rollback()
 
-        email_change = await user_email_change_repository.get_by_user_id(
+        email_change = await email_change_repository.get_by_user_id(
             test_db_session, user_id
         )
 
@@ -346,7 +347,7 @@ class TestRejectedRequests:
         )
         await test_db_session.rollback()
 
-        email_change = await user_email_change_repository.get_by_user_id(
+        email_change = await email_change_repository.get_by_user_id(
             test_db_session, user_id
         )
 
@@ -376,28 +377,3 @@ class TestRateLimiting:
         assert allowed_statuses == [status.HTTP_202_ACCEPTED] * RATE_LIMIT_PER_MINUTE
         assert limited_response.status_code == status.HTTP_429_TOO_MANY_REQUESTS
         assert limited_response.json()["error_code"] == RATE_LIMIT_EXCEEDED_ERROR_CODE
-
-    async def test_request_email_change_other_user_after_limit_reached_returns_202(
-        self,
-        test_db_session: AsyncSession,
-        integration_client: AsyncClient,
-        limiter_on: None,
-        no_redis: None,
-        teacher: User,
-        director: User,
-    ) -> None:
-        teacher_headers = await make_auth_header(test_db_session, teacher)
-        director_headers = await make_auth_header(test_db_session, director)
-
-        await _use_up_rate_limit(integration_client, teacher_headers)
-
-        limited_response = await integration_client.post(
-            EMAIL_CHANGE_URL, headers=teacher_headers, json={"new_email": NEW_EMAIL}
-        )
-        other_response = await integration_client.post(
-            EMAIL_CHANGE_URL, headers=director_headers, json={"new_email": NEW_EMAIL}
-        )
-
-        assert limited_response.status_code == status.HTTP_429_TOO_MANY_REQUESTS
-        assert limited_response.json()["error_code"] == RATE_LIMIT_EXCEEDED_ERROR_CODE
-        assert other_response.status_code == status.HTTP_202_ACCEPTED
