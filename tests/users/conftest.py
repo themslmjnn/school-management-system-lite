@@ -5,7 +5,7 @@ from pytest_mock import MockerFixture
 
 
 @pytest.fixture
-def mock_send_admin_identity_override_email(mocker):
+def mock_send_admin_identity_override_email(mocker: MockerFixture) -> AsyncMock:
     return mocker.patch(
         "school_management_system_lite.users.services.system_admin.send_admin_identity_override_email",
         new_callable=AsyncMock,
@@ -13,7 +13,7 @@ def mock_send_admin_identity_override_email(mocker):
 
 
 @pytest.fixture
-def mock_send_admin_account_reactivation_email(mocker):
+def mock_send_admin_account_reactivation_email(mocker: MockerFixture) -> AsyncMock:
     return mocker.patch(
         "school_management_system_lite.users.services.system_admin.send_admin_account_reactivation_email",
         new_callable=AsyncMock,
@@ -21,17 +21,9 @@ def mock_send_admin_account_reactivation_email(mocker):
 
 
 @pytest.fixture
-def mock_send_password_changed_notification(mocker: MockerFixture) -> AsyncMock:
-    return mocker.patch(
-        "school_management_system_lite.users.services.shared.send_password_changed_notification",
-        new_callable=AsyncMock,
-    )
-
-
-@pytest.fixture
 def mock_send_email_changed_notification(mocker: MockerFixture) -> AsyncMock:
     return mocker.patch(
-        "school_management_system_lite.users.services.shared.send_email_changed_notification",
+        "school_management_system_lite.users.services.authenticated.send_email_changed_notification",
         new_callable=AsyncMock,
     )
 
@@ -63,17 +55,17 @@ def mock_users_set_cache_admin(mocker: MockerFixture) -> AsyncMock:
 
 
 @pytest.fixture
-def mock_user_base_repository_get_by_id_admin(mocker):
+def mock_user_repository_get_by_id_admin(mocker: MockerFixture) -> AsyncMock:
     return mocker.patch(
-        "school_management_system_lite.users.services.system_admin.user_base_repository.get_by_id",
+        "school_management_system_lite.users.services.system_admin.user_repository.get_by_id",
         new_callable=AsyncMock,
     )
 
 
 @pytest.fixture
-def mock_user_base_repository_get_by_id_shared(mocker):
+def mock_user_repository_get_by_id_shared(mocker: MockerFixture) -> AsyncMock:
     return mocker.patch(
-        "school_management_system_lite.users.services.shared.user_base_repository.get_by_id",
+        "school_management_system_lite.users.services.authenticated.user_repository.get_by_id",
         new_callable=AsyncMock,
     )
 
@@ -81,7 +73,7 @@ def mock_user_base_repository_get_by_id_shared(mocker):
 @pytest.fixture
 def mock_users_get_cache_shared(mocker: MockerFixture) -> AsyncMock:
     return mocker.patch(
-        "school_management_system_lite.users.services.shared.get_cache",
+        "school_management_system_lite.users.services.authenticated.get_cache",
         new_callable=AsyncMock,
         return_value=None,
     )
@@ -90,7 +82,7 @@ def mock_users_get_cache_shared(mocker: MockerFixture) -> AsyncMock:
 @pytest.fixture
 def mock_users_set_cache_shared(mocker: MockerFixture) -> AsyncMock:
     return mocker.patch(
-        "school_management_system_lite.users.services.shared.set_cache",
+        "school_management_system_lite.users.services.authenticated.set_cache",
         new_callable=AsyncMock,
     )
 
@@ -98,6 +90,6 @@ def mock_users_set_cache_shared(mocker: MockerFixture) -> AsyncMock:
 @pytest.fixture
 def mock_users_delete_cache_shared(mocker: MockerFixture) -> AsyncMock:
     return mocker.patch(
-        "school_management_system_lite.users.services.shared.delete_cache",
+        "school_management_system_lite.users.services.authenticated.delete_cache",
         new_callable=AsyncMock,
     )

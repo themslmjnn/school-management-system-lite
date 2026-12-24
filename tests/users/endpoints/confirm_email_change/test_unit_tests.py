@@ -10,24 +10,22 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.auth.repositories import (
-    activation as auth_activation_repository,
+    activation as activation_repository,
 )
 from school_management_system_lite.auth.repositories import (
-    password_reset as auth_password_reset_repository,
+    password_reset as password_reset_repository,
 )
 from school_management_system_lite.auth.repositories import (
-    session as auth_session_repository,
+    session as session_repository,
 )
 from school_management_system_lite.core.email import service as email_service
 from school_management_system_lite.users.models.user import User
 from school_management_system_lite.users.repositories import (
-    email_change as user_email_change_repository,
+    email_change as email_change_repository,
 )
-from school_management_system_lite.users.repositories import (
-    user as user_base_repository,
-)
-from school_management_system_lite.users.schemas import shared as user_schemas_shared
-from school_management_system_lite.users.services import shared as user_service_shared
+from school_management_system_lite.users.repositories import user as user_repository
+from school_management_system_lite.users.schemas import authenticated as user_schemas
+from school_management_system_lite.users.services import authenticated as user_service
 from school_management_system_lite.users.utils import exceptions as user_exceptions
 from school_management_system_lite.users.utils.enums import UserRole, UserStatus
 from tests.factories import (
@@ -73,19 +71,15 @@ class _UserState:
 async def _read_state(test_db_session: AsyncSession, user_id: int) -> _UserState:
     await test_db_session.rollback()
 
-    user = await user_base_repository.get_by_id(test_db_session, user_id=user_id)
-    user_session = await auth_session_repository.get_by_user_id(
+    user = await user_repository.get_by_id(test_db_session, user_id=user_id)
+    user_session = await session_repository.get_by_user_id(test_db_session, user_id)
+    email_change = await email_change_repository.get_by_user_id(
         test_db_session, user_id
     )
-    email_change = await user_email_change_repository.get_by_user_id(
+    password_reset = await password_reset_repository.get_by_user_id(
         test_db_session, user_id
     )
-    password_reset = await auth_password_reset_repository.get_by_user_id(
-        test_db_session, user_id
-    )
-    activation = await auth_activation_repository.get_by_user_id(
-        test_db_session, user_id
-    )
+    activation = await activation_repository.get_by_user_id(test_db_session, user_id)
 
     assert user is not None
     assert user_session is not None
@@ -109,10 +103,10 @@ async def _read_state(test_db_session: AsyncSession, user_id: int) -> _UserState
 
 
 async def _confirm(test_db_session: AsyncSession, token: str) -> None:
-    await user_service_shared.confirm_email_change(
+    await user_service.confirm_email_change(
         test_db_session,
         None,
-        user_schemas_shared.ConfirmEmailChange(email_change_token=token),
+        user_schemas.ConfirmEmailChange(email_change_token=token),
     )
 
 
@@ -265,7 +259,7 @@ class TestSideEffects:
 
         await _confirm(test_db_session, raw_token)
 
-        cache_keys = user_service_shared.UsersCacheKeys
+        cache_keys = user_service.UserCacheKeys
         delete_call = mock_users_delete_cache_shared.await_args
 
         mock_users_delete_cache_shared.assert_awaited_once()
@@ -344,7 +338,7 @@ class TestDBConstraintsHandling:
         )
 
 
-class TestFailureHandling:
+class TestUnexpectedFailureHandling:
     async def test_confirm_email_change_unrelated_integrity_error_is_reraised(
         self,
         test_db_session: AsyncSession,

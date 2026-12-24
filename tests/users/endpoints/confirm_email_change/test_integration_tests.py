@@ -13,25 +13,25 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.auth.repositories import (
-    activation as auth_activation_repository,
+    activation as activation_repository,
 )
 from school_management_system_lite.auth.repositories import (
-    password_reset as auth_password_reset_repository,
+    password_reset as password_reset_repository,
 )
 from school_management_system_lite.auth.repositories import (
-    session as auth_session_repository,
+    session as session_repository,
 )
 from school_management_system_lite.auth.utils import exceptions as auth_exceptions
 from school_management_system_lite.core.email import service as email_service
 from school_management_system_lite.core.email.service import send_email
 from school_management_system_lite.users.models.user import User
 from school_management_system_lite.users.repositories import (
-    email_change as user_email_change_repository,
+    email_change as email_change_repository,
 )
 from school_management_system_lite.users.repositories import (
-    user as user_base_repository,
+    user as user_repository,
 )
-from school_management_system_lite.users.services import shared as user_service_shared
+from school_management_system_lite.users.services import authenticated as user_service
 from school_management_system_lite.users.utils import exceptions as user_exceptions
 from school_management_system_lite.users.utils.enums import UserRole, UserStatus
 from tests.factories import (
@@ -80,19 +80,15 @@ class _UserState:
 async def _read_state(test_db_session: AsyncSession, user_id: int) -> _UserState:
     test_db_session.expire_all()
 
-    user = await user_base_repository.get_by_id(test_db_session, user_id=user_id)
-    user_session = await auth_session_repository.get_by_user_id(
+    user = await user_repository.get_by_id(test_db_session, user_id=user_id)
+    user_session = await session_repository.get_by_user_id(test_db_session, user_id)
+    email_change = await email_change_repository.get_by_user_id(
         test_db_session, user_id
     )
-    email_change = await user_email_change_repository.get_by_user_id(
+    password_reset = await password_reset_repository.get_by_user_id(
         test_db_session, user_id
     )
-    password_reset = await auth_password_reset_repository.get_by_user_id(
-        test_db_session, user_id
-    )
-    activation = await auth_activation_repository.get_by_user_id(
-        test_db_session, user_id
-    )
+    activation = await activation_repository.get_by_user_id(test_db_session, user_id)
 
     assert user is not None
     assert user_session is not None
@@ -248,7 +244,7 @@ class TestSideEffects:
         teacher: User,
     ) -> None:
         user_id = student.id
-        cache_keys = user_service_shared.UsersCacheKeys
+        cache_keys = user_service.UserCacheKeys
         removed_keys = [
             cache_keys.student_detailed_response_key_admin(user_id),
             cache_keys.staff_detailed_response_key_admin(user_id),
