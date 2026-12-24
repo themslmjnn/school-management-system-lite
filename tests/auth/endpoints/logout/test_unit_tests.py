@@ -4,8 +4,8 @@ from school_management_system_lite.auth.models.session import UserSession
 from school_management_system_lite.auth.repositories import (
     session as auth_session_repository,
 )
-from school_management_system_lite.auth.services import shared as auth_service_shared
-from school_management_system_lite.core.dependencies.auth import CurrentUser
+from school_management_system_lite.auth.services import authenticated as auth_service
+from school_management_system_lite.core.auth.authentication import CurrentUser
 from school_management_system_lite.users.models.user import User
 
 
@@ -33,7 +33,7 @@ class TestSuccessFlow:
         )
         await test_db_session.commit()
 
-        await auth_service_shared.logout(test_db_session, current_user)
+        await auth_service.logout(test_db_session, current_user)
         await test_db_session.rollback()
 
         session_after = await _get_user_session(test_db_session, user_id)
@@ -52,7 +52,7 @@ class TestSuccessFlow:
             user_id=teacher.id, role=teacher.role, session_id=session.id
         )
 
-        await auth_service_shared.logout(test_db_session, current_user)
+        await auth_service.logout(test_db_session, current_user)
 
         other_session_after = await _get_user_session(test_db_session, other_user_id)
 
