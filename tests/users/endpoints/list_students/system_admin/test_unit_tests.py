@@ -3,10 +3,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from school_management_system_lite.core.pagination.schemas import PaginatedResponse
 from school_management_system_lite.core.utils.enums import OrderBy
-from school_management_system_lite.users.schemas.system_admin import UserFiltersAdmin
-from school_management_system_lite.users.services import (
-    system_admin as user_admin_service,
-)
+from school_management_system_lite.users.schemas import system_admin as user_schemas
+from school_management_system_lite.users.services import system_admin as user_service
 from school_management_system_lite.users.utils.enums import (
     UserRole,
     UserSortField,
@@ -16,13 +14,16 @@ from tests.factories import make_user
 
 
 async def _list_students(
-    db_session: AsyncSession, *, skip: int = 0, limit: int = 10
+    db_session: AsyncSession,
+    *,
+    skip: int = 0,
+    limit: int = 10,
 ) -> PaginatedResponse:
-    return await user_admin_service.list_students(
+    return await user_service.list_students(
         db_session,
         skip=skip,
         limit=limit,
-        filters=UserFiltersAdmin(),
+        filters=user_schemas.UserFiltersAdmin(),
         sort_by=UserSortField.CREATED_AT,
         order=OrderBy.DESC,
     )
@@ -44,7 +45,7 @@ class TestSuccessFlow:
         assert response.has_more is False
 
 
-class TestHasMore:
+class TestHasMoreCalculation:
     @pytest.mark.parametrize(
         ("skip", "limit", "expected_item_count", "expected_has_more"),
         [
