@@ -15,8 +15,13 @@ from tests.factories import make_user
 from tests.helpers import make_auth_header
 
 TEACHERS_URL = "/director/users/teachers"
+
 BASE_CREATED_AT = datetime(2026, 1, 1, tzinfo=UTC)
+
 FILTER_MAX_LENGTH = 20
+
+RATE_LIMIT_PER_MINUTE = 15
+RATE_LIMIT_EXCEEDED_ERROR_CODE = "RATE_LIMIT_EXCEEDED"
 
 
 def _created_at(day: int) -> datetime:
@@ -35,6 +40,7 @@ class TestSuccessFlow:
         director: User,
     ) -> None:
         teacher = await make_user(test_db_session, role=UserRole.TEACHER)
+
         headers = await make_auth_header(test_db_session, director)
 
         response = await integration_client.get(
@@ -418,7 +424,7 @@ class TestRejectedRequests:
 
 
 class TestAuth:
-    async def test_list_teachers_without_token_returns_401(
+    async def test_list_teachers_without_access_token_returns_401(
         self, integration_client: AsyncClient
     ) -> None:
         response = await integration_client.get(TEACHERS_URL)
@@ -434,16 +440,39 @@ class TestAuth:
         [UserRole.SYSTEM_ADMIN, UserRole.TEACHER, UserRole.STUDENT],
         ids=["system_admin", "teacher", "student"],
     )
-    async def test_list_teachers_by_non_director_returns_403(
+    async def test_list_teachers_non_director_roles_returns_403(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
         role: UserRole,
     ) -> None:
         user = await make_user(test_db_session, role=role)
+
         headers = await make_auth_header(test_db_session, user)
 
         response = await integration_client.get(TEACHERS_URL, headers=headers)
 
         assert response.status_code == status.HTTP_403_FORBIDDEN
         assert response.json()["error_code"] == AccessDeniedError.error_code
+
+
+class TestRateLimiting:
+    async def test_list_staff_members_sixteenth_request_within_minute_returns_429(
+        self,
+        test_db_session: AsyncSession,
+        integration_client: AsyncClient,
+        director: User,
+        limiter_on: None,
+    ) -> None:
+        headers = await make_auth_header(test_db_session, director)
+
+        allowed_statuses = [
+            (await integration_client.get(TEACHERS_URL, headers=headers)).status_code
+            for _ in range(RATE_LIMIT_PER_MINUTE)
+        ]
+
+        limited_response = await integration_client.get(TEACHERS_URL, headers=headers)
+
+        assert allowed_statuses == [status.HTTP_200_OK] * RATE_LIMIT_PER_MINUTE
+        assert limited_response.status_code == status.HTTP_429_TOO_MANY_REQUESTS
+        assert limited_response.json()["error_code"] == RATE_LIMIT_EXCEEDED_ERROR_CODE

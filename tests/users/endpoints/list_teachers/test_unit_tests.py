@@ -65,7 +65,7 @@ class TestSuccessFlow:
         assert teachers_response.has_more is False
 
 
-class TestHasMore:
+class TestHasMoreCalculation:
     @pytest.mark.parametrize(
         ("skip", "limit", "expected_item_count", "expected_has_more"),
         [

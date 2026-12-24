@@ -7,12 +7,8 @@ from school_management_system_lite.core.dependencies import DBSessionDep, Pagina
 from school_management_system_lite.core.limiter import get_user_identifier, limiter
 from school_management_system_lite.core.pagination.schemas import PaginatedResponse
 from school_management_system_lite.core.utils.enums import OrderBy
-from school_management_system_lite.users.schemas import (
-    director as user_schemas,
-)
-from school_management_system_lite.users.services import (
-    director as user_service,
-)
+from school_management_system_lite.users.schemas import director as user_schemas
+from school_management_system_lite.users.services import director as user_service
 from school_management_system_lite.users.utils.enums import UserSortField
 
 router = APIRouter(tags=["Users Module - Director"])
