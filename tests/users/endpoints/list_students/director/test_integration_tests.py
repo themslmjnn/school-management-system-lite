@@ -50,6 +50,7 @@ class TestSuccessFlow:
         student = await make_user(test_db_session, role=UserRole.STUDENT)
         await make_user(test_db_session, role=UserRole.SYSTEM_ADMIN)
         await make_user(test_db_session, role=UserRole.TEACHER)
+
         headers = await make_auth_header(test_db_session, director)
 
         response = await integration_client.get(
@@ -164,7 +165,7 @@ class TestQueryWiring:
             ),
         ],
     )
-    async def test_list_students_with_filter_returns_only_matching_students(
+    async def test_list_students_with_filters_returns_only_matching_students(
         self,
         test_db_session: AsyncSession,
         integration_client: AsyncClient,
@@ -181,6 +182,7 @@ class TestQueryWiring:
             test_db_session, role=UserRole.STUDENT, **matching_fields
         )
         await make_user(test_db_session, role=UserRole.STUDENT, **non_matching_fields)
+
         headers = await make_auth_header(test_db_session, director)
 
         response = await integration_client.get(
@@ -202,6 +204,7 @@ class TestQueryWiring:
         matching_student = await make_user(
             test_db_session, role=UserRole.STUDENT, first_name="Umar"
         )
+
         headers = await make_auth_header(test_db_session, director)
 
         response = await integration_client.get(
@@ -222,6 +225,7 @@ class TestQueryWiring:
         await make_user(test_db_session, role=UserRole.STUDENT, first_name="Aziz")
         await make_user(test_db_session, role=UserRole.STUDENT, first_name="Behruz")
         await make_user(test_db_session, role=UserRole.STUDENT, first_name="Shavkat")
+
         headers = await make_auth_header(test_db_session, director)
 
         response = await integration_client.get(
@@ -259,6 +263,7 @@ class TestQueryWiring:
             await make_user(
                 test_db_session, role=UserRole.STUDENT, first_name=first_name
             )
+
         headers = await make_auth_header(test_db_session, director)
 
         response = await integration_client.get(
@@ -297,6 +302,7 @@ class TestQueryWiring:
             first_name="Shavkat",
             last_name="Mirzoev",
         )
+
         headers = await make_auth_header(test_db_session, director)
 
         response = await integration_client.get(
@@ -335,6 +341,7 @@ class TestQueryWiring:
         wildcard_value: str,
     ) -> None:
         await make_user(test_db_session, role=UserRole.STUDENT)
+
         headers = await make_auth_header(test_db_session, director)
 
         response = await integration_client.get(
@@ -357,6 +364,7 @@ class TestQueryWiring:
         await make_user(
             test_db_session, role=UserRole.STUDENT, phone_number="+992222222222"
         )
+
         headers = await make_auth_header(test_db_session, director)
 
         response = await integration_client.get(
