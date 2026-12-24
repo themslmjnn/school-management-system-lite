@@ -69,7 +69,10 @@ async def get_my_profile(
     response = user_schemas.UserSelfResponseDetailed.model_validate(user)
 
     await set_cache(
-        redis_client, key=cache_key, value=response.model_dump(mode="json"), ttl=900
+        redis_client,
+        key=cache_key,
+        value=response.model_dump(mode="json"),
+        ttl=900,
     )
 
     return response

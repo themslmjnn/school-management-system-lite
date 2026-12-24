@@ -6,14 +6,10 @@ from redis.asyncio import Redis
 from redis.exceptions import RedisError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from school_management_system_lite.core.redis.cache_keys import UsersCacheKeys
+from school_management_system_lite.core.redis.cache_keys import UserCacheKeys
 from school_management_system_lite.users.models.user import User
-from school_management_system_lite.users.schemas import (
-    shared as user_schemas_shared,
-)
-from school_management_system_lite.users.services import (
-    shared as user_service_shared,
-)
+from school_management_system_lite.users.schemas import authenticated as user_schemas
+from school_management_system_lite.users.services import authenticated as user_service
 from school_management_system_lite.users.utils.enums import UserRole
 from school_management_system_lite.users.utils.exceptions import UserNotFoundError
 from tests.factories import make_user
@@ -42,9 +38,7 @@ class TestSuccessFlow:
     ) -> None:
         user = await make_user(test_db_session, role=role)
 
-        response = await user_service_shared.get_my_profile(
-            test_db_session, None, user.id
-        )
+        response = await user_service.get_my_profile(test_db_session, None, user.id)
 
         assert response.model_dump() == {
             "first_name": user.first_name,
@@ -64,24 +58,22 @@ class TestSuccessFlow:
         teacher.address = None
         await test_db_session.flush()
 
-        response = await user_service_shared.get_my_profile(
-            test_db_session, None, teacher.id
-        )
+        response = await user_service.get_my_profile(test_db_session, None, teacher.id)
 
         assert response.middle_name is None
         assert response.address is None
 
 
-class TestCaching:
+class TestCacheHandling:
     async def test_get_my_profile_cache_miss_returns_database_data_and_caches_it(
         self,
         test_db_session: AsyncSession,
         test_redis_client: Redis,
         teacher: User,
     ) -> None:
-        cache_key = UsersCacheKeys.detailed_response_key_self(teacher.id)
+        cache_key = UserCacheKeys.detailed_response_key_self(teacher.id)
 
-        response = await user_service_shared.get_my_profile(
+        response = await user_service.get_my_profile(
             test_db_session, test_redis_client, teacher.id
         )
 
@@ -99,22 +91,22 @@ class TestCaching:
         test_redis_client: Redis,
         teacher: User,
     ) -> None:
-        cached_payload = user_schemas_shared.UserSelfResponseDetailed.model_validate(
+        cached_payload = user_schemas.UserSelfResponseDetailed.model_validate(
             teacher
         ).model_dump(mode="json")
         cached_payload["first_name"] = CACHED_FIRST_NAME
 
         await test_redis_client.set(
-            UsersCacheKeys.detailed_response_key_self(teacher.id),
+            UserCacheKeys.detailed_response_key_self(teacher.id),
             json.dumps(cached_payload),
             ex=CACHE_TTL_SECONDS,
         )
 
-        response = await user_service_shared.get_my_profile(
+        response = await user_service.get_my_profile(
             test_db_session, test_redis_client, teacher.id
         )
 
-        assert response == user_schemas_shared.UserSelfResponseDetailed.model_validate(
+        assert response == user_schemas.UserSelfResponseDetailed.model_validate(
             cached_payload
         )
 
@@ -125,11 +117,11 @@ class TestCaching:
         teacher: User,
         director: User,
     ) -> None:
-        await user_service_shared.get_my_profile(
+        await user_service.get_my_profile(
             test_db_session, test_redis_client, teacher.id
         )
 
-        response = await user_service_shared.get_my_profile(
+        response = await user_service.get_my_profile(
             test_db_session, test_redis_client, director.id
         )
 
@@ -137,7 +129,7 @@ class TestCaching:
         assert response.phone_number == director.phone_number
 
 
-class TestFailureHandling:
+class TestUnexpectedFailureHandling:
     async def test_get_my_profile_redis_errors_returns_database_profile(
         self,
         test_db_session: AsyncSession,
@@ -147,7 +139,7 @@ class TestFailureHandling:
         redis_stand_in.get = AsyncMock(side_effect=RedisError("get failed"))
         redis_stand_in.set = AsyncMock(side_effect=RedisError("set failed"))
 
-        response = await user_service_shared.get_my_profile(
+        response = await user_service.get_my_profile(
             test_db_session, redis_stand_in, teacher.id
         )
 
@@ -160,10 +152,10 @@ class TestRejectedRequests:
         test_db_session: AsyncSession,
         test_redis_client: Redis,
     ) -> None:
-        cache_key = UsersCacheKeys.detailed_response_key_self(UNKNOWN_USER_ID)
+        cache_key = UserCacheKeys.detailed_response_key_self(UNKNOWN_USER_ID)
 
         with pytest.raises(UserNotFoundError):
-            await user_service_shared.get_my_profile(
+            await user_service.get_my_profile(
                 test_db_session, test_redis_client, UNKNOWN_USER_ID
             )
 

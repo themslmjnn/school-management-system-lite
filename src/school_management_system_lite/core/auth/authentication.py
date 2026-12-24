@@ -61,7 +61,7 @@ async def authenticate_user(
         raise auth_exceptions.InvalidAccessTokenError()
 
     if user.status == UserStatus.INACTIVE:
-        raise auth_exceptions.UserInactiveError()
+        raise auth_exceptions.AccountInactiveError()
 
     current_user = CurrentUser(
         user_id=user_id,

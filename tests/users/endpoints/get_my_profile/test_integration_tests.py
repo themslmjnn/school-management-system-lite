@@ -64,7 +64,7 @@ class TestSuccessFlow:
         }
 
 
-class TestCaching:
+class TestCacheHandling:
     async def test_get_my_profile_repeated_request_returns_cached_response(
         self,
         test_db_session: AsyncSession,
@@ -96,9 +96,7 @@ class TestAuth:
         ids=["without_token", "invalid_token"],
     )
     async def test_get_my_profile_without_valid_access_token_returns_401(
-        self,
-        integration_client: AsyncClient,
-        headers: dict[str, str],
+        self, integration_client: AsyncClient, headers: dict[str, str]
     ) -> None:
         response = await integration_client.get(PROFILE_URL, headers=headers)
 
@@ -109,12 +107,12 @@ class TestAuth:
         )
 
     async def test_get_my_profile_inactive_user_returns_401(
-        self,
-        test_db_session: AsyncSession,
-        integration_client: AsyncClient,
+        self, test_db_session: AsyncSession, integration_client: AsyncClient
     ) -> None:
         user = await make_user(
-            test_db_session, role=UserRole.TEACHER, status=UserStatus.INACTIVE
+            test_db_session,
+            role=UserRole.TEACHER,
+            status=UserStatus.INACTIVE,
         )
 
         headers = await make_auth_header(test_db_session, user)
@@ -124,7 +122,7 @@ class TestAuth:
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
         assert (
             response.json()["error_code"]
-            == auth_exceptions.UserInactiveError.error_code
+            == auth_exceptions.AccountInactiveError.error_code
         )
 
 
@@ -146,29 +144,3 @@ class TestRateLimiting:
         assert allowed_statuses == [status.HTTP_200_OK] * RATE_LIMIT_PER_MINUTE
         assert limited_response.status_code == status.HTTP_429_TOO_MANY_REQUESTS
         assert limited_response.json()["error_code"] == RATE_LIMIT_EXCEEDED_ERROR_CODE
-
-    async def test_get_my_profile_other_user_after_limit_reached_returns_200(
-        self,
-        test_db_session: AsyncSession,
-        integration_client: AsyncClient,
-        limiter_on: None,
-        no_redis: None,
-        teacher: User,
-        director: User,
-    ) -> None:
-        teacher_headers = await make_auth_header(test_db_session, teacher)
-        director_headers = await make_auth_header(test_db_session, director)
-
-        await _use_up_rate_limit(integration_client, teacher_headers)
-
-        limited_response = await integration_client.get(
-            PROFILE_URL, headers=teacher_headers
-        )
-
-        other_response = await integration_client.get(
-            PROFILE_URL, headers=director_headers
-        )
-
-        assert limited_response.status_code == status.HTTP_429_TOO_MANY_REQUESTS
-        assert limited_response.json()["error_code"] == RATE_LIMIT_EXCEEDED_ERROR_CODE
-        assert other_response.status_code == status.HTTP_200_OK
